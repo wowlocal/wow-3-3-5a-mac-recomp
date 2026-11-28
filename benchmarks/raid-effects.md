@@ -3428,3 +3428,20 @@ The native 5K gate covered **488** consecutive GPU completions. The worker proce
 ```sh
 python3 benchmarks/summarize-raid-native-5k-guarded-descriptor.py CAPTURE_DIR LOCAL_I386_EXECUTABLE
 ```
+
+### Time the guarded descriptor worker on the native 5K reference
+
+Use the same signed runtime and color-only MSAA renderer as the verified worker diagnostic. Keep `OCERZ_M32_RAID_DESCRIPTOR_WORKER=1`, `OCERZ_M32_RAID_GUARDED_WORD_SNAPSHOT=1` and `OCERZ_TCACHE=off` in both modes and toggle `OCERZ_M32_RAID_DESCRIPTOR`. The primary flag gates the whole worker path.
+
+Run four warmed 60-second windows in modes 0, 1, 1, 0 under `native-5k-guarded-descriptor-ORDER-MODE`. Save the checked mode and log flag in `descriptor-mode.txt`. Use native 5120 × 2880, maximum supported graphics, four samples, VSync off, budget 2048 and the same 26-row raid fixture. Keep descriptor, submission and render-worker logging off. The analyzer also counts GPU completions in six ten-second bins anchored to each window’s first verified output.
+
+| Descriptor policy | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original descriptor reads | 98.51 | 13.51 ms |
+| Guarded worker | 99.53 | 13.47 ms |
+
+Throughput rose by **1.45** and **0.60 FPS** in the two pairs. P99 lengthened by **0.321 ms** in the first pair and shortened by **0.403 ms** in the second. The four windows verified **23,769** consecutive GPU completions across their runs. Keep the worker opt-in and retain the original descriptor policy as the reference. [Native 5K guarded descriptor A/B](results/raid-native-5k-guarded-descriptor-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-guarded-descriptor-ab.py CAPTURE_ROOT
+```
