@@ -3757,6 +3757,20 @@ python3 benchmarks/summarize-raid-native-5k-frame-dependencies.py CAPTURE_ROOT L
 python3 benchmarks/summarize-raid-native-5k-frame-dependencies.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --include-confirmation
 ```
 
+### Measure the storage lifetime of complete particle groups
+
+Apply `patches/aarchx-m32-raid-particle-storage-probe.patch` after the particle-footprint runtime patches. Keep the selected color-only MSAA renderer, budget 2048, the full 24-caster fixture, native 5120 × 2880, maximum quality, 4× MSAA and VSync off. Use the particle-plan and frame-phase probes with `OCERZ_M32_PARTICLE_STORAGE_LOG` for successful maps, explicit flushes and unmap calls in the guest bridge. Leave the per-instruction memory probe disabled. The storage log records guest and host ranges, the GL buffer name, access, storage type and CPU copy length.
+
+Record two verified 45-second launches as `native-5k-particle-batches-1` and `native-5k-particle-batches-2`. At 3, 16 and 29 seconds after the fixture is ready, arm both original rings for 320 ms. Save gate timestamps and row bounds in `storage-gates.json`. Keep submission logging and record the restored reference runtime. The two diagnostic launches verified **8,558** consecutive GPU completions across their respective windows and all 26 cast rows. The runtime passed **812** i386 checks.
+
+Match complete groups inside the original mode-1 dispatch call to their real GL mappings and GPU output. Require the original size prediction, written cursor advance, guest map address, backing host pointer and matching unmap. **7,434** groups in **150** sampled outputs matched. Each was a whole write-only array-buffer mapping through a guest shadow. Map and unmap each copied **48,530,496 bytes** across those matches. The median map length was **3,584 bytes**, and the largest was **55,296 bytes**.
+
+Within each output, **7,174** groups reused bytes in an earlier guest mapping. The written host ranges and GL object names stayed distinct within those outputs. The median observed output included **47** matched groups, **3,010** generated quads and **323,064 bytes** of vertex payloads. A larger worker batch needs ownership of the distinct destination ranges. On the original path, the bridge reads the reused guest shadow at each unmap, which bounds the lifetime of a fill into that mapping. [Verified particle mappings and output lifetimes](results/raid-native-5k-particle-batches.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-particle-batches.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

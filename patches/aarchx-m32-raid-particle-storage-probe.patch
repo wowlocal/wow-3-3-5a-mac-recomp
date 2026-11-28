@@ -1,0 +1,231 @@
+diff --git a/src/jit.c b/src/jit.c
+index b011e84..49f1596 100644
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -19904,6 +19904,92 @@ static void emit_particle_memory(A64Buf *b, const X86Insn *insn)
+     a64_patch_cbz(disabled, a64_label(b));
+ }
+ 
++/* Collect live register values at verified call and loop boundaries. The
++ * consumer reads a row only after its sequence has been published. */
++enum { FRAME_PHASE_PROBE_BITS = 16, FRAME_PHASE_PROBE_STRIDE = 64 };
++
++static int frame_phase_probe_site(uint64_t pc)
++{
++    switch (pc) {
++    case 0x6227c5: case 0x6227ca:  /* parent */
++    case 0x61c482: case 0x61c487:  /* scene pass */
++    case 0x61c512: case 0x61c517:  /* dispatch mode 0 */
++    case 0x61c57a: case 0x61c57f:  /* dispatch mode 2 */
++    case 0x61c5a5: case 0x61c5aa:  /* dispatch mode 1 */
++        return 1;
++    default:
++        return 0;
++    }
++}
++
++static const char *frame_phase_probe_path(void)
++{
++    static int checked;
++    static const char *path;
++    if (!checked) {
++        path = getenv("OCERZ_M32_FRAME_PHASE_LOG");
++        checked = 1;
++    }
++    return path && *path ? path : NULL;
++}
++
++static void *frame_phase_probe_mapping(void)
++{
++    static int initialized;
++    static void *mapping;
++    if (initialized) return mapping;
++    initialized = 1;
++    int lse = 0;
++    size_t len = sizeof lse;
++    unsigned tick_hz;
++    __asm__ volatile("mrs %x0, cntfrq_el0" : "=r" (tick_hz));
++    if (tick_hz != 1000000000u ||
++        sysctlbyname("hw.optional.arm.FEAT_LSE", &lse, &len, NULL, 0) || !lse)
++        return NULL;
++    int fd = open(frame_phase_probe_path(), O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd < 0) return NULL;
++    const size_t bytes = FRAME_PHASE_PROBE_STRIDE * ((1u << FRAME_PHASE_PROBE_BITS) + 1u);
++    if (ftruncate(fd, (off_t)bytes) == 0) {
++        void *p = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        if (p != MAP_FAILED) mapping = p;
++    }
++    close(fd);
++    return mapping;
++}
++
++static void emit_frame_phase_probe(A64Buf *b, uint64_t pc)
++{
++    static const int registers[] = {
++        OCERZ_RAX, OCERZ_RBX, OCERZ_RCX, OCERZ_RDX,
++        OCERZ_RSI, OCERZ_RDI, OCERZ_RBP, OCERZ_RSP,
++    };
++    if (g_pin_class != 3) return;
++    for (unsigned i = 0; i < sizeof registers / sizeof registers[0]; i++)
++        if (pin_slot(registers[i]) < 0) return;
++    void *mapping = frame_phase_probe_mapping();
++    if (!mapping) return;
++
++    a64_mov_imm64(b, JT0, (uint64_t)(uintptr_t)mapping);
++    a64_ldr(b, 8, JT1, JT0, 8);
++    uint32_t *disabled = a64_label(b); a64_cbz(b, 1, JT1, 0);
++    a64_movz(b, JT1, 1, 0);
++    a64_emit32(b, 0xf82a012bu); /* LDADD X10, X11, [X9] */
++    a64_ubfx(b, 0, JTT, JT2, 0, FRAME_PHASE_PROBE_BITS);
++    a64_add_reg(b, 1, JT0, JT0, JTT, 6);
++    a64_add_imm(b, 1, JT0, JT0, FRAME_PHASE_PROBE_STRIDE);
++    a64_str(b, 8, A64_ZR, JT0, 0);
++    a64_emit32(b, 0xd53be04au); /* MRS X10, CNTVCT_EL0 */
++    a64_str(b, 8, JT1, JT0, 8);
++    a64_str(b, 8, 20, JT0, 16);
++    a64_mov_imm64(b, JT1, pc);
++    a64_str(b, 4, JT1, JT0, 24);
++    for (unsigned i = 0; i < sizeof registers / sizeof registers[0]; i++)
++        a64_str(b, 4, pin_hreg(pin_slot(registers[i])), JT0, 28 + 4 * i);
++    a64_add_imm(b, 1, JT2, JT2, 1);
++    a64_stlr(b, 8, JT2, JT0);
++    a64_patch_cbz(disabled, a64_label(b));
++}
++
+ static void veneer_pool_check(OcerzJit *jit);
+ static uint32_t **g_ind_call_cont;
+ static int g_ind_treg;
+@@ -26715,6 +26801,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+     const int particle_plan = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                               getenv("OCERZ_M32_PARTICLE_PLAN_LOG") != NULL;
+     const int particle_memory = particle_plan && getenv("OCERZ_M32_PARTICLE_MEMORY_PCS") != NULL;
++    const int frame_phase_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
++                                  frame_phase_probe_path() != NULL;
+     const int prep_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                            raid_desc_enabled();
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
+@@ -26736,7 +26824,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+                 if (vn && particle_plan && m32_particle_plan_site(vpc))
+                     break;
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+-                           (quad_trace && quad_packet_site(vpc))))
++                           (quad_trace && quad_packet_site(vpc)) ||
++                           (frame_phase_trace && frame_phase_probe_site(vpc))))
+                     break;
+                 int rc = jit_decode(vpc, &scratch[vn], mode32);
+                 if (rc != OCERZ_OK)
+@@ -27672,6 +27761,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+         lanerec_note((uint32_t)(b.p - entry));
+         if (i == 0 && particle_memory && particle_memory_site(rip))
+             emit_particle_memory(&b, insn);
++        if (i == 0 && frame_phase_trace && frame_phase_probe_site(rip))
++            emit_frame_phase_probe(&b, rip);
+         if (i == 0 && particle_plan && m32_particle_plan_instruction(insn)) {
+             emit_slowcall(&b, insn, exit_sites, &n_exits);
+             blk->n_slow++;
+diff --git a/src/m32_particle_plan.c b/src/m32_particle_plan.c
+index b00559a..ff18397 100644
+--- a/src/m32_particle_plan.c
++++ b/src/m32_particle_plan.c
+@@ -77,6 +77,12 @@ static void start_log(void)
+     close(fd);
+ }
+ 
++int m32_particle_plan_capture_active(void)
++{
++    pthread_once(&init_once, start_log);
++    return header && atomic_load_explicit(&header->state.armed, memory_order_relaxed);
++}
++
+ static int word(uint64_t guest, uint32_t *out)
+ {
+     if (guest < 4096 || guest > UINT32_MAX - 3 || !ocerz_addr_readable(guest) ||
+diff --git a/src/m32_gl.c b/src/m32_gl.c
+index d0db160..43a5098 100644
+--- a/src/m32_gl.c
++++ b/src/m32_gl.c
+@@ -465,6 +465,34 @@ static Shadow *mapped(unsigned target) { return lookup(share_group(), bound(targ
+ 
+ #define RET(v) do { m32_ret(cpu, (uint32_t)(v), 0, 0); return OCERZ_STEP_OK; } while (0)
+ 
++/* The diagnostic shares the original particle-plan sampling gate. */
++extern int m32_particle_plan_capture_active(void);
++
++static pthread_once_t particle_map_log_once = PTHREAD_ONCE_INIT;
++static FILE *particle_map_log;
++
++static void open_particle_map_log(void)
++{
++    const char *name = getenv("OCERZ_M32_PARTICLE_STORAGE_LOG");
++    if (name && *name) {
++        particle_map_log = fopen(name, "wx");
++        if (particle_map_log) setvbuf(particle_map_log, NULL, _IOLBF, 0);
++    }
++}
++
++static void particle_storage_event(const OcerzCPU *cpu, char event, unsigned target,
++                                   const Shadow *entry, uint32_t guest, uint32_t offset,
++                                   uint32_t length, unsigned access, uint32_t copied)
++{
++    pthread_once(&particle_map_log_once, open_particle_map_log);
++    if (!particle_map_log || !entry || !m32_particle_plan_capture_active()) return;
++    const unsigned kind = entry->direct ? 1 : (entry->alias ? 2 : 3);
++    fprintf(particle_map_log, "%" PRIu64 " %llu %c %u %u %u %llu %u %u %u %u %u\n",
++            clock_gettime_nsec_np(CLOCK_UPTIME_RAW), (unsigned long long)(uintptr_t)cpu,
++            event, target, entry->buffer, guest, (unsigned long long)(uintptr_t)entry->host,
++            offset, length, access, kind, copied);
++}
++
+ /* whole: the mapping is the whole buffer, of size bytes, and the shadow may be (or become) its mirror */
+ static int map_common(struct OcerzVM *vm, OcerzCPU *cpu, unsigned target, uint32_t buffer, void *group,
+                       uint8_t *host, uint32_t size, int whole, int write_only)
+@@ -485,6 +513,8 @@ static int map_common(struct OcerzVM *vm, OcerzCPU *cpu, unsigned target, uint32
+             entry->direct = 1;
+             if (whole)
+                 entry->bufsize = size;
++            particle_storage_event(cpu, 'M', target, entry, direct, whole ? 0 : m32_arg(cpu, 1),
++                                   size, m32_arg(cpu, whole ? 1 : 3), 0);
+             RET(direct);
+         }
+     }
+@@ -618,6 +648,8 @@ static int map_common(struct OcerzVM *vm, OcerzCPU *cpu, unsigned target, uint32
+     s->host = host;
+     s->size = size;
+     s->flushed = 0;
++    particle_storage_event(cpu, 'M', target, s, alias ? alias : s->guest, whole ? 0 : m32_arg(cpu, 1),
++                           size, m32_arg(cpu, whole ? 1 : 3), copy_in ? size : 0);
+     RET(alias ? alias : s->guest);
+ }
+ 
+@@ -758,6 +790,8 @@ static int flush_common(OcerzCPU *cpu, void (*flush)(unsigned, intptr_t, intptr_
+     uint32_t off = m32_arg(cpu, 1), len = m32_arg(cpu, 2);
+     Shadow *s = mapped(target);
+     if (s && off <= s->size && len <= s->size - off) {
++        particle_storage_event(cpu, 'F', target, s, s->alias ? s->alias : s->guest,
++                               off, len, 0, s->alias || s->direct ? 0 : len);
+         if (s->alias || s->direct)
+             __atomic_thread_fence(__ATOMIC_SEQ_CST);
+         else
+@@ -782,6 +816,9 @@ static int sp_glUnmapBuffer(struct OcerzVM *vm, OcerzCPU *cpu)
+     gl_init();
+     unsigned target = m32_arg(cpu, 0);
+     Shadow *s = mapped(target);
++    if (s && s->host)
++        particle_storage_event(cpu, 'U', target, s, s->alias ? s->alias : s->guest,
++                               0, s->size, 0, !s->flushed && !s->alias && !s->direct ? s->size : 0);
+     if (s && (s->alias || s->direct)) {
+         __atomic_thread_fence(__ATOMIC_SEQ_CST);
+         unsigned char result = gl.unmap(target);
+diff --git a/src/m32_wmgl.m b/src/m32_wmgl.m
+index bc3bfbc..60b9c22 100644
+--- a/src/m32_wmgl.m
++++ b/src/m32_wmgl.m
+@@ -877,7 +877,7 @@ static void trial_realm_login(Sidecar *ctx)
+         fprintf(stderr, "ocerz: dispatched return to the trial character screen\n");
+         if (!getenv("OCERZ_HEADLESS_LOAD_TEST_ADDON"))
+             stage++;
+-        next = now + 5000000000ull;
++        next = now + (getenv("OCERZ_M32_PARTICLE_STORAGE_LOG") ? 12000000000ull : 5000000000ull);
+         break;
+     }
+     case SETTINGS_SAVE:
