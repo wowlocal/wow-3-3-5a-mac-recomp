@@ -3619,6 +3619,31 @@ xcrun clang++ -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal -
 python3 benchmarks/summarize-raid-native-5k-alpha-rejection.py CAPTURE_ROOT
 ```
 
+### Skip the second texture read for a quad with guaranteed zero alpha
+
+Apply `patches/winemetalgl-alpha-zero-tap-trial.patch` to the selected color-only MSAA renderer. The ARB emitter recognizes the measured dual-texture program by its four operations and inputs. It samples the original first texture and checks whether that alpha or the primary color's alpha is finite zero. When all four lanes in a complete 2×2 shading group meet the condition, it supplies zero for the second sample. Helpers, incomplete groups and mixed groups keep the ordinary implicit sample. The color arithmetic and original alpha comparison still run.
+
+The draw-time gate requires a positive `GL_GEQUAL` reference, blending, read-only depth, disabled stencil, ordinary normalized 2D textures and wrap modes, the default framebuffer and ordinary fragment-rate shading. The variant caches separately and falls back to the ordinary shader if the link fails. The initial live test excluded a fog option in the selected shader. The verified build supports fog because this lowering applies it to RGB alone, and the focused test exercises that path.
+
+Use one ARM64 PGO build with `WINEMETALGL_ALPHA_ZERO_TAP=0` or `1`. Run the full GPU suite in both modes and repeat `arb_alpha_zero_tap_preserves_filtered_msaa_color` with `WINEMETALGL_ALPHA_ZERO_TAP_LOG=1`. The focused 4× MSAA fixture covers alpha-zero and nonzero regions, linear and mipmap filtering with 16× anisotropy, partially covered edges, linear fog and a zero reference that keeps the original sample. Save the logs in `alpha-zero-tap-5k` as `gpu-tests-MODE.log` and `focused-MODE.log`. Run the device lane-layout probe from `benchmarks/metal-terrain-quad-probe.mm` and save `quad-probe.log`.
+
+Use the original signed runtime and profile `native-5k-alpha-tap-diagnostic` for 25 seconds with the variant log enabled. Verify the applied native 5120 × 2880 target, maximum supported graphics, 4× MSAA, VSync off, budget 2048 and all 26 cast timing rows. For timing, run four warmed 60-second windows in modes 0, 1, 1, 0 under `native-5k-alpha-tap-ORDER-MODE` with the eligibility and submission logs disabled. Save the checked mode and cache state in `alpha-tap-mode.txt`. After the last two timed windows, record six seconds of Metal System Trace, save `after-window-metal-witness.json` and export `metal-gpu-intervals` to `gpu-intervals.xml`.
+
+Both modes passed **345** GPU tests and matched the focused full-image checksums at the positive and zero references. The device probe verified all **32,768** pixels with the 4× MSAA quad layout. The live diagnostic verified **2,488** consecutive outputs and linked **three** shader variants. Between two in-world log rows, the eligibility counter advanced by **762,880** requests.
+
+| Second texture read | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original sampling | 99.55 | 13.21 ms |
+| Quad-uniform skip at zero alpha | 99.37 | 13.27 ms |
+
+Throughput changed by **−0.28** and **−0.08 FPS**, within the **1.00 FPS** control repeat spread. P99 changed by **+0.156** and **−0.035 ms**. All four windows verified **23,874** consecutive GPU completions. The readbacks showed the fixed raid camera and active effects and the logs verified the 26-row fixture.
+
+The paired post-window traces matched **617** control and **628** candidate outputs within **42 ns**. Median fragment activity per completion gap was **6.86 ms** at reference and **7.02 ms** with the candidate. Median total client GPU activity was **7.83** and **8.03 ms**. Keep the original renderer as the performance reference. The next experiment should address overdraw at pass scale. [Exact fixture checks, paired timings and GPU stages](results/raid-native-5k-alpha-zero-tap-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```

@@ -1,0 +1,350 @@
+diff --git a/src/core/compat/arb_program.h b/src/core/compat/arb_program.h
+--- a/src/core/compat/arb_program.h
++++ b/src/core/compat/arb_program.h
+@@ -88,6 +88,7 @@
+ std::shared_ptr<const Parsed> parse(Kind kind, const char* source, size_t length);
+
+ struct EmitOptions {
++    bool skipAlphaZeroTap = false;
+     bool flat = false;          // GL_FLAT: the colours are flat varyings
+     bool twoSide = false;       // fragment: back colours for back faces
+     uint8_t clipPlanes = 0;     // vertex (position-invariant): user clip planes enabled
+@@ -100,7 +101,8 @@
+
+ // The bits of EmitOptions that change emit()'s output for this program
+ // (cache keys).
+-using EmitKey = std::array<char, 6>;
++using EmitKey = std::array<char, 7>;
++bool alphaZeroTapPattern(const Parsed& program);
+ EmitKey emitKey(const Parsed& program, const EmitOptions& options);
+
+ inline constexpr char kPackedVertexParameters[] = "arb_vpPacked";
+diff --git a/src/core/compat/arb_program.cpp b/src/core/compat/arb_program.cpp
+--- a/src/core/compat/arb_program.cpp
++++ b/src/core/compat/arb_program.cpp
+@@ -85,6 +85,31 @@
+     std::vector<ArrayDecl> arrays;
+     std::vector<Instruction> code;
+ };
++
++bool alphaZeroTapPattern(const Parsed& p) {
++    if (p.kind != Kind::Fragment || !p.body || p.body->code.size() != 4 ||
++        p.kills || p.depthWritten || p.colorOutputs != 1)
++        return false;
++    const auto& c = p.body->code;
++    const auto matches = [](const Operand& operand, Operand::Base base, Input input, int index) {
++        return operand.base == base && operand.input == input && operand.index == index &&
++               !operand.negate && !operand.extended && operand.swizzle[0] == 0 &&
++               operand.swizzle[1] == 1 && operand.swizzle[2] == 2 && operand.swizzle[3] == 3;
++    };
++    const auto fetch = [&](const Instruction& code, int unit) {
++        return code.op == Op::TEX && code.target == TexTarget::T2D && code.unit == unit &&
++               code.dst.base == Dest::Temp && matches(code.src[0], Operand::In, Input::TexCoord, unit);
++    };
++    if (std::any_of(c.begin(), c.end(), [](const Instruction& in) { return in.saturate || in.dst.mask != 15; }) ||
++        !fetch(c[0], 1) || !fetch(c[1], 0) || c[0].dst.index == c[1].dst.index)
++        return false;
++    return c[2].op == Op::MUL && c[2].dst.base == Dest::Temp && c[2].dst.index == c[0].dst.index &&
++           matches(c[2].src[0], Operand::In, Input::Color, 0) &&
++           matches(c[2].src[1], Operand::Temp, Input::None, c[0].dst.index) &&
++           c[3].op == Op::MUL && c[3].dst.base == Dest::Out && c[3].dst.output == Output::Color && c[3].dst.index == 0 &&
++           matches(c[3].src[0], Operand::Temp, Input::None, c[0].dst.index) &&
++           matches(c[3].src[1], Operand::Temp, Input::None, c[1].dst.index);
++}
+
+ namespace {
+
+@@ -1213,7 +1238,12 @@
+
+     std::string run() {
+         const bool vs = p_.kind == Kind::Vertex;
+-        std::string s = "#version 130\n";
++        const bool skipAlphaTap = !vs && o_.skipAlphaZeroTap && alphaZeroTapPattern(p_);
++        std::string s = skipAlphaTap ? "#version 450 compatibility\n" : "#version 130\n";
++        if (skipAlphaTap) {
++            s += "#extension GL_KHR_shader_subgroup_basic : require\n"
++                 "#extension GL_KHR_shader_subgroup_ballot : require\n";
++        }
+         const std::string colorIn = o_.flat ? "flat in" : "in", colorOut = o_.flat ? "flat out" : "out";
+         const size_t envCount = p_.envCount + (padding_ ? padding_->env.size() : 0);
+         const size_t localCount = p_.localCount + (padding_ ? padding_->local.size() : 0);
+@@ -1337,7 +1367,31 @@
+                         s += "    gl_ClipDistance[" + std::to_string(i) + "] = dot(arb_eye, gl_ClipPlane[" + std::to_string(i) + "]);\n";
+             }
+         }
+-        for (const Instruction& in : b_.code) s += instruction(in);
++        if (skipAlphaTap) {
++            const auto& code = b_.code;
++            s += instruction(code[0]);
++            s += "    float wmgl_alpha_tap_texture = (" + vec(code[2].src[1]) + ").w;\n"
++                 "    float wmgl_alpha_tap_vertex = (" + vec(code[2].src[0]) + ").w;\n"
++                 "    bool wmgl_alpha_tap_finite = ((floatBitsToUint(wmgl_alpha_tap_texture) & 0x7f800000u) != 0x7f800000u) && "
++                 "((floatBitsToUint(wmgl_alpha_tap_vertex) & 0x7f800000u) != 0x7f800000u);\n"
++                 "    bool wmgl_alpha_tap_zero = wmgl_alpha_tap_finite && "
++                 "(wmgl_alpha_tap_texture == 0.0 || wmgl_alpha_tap_vertex == 0.0);\n"
++                 "    uint wmgl_quad_start = gl_SubgroupInvocationID & ~3u;\n"
++                 "    uint wmgl_quad_word = wmgl_quad_start >> 5u;\n"
++                 "    uint wmgl_quad_shift = wmgl_quad_start & 31u;\n"
++                 "    uvec4 wmgl_quad_active = subgroupBallot(!gl_HelperInvocation);\n"
++                 "    uvec4 wmgl_quad_needed = subgroupBallot(!wmgl_alpha_tap_zero);\n"
++                 "    bool wmgl_quad_complete = !gl_HelperInvocation && "
++                 "((wmgl_quad_active[wmgl_quad_word] >> wmgl_quad_shift) & 15u) == 15u;\n"
++                 "    vec4 wmgl_skip_alpha_tap_value = vec4(0.0);\n"
++                 "    if (!wmgl_quad_complete || ((wmgl_quad_needed[wmgl_quad_word] >> wmgl_quad_shift) & 15u) != 0u)\n"
++                 "        wmgl_skip_alpha_tap_value = " + texture(code[1]) + ";\n";
++            s += instruction(code[1], "wmgl_skip_alpha_tap_value");
++            s += instruction(code[2]);
++            s += instruction(code[3]);
++        } else {
++            for (const Instruction& in : b_.code) s += instruction(in);
++        }
+         if (vs) {
+             // Back colours the program does not write are its front colours.
+             if (!p_.colorWritten[2]) s += "    ff_back = ff_front;\n";
+@@ -1534,10 +1588,10 @@
+         return "vec4(0.0)";
+     }
+
+-    std::string instruction(const Instruction& in) const {
++    std::string instruction(const Instruction& in, const std::string& replacement = {}) const {
+         if (in.op == Op::KIL) return "    if (any(lessThan(" + vec(in.src[0]) + ", vec4(0.0)))) discard;\n";
+         if (in.op == Op::ARL) return "    a" + std::to_string(in.dst.index) + ".x = int(floor(" + scalar(in.src[0]) + "));\n";
+-        std::string v = value(in);
++        std::string v = replacement.empty() ? value(in) : replacement;
+         if (in.saturate) v = "clamp(" + v + ", 0.0, 1.0)";
+         const Dest& d = in.dst;
+         const std::string m = maskSuffix(d.mask);
+@@ -1614,6 +1668,7 @@
+         key[1] = static_cast<char>(o.twoSide && (p.colorRead[0] || p.colorRead[1]));
+         const uint32_t pointCoords = o.pointCoordReplace & p.texCoordRead;
+         std::memcpy(key.data() + 2, &pointCoords, sizeof pointCoords);
++        key[6] = static_cast<char>(o.skipAlphaZeroTap);
+     }
+     return key;
+ }
+diff --git a/src/core/compat/arb_programs.mm b/src/core/compat/arb_programs.mm
+--- a/src/core/compat/arb_programs.mm
++++ b/src/core/compat/arb_programs.mm
+@@ -12,6 +12,8 @@
+
+ #include "core/compat/fixed_function.h"
+ #include "core/context.h"
++#include "core/format/formats.h"
++#include <cmath>
+ #include "core/program.h"
+ #include "core/util/log.h"
+
+@@ -21,6 +23,36 @@
+ const ArbProgramObject* boundConst(const Context& ctx, int i) {
+     if (ctx.arb.bound[i]) return ctx.arb.bound[i].get();
+     return ctx.arb.defaults[i].get();
++}
++
++bool normalizedAlphaTapTextures(const Context& ctx) {
++    const auto standardWrap = [](GLenum wrap) {
++        return wrap == GL_REPEAT || wrap == GL_MIRRORED_REPEAT || wrap == GL_CLAMP_TO_EDGE;
++    };
++    for (size_t unit = 0; unit < 2; ++unit) {
++        const auto& slot = ctx.state.textureUnits[unit];
++        const Texture* texture = slot.bound[kTex2D].get();
++        if (!texture || texture->baseLevel < 0 || texture->baseLevel >= Texture::kMaxLevels)
++            return false;
++        const auto& params = slot.sampler ? slot.sampler->params : texture->sampler;
++        if (!standardWrap(params.wrapS) || !standardWrap(params.wrapT) || params.compareMode != GL_NONE)
++            return false;
++        for (int level = texture->baseLevel; level <= std::min(texture->maxLevel, Texture::kMaxLevels - 1); ++level) {
++            const FormatInfo* format = texture->image(0, level).format;
++            if (!format && level != texture->baseLevel) continue;
++            if (!format || format->type != ComponentType::UnsignedNormalized || format->isDepthOrStencil())
++                return false;
++        }
++    }
++    return true;
++}
++
++bool alphaTapLog() {
++    static const bool enabled = [] {
++        const char* value = std::getenv("WINEMETALGL_ALPHA_ZERO_TAP_LOG");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    return enabled;
+ }
+
+ bool noShaderProgram(const Context& ctx) {
+@@ -115,6 +147,22 @@
+     const arb::Parsed* fp = stage[1] ? stage[1]->parsed.get() : nullptr;
+
+     arb::EmitOptions vo, fo;
++    static const bool skipAlphaTap = [] {
++        const char* value = std::getenv("WINEMETALGL_ALPHA_ZERO_TAP");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    fo.skipAlphaZeroTap = skipAlphaTap && fp && arb::alphaZeroTapPattern(*fp) &&
++        f.alphaTest && f.alphaFunc == GL_GEQUAL && f.alphaRef > 0.0f && std::isfinite(f.alphaRef) &&
++        !ctx.state.drawFramebuffer && !ctx.state.sampleShading && !ctx.state.stencilTest &&
++        !(ctx.state.depthTest && ctx.state.depthMask) && (ctx.state.blendEnable & 1) &&
++        (mode == GL_TRIANGLES || mode == GL_TRIANGLE_STRIP || mode == GL_TRIANGLE_FAN) &&
++        normalizedAlphaTapTextures(ctx);
++    if (fo.skipAlphaZeroTap && alphaTapLog()) {
++        static std::atomic<uint64_t> eligible{0};
++        const uint64_t count = eligible.fetch_add(1, std::memory_order_relaxed) + 1;
++        if (count == 1 || (count & 1023u) == 0u)
++            std::fprintf(stderr, "winemetalgl: alpha-zero tap eligible=%llu\n", (unsigned long long)count);
++    }
+     vo.flat = fo.flat = f.shadeModel == GL_FLAT;
+     vo.clipPlanes = static_cast<uint8_t>(ctx.state.clipDistanceEnables & 0xff);
+     // Back colours: VERTEX_PROGRAM_TWO_SIDE after a vertex program, two-sided lighting after fixed-function.
+@@ -170,6 +218,19 @@
+         std::string log;
+         ArbLinked linked;
+         linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++        if (fo.skipAlphaZeroTap) {
++            if (!linked.program) {
++                std::fprintf(stderr, "winemetalgl: alpha-zero tap shader fallback\n%s\n", log.c_str());
++                fo.skipAlphaZeroTap = false;
++                fs = arb::emit(*fp, fo);
++                log.clear();
++                linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++            } else {
++                static std::atomic<bool> reported{false};
++                if (!reported.exchange(true, std::memory_order_relaxed) || alphaTapLog())
++                    std::fprintf(stderr, "winemetalgl: alpha-zero tap shader linked\n");
++            }
++        }
+         if (padding.packed.array >= 0) {
+             const auto& packed = padding.packed;
+             int count = packed.size;
+diff --git a/src/core/shader/glsl_upgrade.cpp b/src/core/shader/glsl_upgrade.cpp
+--- a/src/core/shader/glsl_upgrade.cpp
++++ b/src/core/shader/glsl_upgrade.cpp
+@@ -295,6 +295,13 @@
+     }
+     const int stageBit = 1 << static_cast<int>(stage);
+     const bool vertex = stage == Stage::Vertex, fragment = stage == Stage::Fragment;
++    // When helper-invocation state is read, SPIRV-Cross tracks local discard
++    // in the entry point. Route this compatibility comparison there.
++    const bool inlineAlpha = fragment && source.find("wmgl_skip_alpha_tap_value") != std::string::npos;
++    const std::string alphaComparison =
++        "  int f = int(wmgl_AlphaTest.x); float r = wmgl_AlphaTest.y;\n"
++        "  if (f != 0 && !(f == 8 || (f == 2 && a < r) || (f == 3 && a == r) || (f == 4 && a <= r) ||\n"
++        "      (f == 5 && a > r) || (f == 6 && a != r) || (f == 7 && a >= r))) discard;\n";
+     const int newVersion = version.number < 140 ? 140 : version.number;
+
+     std::map<std::string, std::string> rename;
+@@ -598,8 +605,9 @@
+     }
+     if (fragment && (used.count("gl_FragColor") || used.count("gl_FragData"))) {
+         result.usesFixedFunctionState = true;
+-        epilogue += std::string("    wmgl_alphaTest(") + (used.count("gl_FragColor") ? "wmgl_FragColor" : "wmgl_FragData[0]") +
+-                    ".a);\n";
++        const std::string color = used.count("gl_FragColor") ? "wmgl_FragColor" : "wmgl_FragData[0]";
++        if (inlineAlpha) epilogue += "    {\n  float a = " + color + ".a;\n" + alphaComparison + "    }\n";
++        else epilogue += "    wmgl_alphaTest(" + color + ".a);\n";
+     }
+     if (result.usesFixedFunctionState) {
+         // Fixed-function state, fed by the compatibility profile.
+@@ -637,13 +645,8 @@
+             "};\n";
+         // Only the object with main calls it (from the generated main), and
+         // a stage may have several objects.
+-        if (fragment && hasMain)
+-            decls +=
+-                "void wmgl_alphaTest(float a) {\n"
+-                "  int f = int(wmgl_AlphaTest.x); float r = wmgl_AlphaTest.y;\n"
+-                "  if (f != 0 && !(f == 8 || (f == 2 && a < r) || (f == 3 && a == r) || (f == 4 && a <= r) ||\n"
+-                "      (f == 5 && a > r) || (f == 6 && a != r) || (f == 7 && a >= r))) discard;\n"
+-                "}\n";
++        if (fragment && hasMain && !inlineAlpha)
++            decls += "void wmgl_alphaTest(float a) {\n" + alphaComparison + "}\n";
+         if (vertex && used.count("ftransform"))
+             decls += "#define wmgl_ftransform() (wmgl_ModelViewProjectionMatrix * wmgl_Vertex)\n";
+         if (vertex && used.count("ftransform") && !used.count("gl_Vertex")) decls += "in vec4 wmgl_Vertex;\n";
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -18,7 +18,7 @@
+     X(glProgramLocalParameter4fARB) X(glProgramEnvParameters4fvEXT) X(glGetProgramEnvParameterfvARB)               \
+     X(glGetProgramLocalParameterfvARB) X(glVertexAttribPointerARB) X(glEnableVertexAttribArrayARB)                 \
+     X(glDisableVertexAttribArrayARB) X(glPushAttrib) X(glPopAttrib) X(glTestObjectAPPLE)                              \
+-    X(glStencilMask) X(glStencilFunc) X(glStencilOp)
++    X(glStencilMask) X(glStencilFunc) X(glStencilOp) X(glAlphaFunc)
+
+ #define WMGL_ARB_DECLARE(name) static PFN_##name name;
+ WMGL_ARB_FUNCS(WMGL_ARB_DECLARE)
+@@ -120,6 +120,76 @@
+         if (fixture_.ok) name##_body();               \
+     }                                                 \
+     static void name##_body()
++
++TEST(arb_alpha_zero_tap_preserves_filtered_msaa_color) {
++    gpu::Fixture fixture(96, 96, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    identity();
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK_EQ(samples, 4);
++    GLuint textures[2] = {};
++    glGenTextures(2, textures);
++    constexpr int size = 32;
++    for (unsigned unit = 0; unit < 2; ++unit) {
++        glActiveTexture(GL_TEXTURE0 + unit);
++        glBindTexture(GL_TEXTURE_2D, textures[unit]);
++        uint8_t pixels[size * size * 4];
++        for (int y = 0; y < size; ++y) {
++            for (int x = 0; x < size; ++x) {
++                auto* p = pixels + (y * size + x) * 4;
++                p[0] = unit ? 255 : ((x * 13 + y * 3) & 127) + 128;
++                p[1] = unit ? 255 : ((x * 41 + y * 11) & 255);
++                p[2] = 128;
++                p[3] = unit ? (x < size / 2 ? 0 : 255) : ((x * 17 + y * 29) & 127) + 128;
++            }
++        }
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++        glGenerateMipmap(GL_TEXTURE_2D);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 16);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, unit ? GL_CLAMP_TO_EDGE : GL_REPEAT);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, unit ? GL_CLAMP_TO_EDGE : GL_REPEAT);
++    }
++    glActiveTexture(GL_TEXTURE0);
++    load(GL_FRAGMENT_PROGRAM_ARB, "!!ARBfp1.0\nOPTION ARB_fog_linear;\nTEMP mask, detail;\n"
++         "TEX mask, fragment.texcoord[1], texture[1], 2D;\n"
++         "TEX detail, fragment.texcoord[0], texture[0], 2D;\n"
++         "MUL mask, fragment.color.primary, mask;\n"
++         "MUL result.color, mask, detail;\nEND\n");
++    glEnable(GL_FRAGMENT_PROGRAM_ARB);
++    glEnable(GL_ALPHA_TEST);
++    glEnable(GL_BLEND);
++    glBlendFunc(GL_ONE, GL_ZERO);
++    glClearColor(0, 0, 0, 1);
++    const GLfloat positions[][2] = {{-1, -1}, {1, -1}, {-0.81f, 1},
++                                     {-0.81f, 1}, {1, -1}, {0.93f, 1}};
++    for (int pass = 0; pass < 2; ++pass) {
++        glAlphaFunc(GL_GEQUAL, pass ? 0.0f : 1.0f / 255.0f);
++        glClear(GL_COLOR_BUFFER_BIT);
++        glBegin(GL_TRIANGLES);
++        glColor4f(1.0f, 0.85f, 0.7f, 0.75f);
++        for (const auto& v : positions) {
++            const float s = (v[0] + 1) * 0.5f, t = (v[1] + 1) * 0.5f;
++            glMultiTexCoord4f(GL_TEXTURE0, s * 19 + t * 0.39f, t * 3 + s * 0.23f, 0, 1);
++            glMultiTexCoord4f(GL_TEXTURE1, s, t, 0, 1);
++            glVertex3f(v[0], v[1], -0.45f);
++        }
++        glEnd();
++        uint8_t result[96 * 96 * 4];
++        glReadPixels(0, 0, 96, 96, GL_RGBA, GL_UNSIGNED_BYTE, result);
++        CHECK((result[(48 * 96 + 22) * 4] == 0) == (pass == 0));
++        CHECK(result[(48 * 96 + 72) * 4] > 0);
++        uint64_t hash = 14695981039346656037ull;
++        for (uint8_t byte : result) hash = (hash ^ byte) * 1099511628211ull;
++        std::printf("Alpha-zero tap RGBA pass %d FNV-1a %016llx\n", pass, static_cast<unsigned long long>(hash));
++    }
++    glDeleteTextures(2, textures);
++    CHECK_GL();
++}
+
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {
+     gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
