@@ -3573,6 +3573,30 @@ python3 benchmarks/summarize-raid-native-5k-particle-region.py CAPTURE_ROOT LOCA
   --jit-capture CAPTURE_ROOT/native-5k-critical-region --graph
 ```
 
+### Compile traces across the guarded particle region
+
+Apply `patches/aarchx-m32-particle-region-trace-trial.patch` to the verified original AArchX runtime. Regenerate `src/m32-particle-trace-data.h` with the local i386 image and the two verified native 5K weighted profiles. The header records immutable code fingerprints, instruction starts and a layout preference based on samples in both successor blocks. The runtime checks all six code spans before admitting a trace. Branch outcomes still come from the original guest condition.
+
+Mode 1 can merge direct jumps, conditional paths and direct calls within the region into one invocation of the existing AArchX code emitter. The generated guest call pushes the original return address. The generated return verifies it before joining the continuation. A changed return address, a cold side exit with an active guest call, a trace cut inside a guest call and instructions outside the scope re-enter ordinary translation with the original guest stack. The original arithmetic and memory emitter runs across the admitted path, including the existing register allocation and flag liveness logic. The tool emits multiple traces across the region using the existing 256-instruction cap.
+
+Build one ARM64 runtime for both modes. Set `OCERZ_TCACHE=off` and leave `OCERZ_M32_PARTICLE_TRACE` unset for mode 0. Set it to `1` for mode 1. Run `test_m32` in both modes and save `whole-region-5k/general-MODE.log`. For the focused `test_jit32` runs, set `OCERZ_TEST_PARTICLE_TRACE=1` and give `OCERZ_TEST_PARTICLE_TRACE_CASE` each number from 0 through 5 in a separate process per mode. Save `focused-MODE-CASE.log` and set `OCERZ_M32_PARTICLE_TRACE_LOG=1` on the candidate. Run cases 0, 1 and 3 again with `OCERZ_TEST_PARTICLE_TRACE_TAKEN=1`, saving `focused-taken-CASE.log`. Run case 0 with the live mode enabled and the synthetic span switch unset for `focus-outside-region.log`. The focused runs compare complete captured i386 registers, flags and memory against the interpreter, including outputs from SSE and x87. The two general runs passed **812** checks each, and **16** focused comparisons passed.
+
+For `native-5k-particle-trace-compare`, enable the compiler and its emission log. Save the process mode and cache setting as `2 off` in `particle-trace-mode.txt`. The 25-second diagnostic verified **2,464** consecutive GPU completions and the full 5K fixture. It emitted **143** traces spanning all six functions. **Nine** starting addresses joined more than one function span. The longest emission contained **148** guest instructions. The log counted **11** merged calls, **6** guarded returns, and **652** conditional edges, including **301** with the preferred taken path. These are compiler records from the diagnostic process.
+
+Run four warmed 60-second captures with the emission log disabled, in modes 0, 1, 1, 0 under `native-5k-particle-trace-ORDER-MODE`. Use the same signed experimental runtime in both arms, with the established color-only MSAA renderer, budget 2048, maximum quality, 5120 × 2880 native rendering and VSync off. Verify the precise process mode, full-size world readback, boss and 24 casters, all 26 cast timing rows and consecutive GPU completions. The analyzer also checks the unmodified renderer and restored signed runtime hashes and reports the two paired changes with control repeat variation.
+
+| Particle-region compilation | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original block translation | 99.97 | 13.10 ms |
+| Guarded region traces | 98.13 | 13.32 ms |
+
+The two pairs lost **1.95** and **1.73 FPS**. P99 lengthened by **0.279** and **0.169 ms**. The two control windows differed by **0.27 FPS** and **0.051 ms** p99. All four launches verified **23,775** consecutive GPU completions across their respective windows. The two full-size readbacks showed the same raid camera and overlapping spell effects, and each launch verified its 26 cast timing rows. Keep the original signed runtime as reference and the region compiler as an opt-in experiment. The next large experiment targets the measured fragment workload. [Live region coverage, paired timings and correctness checks](results/raid-native-5k-particle-trace-ab.json)
+
+```sh
+python3 benchmarks/generate-native-5k-particle-trace.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE > RUNTIME/src/m32-particle-trace-data.h
+python3 benchmarks/summarize-raid-native-5k-particle-trace.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```
