@@ -1,0 +1,241 @@
+{
+  "verified_fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "multisample_count": 4,
+    "world_readback_sha256": "e3bf89b79c82f5ad668ee11001d1cc325858d90022886935bf1c7c34a7e396f6",
+    "graphics": {
+      "captured": true,
+      "actual": {
+        "weatherDensity": "3",
+        "ffxGlow": "1",
+        "projectedTextures": "1",
+        "groundEffectDist": "140",
+        "extShadowQuality": "0",
+        "gxVSync": "0",
+        "baseMip": "0",
+        "shadowLevel": "0",
+        "maxFPSBk": "0",
+        "shadowLimit": 0,
+        "format": 3,
+        "farclip": "1277",
+        "caps": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          16,
+          1
+        ],
+        "gxDepthBits": "24",
+        "gxColorBits": "24",
+        "maxFPS": "0",
+        "formats": [
+          24,
+          24,
+          1,
+          24,
+          24,
+          2,
+          24,
+          24,
+          4
+        ],
+        "gxResolution": "5120x2880",
+        "environmentDetail": "1.5",
+        "terrainDetail": 1,
+        "terrainDetailBefore": 1,
+        "gxMultisample": "4",
+        "ffxDeath": "1",
+        "particleDensity": "1",
+        "marker": "complete",
+        "specular": "1",
+        "componentTextureLevel": "9",
+        "textureFilteringMode": "5",
+        "groundEffectDensity": "64"
+      },
+      "expected": {
+        "farclip": 1277,
+        "terrainDetail": 1,
+        "shadowLevel": 0,
+        "particleDensity": 1,
+        "environmentDetail": 1.5,
+        "groundEffectDensity": 64,
+        "groundEffectDist": 140,
+        "baseMip": 0,
+        "extShadowQuality": 0.0,
+        "textureFilteringMode": 5,
+        "weatherDensity": 3,
+        "componentTextureLevel": 9,
+        "specular": 1,
+        "ffxGlow": 1,
+        "ffxDeath": 1,
+        "projectedTextures": 1,
+        "gxResolution": "5120x2880",
+        "gxVSync": 0,
+        "gxMultisample": 4,
+        "maxFPS": 0,
+        "maxFPSBk": 0
+      },
+      "client_limits": {
+        "extShadowQuality": 0.0
+      },
+      "issues": []
+    },
+    "verified_cast_rows": 26,
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 43665,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2476,
+      "first_sequence": 3958,
+      "last_sequence": 6433,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24997079000,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 99.0,
+      "p99_gpu_completion_gap_ns": 13518791,
+      "min_draws": 922,
+      "max_draws": 1176
+    },
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+    }
+  },
+  "guest_image_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "verified_i386_instruction_count": 14,
+  "runtime_mode": {
+    "OCERZ_M32_RAID_DESCRIPTOR": "1",
+    "OCERZ_M32_RAID_DESCRIPTOR_WORKER": "1",
+    "OCERZ_M32_RAID_GUARDED_WORD_SNAPSHOT": "1",
+    "OCERZ_TCACHE": "off"
+  },
+  "gate": {
+    "gpu_completions_between_counter_samples": 488,
+    "samples_inside_nominal_gpu_window": true,
+    "counter_sample_interval_ns": 5008920042
+  },
+  "counters_between_samples": {
+    "dispatch_entries": 247748,
+    "descriptors_with_the_original_prefix_word": 247740,
+    "descriptors_published_in_original_item_order": 247740,
+    "readers": [
+      {
+        "pc": "0x9791bf",
+        "matches_used": 167240,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 1694
+      },
+      {
+        "pc": "0x979523",
+        "matches_used": 155991,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 717
+      },
+      {
+        "pc": "0x979532",
+        "matches_used": 38388,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 1
+      },
+      {
+        "pc": "0x979553",
+        "matches_used": 107793,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 115
+      }
+    ],
+    "serial_input_descriptors_created": 1878,
+    "worker": {
+      "dispatch_batches_seen": 1802,
+      "batches_queued": 1802,
+      "batches_completed": 1802,
+      "owned_input_records": 471405,
+      "worker_descriptors_selected": 245862,
+      "serial_descriptor_fallbacks": 1886,
+      "prefix_value_mismatches": 0,
+      "busy_worker_fallbacks": 0,
+      "producer_snapshot_elapsed_ns": 13986568,
+      "worker_execution_elapsed_ns": 1017741,
+      "original_readers_using_worker_values": 465959,
+      "snapshot_pages_read": 0,
+      "snapshot_page_failures": 0
+    },
+    "worker_fraction_of_successful_private_reads": 0.9926439886496298,
+    "mean_snapshot_ns_per_queued_batch": 7761.691453940067,
+    "mean_worker_ns_per_completed_batch": 564.784128745838,
+    "guarded_capture": {
+      "mapping_guard_busy": 0,
+      "readable_guest_pages_consulted": 245332,
+      "guest_page_checks_rejected": 0
+    },
+    "worker_fraction_of_original_read_sites": 0.9873288708922128,
+    "mean_producer_snapshot_ns_per_gpu_output": 28661.0
+  },
+  "whole_process_counters": {
+    "dispatch_entries": 3757118,
+    "descriptors_with_the_original_prefix_word": 3756970,
+    "descriptors_published_in_original_item_order": 3756970,
+    "readers": [
+      {
+        "pc": "0x9791bf",
+        "matches_used": 2543601,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 28344
+      },
+      {
+        "pc": "0x979523",
+        "matches_used": 2380549,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 9860
+      },
+      {
+        "pc": "0x979532",
+        "matches_used": 612462,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 70
+      },
+      {
+        "pc": "0x979553",
+        "matches_used": 1646506,
+        "value_mismatches": 0,
+        "original_loads_without_a_usable_descriptor": 1591
+      }
+    ],
+    "serial_input_descriptors_created": 32303,
+    "worker": {
+      "dispatch_batches_seen": 30757,
+      "batches_queued": 30757,
+      "batches_completed": 30757,
+      "owned_input_records": 7101938,
+      "worker_descriptors_selected": 3724667,
+      "serial_descriptor_fallbacks": 32451,
+      "prefix_value_mismatches": 0,
+      "busy_worker_fallbacks": 0,
+      "producer_snapshot_elapsed_ns": 205314316,
+      "worker_execution_elapsed_ns": 15124856,
+      "original_readers_using_worker_values": 7114913,
+      "snapshot_pages_read": 0,
+      "snapshot_page_failures": 0
+    },
+    "worker_fraction_of_successful_private_reads": 0.9905048197732517,
+    "mean_snapshot_ns_per_queued_batch": 6675.368729069805,
+    "mean_worker_ns_per_completed_batch": 491.7532919335436,
+    "guarded_capture": {
+      "mapping_guard_busy": 0,
+      "readable_guest_pages_consulted": 3780842,
+      "guest_page_checks_rejected": 0
+    },
+    "worker_fraction_of_original_read_sites": 0.9850380376085615
+  }
+}

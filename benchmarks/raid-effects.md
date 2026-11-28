@@ -3416,3 +3416,15 @@ The separate Metal traces after the last two timing windows matched **632** cont
 ```sh
 python3 benchmarks/summarize-raid-native-5k-deferred-swap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
+
+### Verify the guarded descriptor worker in the native 5K raid
+
+The verified native 5K runtime already contains the guarded word snapshot and descriptor worker. Use that signed runtime and the selected color-only MSAA renderer in `native-5k-guarded-descriptor-pilot`. Enable `OCERZ_M32_RAID_DESCRIPTOR=1`, `OCERZ_M32_RAID_DESCRIPTOR_WORKER=1` and `OCERZ_M32_RAID_GUARDED_WORD_SNAPSHOT=1`, with `OCERZ_TCACHE=off`. Capture a verified 25-second diagnostic at native 5120 × 2880, maximum quality, 4× MSAA, VSync off and the full 26-row raid fixture. Keep the submission log and `mode-witness.json` with the four process settings.
+
+Set `OCERZ_M32_RAID_DESCRIPTOR_LOG` to `raid-descriptor.bin`. Beginning two seconds after the warmed fixture is ready, take two raw-uptime-bracketed samples of the 32 little-endian counters five seconds apart. Save them in `descriptor-gate.json` in the same format as the earlier guarded snapshot comparison.
+
+The native 5K gate covered **488** consecutive GPU completions. The worker processed **1,802** batches and supplied **465,959** original descriptor reads, **98.73%** of the recorded read sites. The guarded capture consulted **245,332** readable guest pages and made zero Mach page copies. The original material-prefix and reader value checks reported zero mismatches in the gate. Mean producer snapshot time was **28.66 µs per bracketed GPU output**. The verifier also matched the original i386 image and **14** instruction checkpoints. [Native 5K worker activation and guarded input evidence](results/raid-native-5k-guarded-descriptor.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-guarded-descriptor.py CAPTURE_DIR LOCAL_I386_EXECUTABLE
+```
