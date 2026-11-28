@@ -1,0 +1,142 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "scope_instructions": 70,
+  "scope_sha256": "7d5dd875626d2e3ae63dec8e9fd4f9912eaefb93a5adbab43acf482b83492703",
+  "guest_image_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "cf7cefba5ec35d197ad2a273c847a1b68e60fff8111cac6f6e28747c3762f6e5",
+    "runtime_signed_sha256": "1c6c589127c25d4ab2a92c7aeab06cbf810545b264d4d559214b5f17db25e5e6",
+    "renderer_sha256": "2ed430ccba0f6645a6305d4ea24b4274cb42fc24a537f64f8ca9bfac6995ee71"
+  },
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "general_i386_checks_passed": 812,
+  "captures": [
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 44016,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4353,
+        "first_sequence": 4634,
+        "last_sequence": 8986,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44991944250,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 96.71111111111111,
+        "p99_gpu_completion_gap_ns": 14537625,
+        "min_draws": 879,
+        "max_draws": 1209
+      },
+      "cast_rows": 26,
+      "number_of_complete_guest_prefixes": 9,
+      "counts": {
+        "fills_with_observed_later_bounds_read": 0,
+        "fills_with_unclassified_later_bounds_access": 0,
+        "fills_traced_through_first_vertex_submission": 2041,
+        "fills_with_later_bounds_read_before_first_vertex_submission": 0,
+        "classified_rows": 251878,
+        "fills": 2351,
+        "fills_with_nonzero_count": 2341,
+        "fills_with_exact_pre_fill_count": 2351,
+        "particles_with_exact_pre_fill_count": 26106,
+        "immediate_count_reads": 2351,
+        "fills_with_observed_bounds_writes": 2351,
+        "fills_with_verified_vertex_submission": 2041
+      },
+      "count_plan_routes": {
+        "generated": 2241,
+        "generated_with_culling_count": 110
+      },
+      "observed_later_bounds_sites": {},
+      "delays": {
+        "quad_return_to_count_read_ns": {
+          "mean": 54.96086771586559,
+          "median": 46,
+          "p99": 114
+        }
+      },
+      "renderer_vertex_consumer_counts": {
+        "matched_promoted_groups": 2712,
+        "groups_with_observed_vertex_binding": 2712,
+        "groups_with_verified_render_submission": 2712,
+        "groups_without_observed_cpu_access_or_remap_before_submit": 2712,
+        "groups_with_observed_cpu_events_in_lifetime": 0,
+        "groups_with_cpu_event_before_first_gpu_submit": 0,
+        "observed_overlapping_map_before_final_submit": 0,
+        "groups_without_observed_vertex_binding": 0,
+        "groups_without_verified_render_submission": 0
+      }
+    },
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 5011,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4389,
+        "first_sequence": 4558,
+        "last_sequence": 8946,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44991827541,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 97.5111111111111,
+        "p99_gpu_completion_gap_ns": 14525125,
+        "min_draws": 879,
+        "max_draws": 1196
+      },
+      "cast_rows": 26,
+      "number_of_complete_guest_prefixes": 9,
+      "counts": {
+        "fills_with_observed_later_bounds_read": 0,
+        "fills_with_unclassified_later_bounds_access": 0,
+        "fills_traced_through_first_vertex_submission": 2499,
+        "fills_with_later_bounds_read_before_first_vertex_submission": 0,
+        "classified_rows": 279058,
+        "fills": 2596,
+        "fills_with_nonzero_count": 2592,
+        "fills_with_exact_pre_fill_count": 2596,
+        "particles_with_exact_pre_fill_count": 31740,
+        "immediate_count_reads": 2596,
+        "fills_with_observed_bounds_writes": 2596,
+        "fills_with_verified_vertex_submission": 2499
+      },
+      "count_plan_routes": {
+        "generated": 2493,
+        "generated_with_culling_count": 103
+      },
+      "observed_later_bounds_sites": {},
+      "delays": {
+        "quad_return_to_count_read_ns": {
+          "mean": 56.30624036979969,
+          "median": 46.0,
+          "p99": 143
+        }
+      },
+      "renderer_vertex_consumer_counts": {
+        "matched_promoted_groups": 2577,
+        "groups_with_observed_vertex_binding": 2577,
+        "groups_with_verified_render_submission": 2577,
+        "groups_without_observed_cpu_access_or_remap_before_submit": 2577,
+        "groups_with_observed_cpu_events_in_lifetime": 0,
+        "groups_with_cpu_event_before_first_gpu_submit": 0,
+        "observed_overlapping_map_before_final_submit": 0,
+        "groups_without_observed_vertex_binding": 0,
+        "groups_without_verified_render_submission": 0
+      }
+    }
+  ]
+}

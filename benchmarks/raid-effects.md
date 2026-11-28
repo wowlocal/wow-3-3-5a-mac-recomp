@@ -3531,6 +3531,10 @@ For `native-5k-bounds-inline-emission`, use mode 1 and dump the single guest blo
 
 The execution check verified **2,447** consecutive 5K outputs before profiling. The generated block contained **101** ARM64 words for guards and setup followed by **57** for arithmetic and state updates. The arithmetic includes six vector multiplications, six vector additions and three vector comparisons, followed by the direct branch to the original epilogue. Across **6.395 seconds** of running main-thread sample weight, **10 ms** landed in the guard and setup span and **6 ms** landed on four addresses in the arithmetic and state-update span. This confirms execution of the new body. [Native 5K inline bounds verification and timing](results/raid-native-5k-bounds-inline-ab.json)
 
+```sh
+python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```
+
 ### Re-measure the native 5K critical path
 
 Use the original signed runtime and selected color-only MSAA renderer for `native-5k-critical-metal`. Keep the verified 24 casters, boss, camera, 26 cast timing rows, 5120 × 2880 native target, maximum supported quality, 4× MSAA, draw budget 2048 and VSync off. Enable the renderer submission log. During a verified 55-second window record six seconds with Metal System Trace on the client PID. Export `metal-gpu-intervals` to `gpu-intervals.xml`, also available as `gpu-gpu.xml`, and `time-profile` to `gpu-stacks.xml`. Save the recording and tool status in `trace-witness.json`. The initial recording attempt timed out while saving its two Metal recordings. The separate Metal-only retry completed. [Apple's CPU and GPU profiling guidance](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app)
@@ -3639,6 +3643,10 @@ Both modes passed **345** GPU tests and matched the focused full-image checksums
 Throughput changed by **−0.28** and **−0.08 FPS**, within the **1.00 FPS** control repeat spread. P99 changed by **+0.156** and **−0.035 ms**. All four windows verified **23,874** consecutive GPU completions. The readbacks showed the fixed raid camera and active effects and the logs verified the 26-row fixture.
 
 The paired post-window traces matched **617** control and **628** candidate outputs within **42 ns**. Median fragment activity per completion gap was **6.86 ms** at reference and **7.02 ms** with the candidate. Median total client GPU activity was **7.83** and **8.03 ms**. Keep the original renderer as the performance reference. The next experiment should address overdraw at pass scale. [Exact fixture checks, paired timings and GPU stages](results/raid-native-5k-alpha-zero-tap-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```
 
 ### Replay opaque depth across compatible blended draws
 
@@ -3820,10 +3828,19 @@ Replay the checked `quad-5k/cases.bin` with the existing native kernel harness a
 python3 benchmarks/summarize-raid-native-5k-vertex-consumers.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --include-replay
 ```
 
-```sh
-python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
-```
+### Check when the game consumes particle counts and bounds
+
+Apply `patches/aarchx-m32-raid-particle-metadata-probe.patch` to the small-vertex-storage trial runtime. Use the previous vertex-audit renderer with direct small-buffer storage enabled. Keep the same native 5120 × 2880 render target, maximum quality, 4× MSAA, VSync off, 24 casters and all 26 cast timings. Keep the translation cache disabled.
+
+Generate `particle-metadata-5k/metadata-pcs.bin` from the earlier preparation instruction scope and the same i386 image. The table includes explicit operands using the emitter bounds displacements in the profiled functions, and selected count accesses in the mapped fill and wrapper. Set `OCERZ_M32_FRAME_MEMORY_PCS` to that table, `OCERZ_M32_FRAME_MEMORY_ALL_ADDRESSES=1` and `OCERZ_M32_FRAME_MEMORY_LOG` to a precreated `preparation-memory.bin` of `64 × (2^22 + 1)` bytes per launch. The probe records all effective addresses at those selected instructions from the preparation call at `0x6227c5` through the original render return at `0x6227ff`.
+
+Record two verified 45-second launches as `native-5k-particle-metadata-1` and `native-5k-particle-metadata-2`. Arm the phase, storage and vertex audit as in the previous trial. At each of the three existing gates, arm the metadata buffer three times by setting its aligned word at byte 8 to 1. Wait for the original guest to close each frame before rearming. Save the record indices and raw-uptime brackets as `first`, `end`, `arm_ns` and `closed_ns` in `memory-gates.json`. Keep the same artifact, renderer and isolation witnesses, and restore the signed reference runtime afterward.
+
+The 70-instruction probe captured **18** complete guest prefixes and **530,936** classified accesses. All **4,947** checked emitter fills published a count that matched the pre-fill calculation. This includes **213** fills whose counts depended on culling. The original caller read each count at `0x97ca00`, a median **46 ns** after the quad wrapper returned in each diagnostic. The wrapper wrote bounds for all checked fills. **4,540** fills had a promoted vertex mapping and a first associated Metal submission within the traced lifetime. The selected instructions recorded **zero** reads of those emitters' bounds between the wrapper return and that submission. The probe covers explicit operands at the selected sites on the producer. It cannot rule out aliased accesses through other instructions or a different thread.
+
+Both launches showed the fixed view with overlapping effects and verified all 26 cast rows and **8,742** consecutive GPU completions across their separate windows. The runtime passed **812** i386 checks. A worker candidate can use the checked count calculation on the game thread while testing deferred payload and bounds publication. It still needs owned inputs, a readiness barrier before the original submission, and a guard for unsupported or uncertain accesses. [Native 5K particle metadata and Metal submission witnesses](results/raid-native-5k-particle-metadata.json)
 
 ```sh
-python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+python3 benchmarks/summarize-raid-native-5k-particle-metadata.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --prepare-scope
+python3 benchmarks/summarize-raid-native-5k-particle-metadata.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```

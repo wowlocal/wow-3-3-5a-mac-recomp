@@ -73,7 +73,7 @@ def distributions(metrics):
     return {name: LIFE["distribution"](values) for name, values in metrics.items() if values}
 
 
-def measure_frame(frame_submit, ranges, events, addresses, by_serial, counts, cpu_events, delays):
+def measure_frame(frame_submit, ranges, events, addresses, by_serial, counts, cpu_events, delays, observe):
     ranges = sorted(ranges, key=lambda row: row.mapped.tick)
     queue_ready = []
     for index, row in enumerate(ranges):
@@ -105,6 +105,8 @@ def measure_frame(frame_submit, ranges, events, addresses, by_serial, counts, cp
         first_use = min((by_serial[event.serial] for event in gpu), key=lambda submit: submit.submit)
         if first_use.submit > frame_submit:
             raise ValueError("A mapped vertex group refers to a later output's Metal submission")
+        if observe is not None:
+            observe(row, first_use)
         counts["groups_with_verified_render_submission"] += 1
         delays["unmap_to_first_vertex_binding_ns"].append(first_vertex.tick - row.closed.tick)
         delays["unmap_to_first_observed_gpu_submit_ns"].append(first_use.submit - row.closed.tick)
@@ -134,7 +136,7 @@ def measure_frame(frame_submit, ranges, events, addresses, by_serial, counts, cp
     }
 
 
-def read_case(case, baseline, artifacts):
+def read_case(case, baseline, artifacts, observe=None):
     if (case / "small-vertex-mode.txt").read_text().split() != ["1", "1"]:
         raise ValueError("The audit did not enable the previously validated pooled vertex storage")
     frames = defaultdict(list)
@@ -152,7 +154,7 @@ def read_case(case, baseline, artifacts):
     counts, cpu_events, delays = Counter(), Counter(), defaultdict(list)
     ready_outputs = []
     for frame, ranges in sorted(frames.items(), key=lambda item: item[0].serial):
-        summary = measure_frame(frame.submit, ranges, events, addresses, by_serial, counts, cpu_events, delays)
+        summary = measure_frame(frame.submit, ranges, events, addresses, by_serial, counts, cpu_events, delays, observe)
         if summary:
             ready_outputs.append(summary)
     if not counts["groups_with_verified_render_submission"]:
