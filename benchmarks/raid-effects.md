@@ -3445,3 +3445,19 @@ Throughput rose by **1.45** and **0.60 FPS** in the two pairs. P99 lengthened by
 ```sh
 python3 benchmarks/summarize-raid-native-5k-guarded-descriptor-ab.py CAPTURE_ROOT
 ```
+
+### Attribute native 5K CPU samples and fallback map traffic
+
+Use the original signed runtime and the selected color-only MSAA renderer with budget 2048. Verify the native 5120 × 2880 render target, supported quality maxima, 4× MSAA, VSync off and the full 26-row raid fixture in each launch.
+
+In `native-5k-processor-trace`, finish a warmed 25-second verification window before attaching Instruments to the same client PID. This Mac required Processor Trace to be enabled in Developer Tools. The one-second attempt recorded that setup requirement in `processor-record.log` and `processor-witness.json`. Record a six-second Time Profiler trace instead, save the PID, raw uptime bounds and last verified GPU completion in `cpu-witness.json`, and export the `time-profile` table to `time-profile.xml`. The verification window contains **2,485** consecutive GPU completions before profiling. [Apple Processor Trace setup](https://developer.apple.com/documentation/xcode/analyzing-cpu-usage-with-processor-trace)
+
+The game thread accumulated **6.411 seconds** of running sample weight. Unresolved leaves below AArchX guest VM calls accounted for **4.551 seconds** (**70.99%**). The `glDrawRangeElementsEXT` stack accounted for **0.954 seconds** (**14.88%**) inclusive. Copy leaves are attributed to their nearest named runtime or renderer caller. They total **172 ms**, with **88 ms** in the `glMapBuffer` and `glUnmapBuffer` paths and **34 ms** in uniform binding. The two map paths' copy leaves represent **1.37%** of the game thread's sampled running CPU.
+
+In `native-5k-map-traffic`, keep guest-backed buffers and shadow reuse enabled. Set `OCERZ_M32_GL_MAP_STATS=1` through the launcher's `OCERZ_MAP_SHADOW_LOG=1` switch and record the actual environment in `map-policy.json`. Take two raw-uptime-bracketed reads of the last complete fallback-map row from `client.log`, two and twelve seconds after warm-up. Save them in `map-witness.json`. The retry uses the launcher's logging switch so its expectation matches the actual client environment.
+
+The separate 25-second verification window contains **2,469** consecutive GPU completions. The two counter readings bracket **982** GPU completions and advance by **331,776** fallback maps and **1,641,182,896** inbound bytes. All recorded inbound bytes are from `GL_ARRAY_BUFFER` mapped with `GL_WRITE_ONLY`. The mean payload is **4,947 bytes per counted fallback map**. The runtime logs these counters periodically and omits direct guest-backed mappings. Use the completed rows for traffic totals and the uptime bounds to place the readings in the verified run. [Native 5K CPU and map diagnostics](results/raid-native-5k-cpu-map-cost.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-cpu-map-cost.py CAPTURE_ROOT
+```

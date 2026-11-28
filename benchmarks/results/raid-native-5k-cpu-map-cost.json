@@ -1,0 +1,491 @@
+{
+  "verified_fixtures": {
+    "cpu": {
+      "viewport": [
+        0,
+        0,
+        5120,
+        2880
+      ],
+      "multisample_count": 4,
+      "world_readback_sha256": "4f46e6fab90f082f332f050280e16771b92a5c28d22d0b75613614315c0ca348",
+      "graphics": {
+        "captured": true,
+        "actual": {
+          "weatherDensity": "3",
+          "ffxGlow": "1",
+          "projectedTextures": "1",
+          "groundEffectDist": "140",
+          "extShadowQuality": "0",
+          "gxVSync": "0",
+          "baseMip": "0",
+          "shadowLevel": "0",
+          "maxFPSBk": "0",
+          "shadowLimit": 0,
+          "format": 3,
+          "farclip": "1277",
+          "caps": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            16,
+            1
+          ],
+          "gxDepthBits": "24",
+          "gxColorBits": "24",
+          "maxFPS": "0",
+          "formats": [
+            24,
+            24,
+            1,
+            24,
+            24,
+            2,
+            24,
+            24,
+            4
+          ],
+          "gxResolution": "5120x2880",
+          "environmentDetail": "1.5",
+          "terrainDetail": 1,
+          "terrainDetailBefore": 1,
+          "gxMultisample": "4",
+          "ffxDeath": "1",
+          "particleDensity": "1",
+          "marker": "complete",
+          "specular": "1",
+          "componentTextureLevel": "9",
+          "textureFilteringMode": "5",
+          "groundEffectDensity": "64"
+        },
+        "expected": {
+          "farclip": 1277,
+          "terrainDetail": 1,
+          "shadowLevel": 0,
+          "particleDensity": 1,
+          "environmentDetail": 1.5,
+          "groundEffectDensity": 64,
+          "groundEffectDist": 140,
+          "baseMip": 0,
+          "extShadowQuality": 0.0,
+          "textureFilteringMode": 5,
+          "weatherDensity": 3,
+          "componentTextureLevel": 9,
+          "specular": 1,
+          "ffxGlow": 1,
+          "ffxDeath": 1,
+          "projectedTextures": 1,
+          "gxResolution": "5120x2880",
+          "gxVSync": 0,
+          "gxMultisample": 4,
+          "maxFPS": 0,
+          "maxFPSBk": 0
+        },
+        "client_limits": {
+          "extShadowQuality": 0.0
+        },
+        "issues": []
+      },
+      "verified_cast_rows": 26,
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 86123,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2485,
+        "first_sequence": 3871,
+        "last_sequence": 6355,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24994982875,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 99.36,
+        "p99_gpu_completion_gap_ns": 13211459,
+        "min_draws": 912,
+        "max_draws": 1195
+      },
+      "artifact_sha256": {
+        "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+        "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+        "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+      }
+    },
+    "traffic": {
+      "viewport": [
+        0,
+        0,
+        5120,
+        2880
+      ],
+      "multisample_count": 4,
+      "world_readback_sha256": "46e597deb0dc007c2e4a4d5c9c7d131cb6a7f9eb15215734d62aa5c829e7604e",
+      "graphics": {
+        "captured": true,
+        "actual": {
+          "weatherDensity": "3",
+          "ffxGlow": "1",
+          "projectedTextures": "1",
+          "groundEffectDist": "140",
+          "extShadowQuality": "0",
+          "gxVSync": "0",
+          "baseMip": "0",
+          "shadowLevel": "0",
+          "maxFPSBk": "0",
+          "shadowLimit": 0,
+          "format": 3,
+          "farclip": "1277",
+          "caps": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            16,
+            1
+          ],
+          "gxDepthBits": "24",
+          "gxColorBits": "24",
+          "maxFPS": "0",
+          "formats": [
+            24,
+            24,
+            1,
+            24,
+            24,
+            2,
+            24,
+            24,
+            4
+          ],
+          "gxResolution": "5120x2880",
+          "environmentDetail": "1.5",
+          "terrainDetail": 1,
+          "terrainDetailBefore": 1,
+          "gxMultisample": "4",
+          "ffxDeath": "1",
+          "particleDensity": "1",
+          "marker": "complete",
+          "specular": "1",
+          "componentTextureLevel": "9",
+          "textureFilteringMode": "5",
+          "groundEffectDensity": "64"
+        },
+        "expected": {
+          "farclip": 1277,
+          "terrainDetail": 1,
+          "shadowLevel": 0,
+          "particleDensity": 1,
+          "environmentDetail": 1.5,
+          "groundEffectDensity": 64,
+          "groundEffectDist": 140,
+          "baseMip": 0,
+          "extShadowQuality": 0.0,
+          "textureFilteringMode": 5,
+          "weatherDensity": 3,
+          "componentTextureLevel": 9,
+          "specular": 1,
+          "ffxGlow": 1,
+          "ffxDeath": 1,
+          "projectedTextures": 1,
+          "gxResolution": "5120x2880",
+          "gxVSync": 0,
+          "gxMultisample": 4,
+          "maxFPS": 0,
+          "maxFPSBk": 0
+        },
+        "client_limits": {
+          "extShadowQuality": 0.0
+        },
+        "issues": []
+      },
+      "verified_cast_rows": 26,
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 474,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2469,
+        "first_sequence": 3863,
+        "last_sequence": 6331,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24993805250,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 98.72,
+        "p99_gpu_completion_gap_ns": 13333000,
+        "min_draws": 900,
+        "max_draws": 1197
+      },
+      "artifact_sha256": {
+        "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+        "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+        "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+      }
+    }
+  },
+  "processor_trace_attempt": {
+    "attach_pid": 86123,
+    "last_verified_gpu_completion_ns": 447520467108750,
+    "begin_uptime_ns": 447524283243666,
+    "end_uptime_ns": 447526236478333,
+    "requested_seconds": 1,
+    "template": "Processor Trace",
+    "returncode": 2,
+    "trace_exists": true
+  },
+  "processor_trace_setup_required": "Developer Tools requires Processor Trace to be enabled",
+  "cpu_sample_witness": {
+    "attach_pid": 86123,
+    "last_verified_gpu_completion_ns": 447520467108750,
+    "begin_uptime_ns": 447526236859291,
+    "end_uptime_ns": 447539675942625,
+    "requested_seconds": 6,
+    "template": "Time Profiler",
+    "returncode": 0,
+    "trace_exists": true
+  },
+  "cpu_profile": {
+    "in_process_sample_span_ns": 6494528083,
+    "main_sample_weight_ns_by_state": {
+      "Running": 6411000000
+    },
+    "main_running_sample_weight_to_profile_span": 0.9871386986194359,
+    "unresolved_main_running_leaves_with_guest_vm_caller_ns": 4551000000,
+    "main_running_sample_weight_ns_by_leaf_image": {
+      "Unattributed": 4551000000,
+      "libwinemetalgl.dylib": 561000000,
+      "ocerz": 371000000,
+      "libsystem_platform.dylib": 295000000,
+      "libobjc.A.dylib": 176000000,
+      "libsystem_kernel.dylib": 171000000,
+      "libobjcMsgSend.dylib": 52000000,
+      "AGXMetalG16X": 50000000,
+      "libdyld.dylib": 35000000,
+      "libsystem_pthread.dylib": 28000000,
+      "IOGPU": 19000000,
+      "libsystem_c.dylib": 17000000
+    },
+    "highest_weight_main_running_leaves": [
+      {
+        "image": "libsystem_platform.dylib",
+        "symbol": "_platform_memmove",
+        "weight_ns": 163000000,
+        "running_share": 0.025425050694119482
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::issue(unsigned int, int, int, int, unsigned int const*, id<MTLBuffer>, unsigned long, MTLIndexType, int, int, int, bool, wmgl::DrawState::IndirectSource const*, unsigned char const*)",
+        "weight_ns": 101000000,
+        "running_share": 0.015754172515988145
+      },
+      {
+        "image": "libsystem_kernel.dylib",
+        "symbol": "kevent_id",
+        "weight_ns": 81000000,
+        "running_share": 0.012634534394010294
+      },
+      {
+        "image": "libsystem_platform.dylib",
+        "symbol": "_platform_memcmp",
+        "weight_ns": 63000000,
+        "running_share": 0.009826860084230228
+      },
+      {
+        "image": "libobjc.A.dylib",
+        "symbol": "objc_release",
+        "weight_ns": 59000000,
+        "running_share": 0.009202932459834659
+      },
+      {
+        "image": "libsystem_kernel.dylib",
+        "symbol": "mach_msg2_trap",
+        "weight_ns": 52000000,
+        "running_share": 0.00811105911714241
+      },
+      {
+        "image": "libobjcMsgSend.dylib",
+        "symbol": "objc_msgSend",
+        "weight_ns": 50000000,
+        "running_share": 0.007799095304944627
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::drawElements(unsigned int, int, unsigned int, void const*, int, int)",
+        "weight_ns": 41000000,
+        "running_share": 0.006395258150054594
+      },
+      {
+        "image": "libobjc.A.dylib",
+        "symbol": "objc_retain",
+        "weight_ns": 38000000,
+        "running_share": 0.005927312431757916
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::api::TestObjectAPPLE(wmgl::Context&, unsigned int, unsigned int)",
+        "weight_ns": 37000000,
+        "running_share": 0.005771330525659024
+      },
+      {
+        "image": "libdyld.dylib",
+        "symbol": "_tlv_get_addr",
+        "weight_ns": 35000000,
+        "running_share": 0.005459366713461238
+      },
+      {
+        "image": "ocerz",
+        "symbol": "shadow_for",
+        "weight_ns": 33000000,
+        "running_share": 0.005147402901263453
+      },
+      {
+        "image": "ocerz",
+        "symbol": "m32_leaf_tramp",
+        "weight_ns": 29000000,
+        "running_share": 0.0045234752768678835
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "DYLD-STUB$$objc_release",
+        "weight_ns": 26000000,
+        "running_share": 0.004055529558571205
+      }
+    ],
+    "other_threads_running_sample_weight_ns": 932000000,
+    "main_thread_cpu_samples_with_stack": 6411,
+    "sampled_inclusive_calls": {
+      "gl_draw_range_elements": {
+        "weight_ns": 954000000,
+        "share": 0.14880673841834346
+      },
+      "renderer_draw_issue": {
+        "weight_ns": 765000000,
+        "share": 0.11932615816565278
+      },
+      "renderer_draw_prepare": {
+        "weight_ns": 182000000,
+        "share": 0.02838870690999844
+      },
+      "renderer_uniform_binding": {
+        "weight_ns": 159000000,
+        "share": 0.024801123069723912
+      },
+      "runtime_gl_map_buffer": {
+        "weight_ns": 160000000,
+        "share": 0.024957104975822805
+      },
+      "runtime_gl_unmap_buffer": {
+        "weight_ns": 56000000,
+        "share": 0.008734986741537982
+      }
+    },
+    "copy_leaf_weight_ns": 172000000,
+    "copy_leaf_weight_by_closest_runtime_or_renderer_caller": [
+      {
+        "image": "ocerz",
+        "symbol": "sp_glUnmapBuffer",
+        "weight_ns": 45000000
+      },
+      {
+        "image": "ocerz",
+        "symbol": "map_common",
+        "weight_ns": 43000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::bindUniforms(id<MTLRenderCommandEncoder>, wmgl::LinkedProgram&, bool)",
+        "weight_ns": 34000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::issue(unsigned int, int, int, int, unsigned int const*, id<MTLBuffer>, unsigned long, MTLIndexType, int, int, int, bool, wmgl::DrawState::IndirectSource const*, unsigned char const*)",
+        "weight_ns": 19000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::compat::arbDrawProgram(wmgl::Context&, unsigned int)",
+        "weight_ns": 10000000
+      },
+      {
+        "image": "ocerz",
+        "symbol": "vm_call_core",
+        "weight_ns": 8000000
+      },
+      {
+        "image": "ocerz",
+        "symbol": "cpu_copy_for_call",
+        "weight_ns": 4000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::prepare(unsigned int, MTLPrimitiveType&)",
+        "weight_ns": 3000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::api::BufferSubData(wmgl::Context&, unsigned int, long, long, void const*)",
+        "weight_ns": 2000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::CommandStream::uploadBlit(bool)",
+        "weight_ns": 1000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "-[WMGLQueuedRenderEncoder setFragmentBytes:length:atIndex:]",
+        "weight_ns": 1000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::logOnce(wmgl::LogLevel, wmgl::LogCategory, char const*, char const*, ...)",
+        "weight_ns": 1000000
+      },
+      {
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::api::GetBufferParameteriv(wmgl::Context&, unsigned int, unsigned int, int*)",
+        "weight_ns": 1000000
+      }
+    ]
+  },
+  "map_traffic": {
+    "scope": {
+      "start": {
+        "before_uptime_ns": 447961794929625,
+        "after_uptime_ns": 447961795598625,
+        "counter_row": "ocerz: GL maps=786432 allocations=6148 reused=780182 incoming_bytes=4849395828 evictions=786329 grows=0 write_only_bytes=4849395828 array_bytes=4849395828 element_bytes=0 pack_bytes=0 unpack_bytes=0 other_bytes=0 unpack_whole_write_bytes=0 unpack_aligned_maps=0 aligned_lt64k_bytes=0 aligned_64k_to256k_bytes=0 aligned_gt256k_to1m_bytes=0 aligned_gt1m_bytes=0"
+      },
+      "end": {
+        "before_uptime_ns": 447971805647458,
+        "after_uptime_ns": 447971806658208,
+        "counter_row": "ocerz: GL maps=1118208 allocations=9152 reused=1108954 incoming_bytes=6490578724 evictions=1118105 grows=0 write_only_bytes=6490578724 array_bytes=6490578724 element_bytes=0 pack_bytes=0 unpack_bytes=0 other_bytes=0 unpack_whole_write_bytes=0 unpack_aligned_maps=0 aligned_lt64k_bytes=0 aligned_64k_to256k_bytes=0 aligned_gt256k_to1m_bytes=0 aligned_gt1m_bytes=0"
+      }
+    },
+    "outputs_between_observations": 982,
+    "fallback_map_counters": {
+      "maps": 331776,
+      "allocations": 3004,
+      "reused": 328772,
+      "incoming_bytes": 1641182896,
+      "evictions": 331776,
+      "grows": 0,
+      "write_only_bytes": 1641182896,
+      "array_bytes": 1641182896,
+      "element_bytes": 0,
+      "pack_bytes": 0,
+      "unpack_bytes": 0,
+      "other_bytes": 0,
+      "unpack_whole_write_bytes": 0,
+      "unpack_aligned_maps": 0,
+      "aligned_lt64k_bytes": 0,
+      "aligned_64k_to256k_bytes": 0,
+      "aligned_gt256k_to1m_bytes": 0,
+      "aligned_gt1m_bytes": 0
+    },
+    "incoming_bytes_per_counted_fallback_map": 4946.659481095679
+  }
+}
