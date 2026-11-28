@@ -3597,6 +3597,28 @@ python3 benchmarks/generate-native-5k-particle-trace.py CAPTURE_ROOT LOCAL_I386_
 python3 benchmarks/summarize-raid-native-5k-particle-trace.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```
 
+### Measure alpha rejection in the dominant blended ARB shaders
+
+Apply `patches/winemetalgl-alpha-rejection-audit.patch` to the selected color-only MSAA renderer. The audit admits the previously identified single- and dual-texture program sources by fingerprint. Eligible draws use the normal 4× MSAA target, blending, `GL_GEQUAL`, read-only depth and inactive stencil testing. A fragment function variant samples one in 128 hashed pixel positions and counts entries to the existing alpha-test helper and executions of its original discard. It shards both counters across 32 slots. Each render command buffer owns its counters through GPU completion. [Metal command-buffer synchronization](https://developer.apple.com/documentation/metal/synchronizing-cpu-and-gpu-work)
+
+Set `WINEMETALGL_ALPHA_REJECTION_LOG` to `alpha-counts.tsv` and enable the submission log. Capture two warmed 25-second windows in `native-5k-alpha-rejection-1` and `native-5k-alpha-rejection-2` on the original signed runtime. Verify the same maximum 5K settings and 26-row raid schedule and match counter rows to completed command buffers. Keep the early depth gate enabled for these diagnostic shaders. The first pilot without that gate recorded **45.40 FPS** and included the shader work of fragments behind depth coverage. The repeated diagnostic uses early depth testing with depth writes disabled. Resource writes can change the execution rate of a fragment shader under MSAA. The probe measured four invocations per sampled pixel in its fully covered areas. The live rejection fractions describe the audit shader's invocations. [Metal fragment resource access and MSAA behavior](https://developer.apple.com/library/archive/documentation/Miscellaneous/Conceptual/MetalProgrammingGuide/WhatsNewiniOS10tvOS10andOSX1012/WhatsNewiniOS10tvOS10andOSX1012.html)
+
+The **344** GPU tests passed with the log unset. The focused 4× MSAA probe matched all **65,536** RGBA bytes per comparison for both groups. It checked counts with full-screen coverage and with half the image rejected by read-only depth. The two live captures verified **1,837** and **1,808** consecutive GPU completions. The original shader comparison read **1/255** in both repeat windows.
+
+| Audited ARB shader | Sampled alpha rejection, first repeat | Second repeat |
+| --- | ---: | ---: |
+| One texture | 36.64% | 36.04% |
+| Two textures | 57.88% | 57.89% |
+
+The dual-texture program multiplies two sampled values by the primary fragment color. Test an exact shortcut for a complete 2×2 group where a factor available before the second sample already guarantees a zero alpha result. The current acceptance measurements remain separate from the counter captures. [Native 5K alpha counts and render-equivalence checks](results/raid-native-5k-alpha-rejection.json)
+
+```sh
+xcrun clang++ -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal -I WMGL_SOURCE/src \
+  benchmarks/metal-alpha-rejection-probe.mm -o ALPHA_PROBE
+./ALPHA_PROBE > CAPTURE_ROOT/alpha-rejection-5k/probe.log
+python3 benchmarks/summarize-raid-native-5k-alpha-rejection.py CAPTURE_ROOT
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```

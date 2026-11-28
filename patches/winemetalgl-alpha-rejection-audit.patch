@@ -1,0 +1,261 @@
+diff --git a/src/core/program.h b/src/core/program.h
+--- a/src/core/program.h
++++ b/src/core/program.h
+@@ -49,7 +49,7 @@
+     // `countInvocations`: FRAGMENT_SHADER_INVOCATIONS (shader::fragmentCountingInvocations).
+     id<MTLFunction> fragmentVariant(bool sampleMask, unsigned logicOp, const uint16_t colorFormats[8],
+                                     bool sampleRate = false, bool ignoreSampleMask = false, unsigned cull = 0,
+-                                    uint16_t borders = 0, bool countInvocations = false);
++                                    uint16_t borders = 0, unsigned countInvocations = 0);
+     // The vertex function (with rasterization, with or without [[point_size]],
+     // or without rasterization) with clamp-to-border emulation variant `borders`.
+     id<MTLFunction> vertexWithBorders(bool rasterization, bool pointSize, uint16_t borders);
+diff --git a/src/core/program.mm b/src/core/program.mm
+--- a/src/core/program.mm
++++ b/src/core/program.mm
+@@ -1,4 +1,5 @@
+ #include "core/program.h"
++#include "core/shader/fragment_alpha_audit.h"
+
+ #include <algorithm>
+ #include <cstdlib>
+@@ -321,7 +322,7 @@
+
+ id<MTLFunction> LinkedProgram::fragmentVariant(bool sampleMask, unsigned logicOp, const uint16_t colorFormats[8],
+                                                bool sampleRate, bool ignoreSampleMask, unsigned cull, uint16_t borders,
+-                                               bool countInvocations) {
++                                               unsigned countInvocations) {
+     if (pipeline) {
+         const auto& fs = stageExecutable[static_cast<int>(shader::Stage::Fragment)];
+         return fs ? fs->fragmentVariant(sampleMask, logicOp, colorFormats, sampleRate, ignoreSampleMask, cull, borders,
+@@ -329,7 +330,7 @@
+                   : nil;
+     }
+     std::string key = std::string(sampleMask ? "m" : "-") + (sampleRate ? "s" : "-") + (ignoreSampleMask ? "i" : "-") +
+-                      (countInvocations ? "n" : "-") + std::to_string(logicOp) + "c" + std::to_string(cull) + "b" +
++                      (countInvocations < 2 ? (countInvocations == 1 ? "n" : "-") : "a" + std::to_string(countInvocations)) + std::to_string(logicOp) + "c" + std::to_string(cull) + "b" +
+                       std::to_string(borders);
+     if (logicOp)
+         for (int i = 0; i < 8; ++i) key += "/" + std::to_string(colorFormats[i]);
+@@ -339,7 +340,9 @@
+     std::string msl = output.present ? output.msl : std::string();
+     if (!msl.empty() && borders) msl = shader::mslWithBorders(msl, shader::borderVariantDefinitions(borders));
+     // Counted before the cull test is added, which then runs first: culled primitives have no fragments.
+-    if (!msl.empty() && countInvocations) msl = shader::fragmentCountingInvocations(msl);
++    if (!msl.empty() && countInvocations == 1) msl = shader::fragmentCountingInvocations(msl);
++    if (!msl.empty() && countInvocations > 1)
++        msl = shader::fragmentAlphaAudit(msl, countInvocations - 2, shader::kSlotFragmentInvocations);
+     if (!msl.empty() && cull) msl = shader::fragmentWithCullDistances(msl, static_cast<int>(cull));
+     if (!msl.empty() && logicOp > 16) {
+         msl = shader::fragmentWithAdvancedBlend(msl, logicOp - 17);
+diff --git a/src/core/shader/fragment_alpha_audit.h b/src/core/shader/fragment_alpha_audit.h
+new file mode 100644
+--- /dev/null
++++ b/src/core/shader/fragment_alpha_audit.h
+@@ -0,0 +1,57 @@
++#pragma once
++
++#include <string>
++
++namespace wmgl::shader {
++
++// Audit the original alpha-test helper. Unsupported shader shapes keep their normal pipeline.
++inline std::string fragmentAlphaAudit(const std::string& msl, unsigned group, unsigned bufferSlot) {
++    if (group > 1 || msl.find("[[position]]") != std::string::npos)
++        return {};
++    std::string out = msl;
++    const std::string helper = "wmgl_alphaTest(";
++    const size_t definition = out.find("void " + helper);
++    const size_t fragment = out.find("fragment main0_out main0(");
++    if (definition == std::string::npos || fragment == std::string::npos || definition >= fragment)
++        return {};
++    const size_t helperClose = out.find(')', definition);
++    const size_t helperOpen = out.find('{', helperClose);
++    const size_t helperEnd = out.find("\n}", helperOpen);
++    const std::string discard = "discard_fragment();";
++    const size_t reject = out.find(discard, helperOpen);
++    const size_t invocation = out.find(helper, fragment);
++    const size_t invocationClose = out.find(");", invocation);
++    if (helperClose >= helperOpen || helperEnd >= fragment || reject >= helperEnd ||
++        invocationClose == std::string::npos || out.find(discard, reject + discard.size()) != std::string::npos ||
++        out.find(discard) != reject || out.find(helper, invocationClose) != std::string::npos)
++        return {};
++
++    const size_t fragmentOpen = out.find('(', fragment);
++    const size_t fragmentBody = out.find('{', out.find(')', fragmentOpen));
++    if (fragmentBody >= invocation)
++        return {};
++    out.insert(invocationClose, ", wmgl_audit_counts, wmgl_audit_index");
++    out.insert(fragmentBody + 1,
++               "\n    uint2 wmgl_audit_xy = uint2(wmgl_audit_position.xy);\n"
++               "    uint wmgl_audit_hash = (wmgl_audit_xy.x * 0x9e3779b9u) ^ (wmgl_audit_xy.y * 0x85ebca6bu);\n"
++               "    wmgl_audit_hash ^= wmgl_audit_hash >> 16;\n"
++               "    wmgl_audit_hash *= 0x7feb352du;\n"
++               "    wmgl_audit_hash ^= wmgl_audit_hash >> 15;\n"
++               "    uint wmgl_audit_index = (wmgl_audit_hash & 127u) == 0u ? " + std::to_string(group * 64) +
++                   "u + 2u * ((wmgl_audit_hash >> 7) & 31u) : ~0u;\n");
++    out.insert(fragmentOpen + 1,
++               "float4 wmgl_audit_position [[position]], device atomic_uint* wmgl_audit_counts [[buffer(" +
++                   std::to_string(bufferSlot) + ")]], ");
++    out.insert(fragment, "[[early_fragment_tests]]\n");
++    out.replace(reject, discard.size(),
++                "{\n        if (wmgl_audit_index != ~0u)\n"
++                "            atomic_fetch_add_explicit(wmgl_audit_counts + wmgl_audit_index + 1u, 1u, memory_order_relaxed);\n"
++                "        discard_fragment();\n    }");
++    out.insert(helperOpen + 1,
++               "\n    if (wmgl_audit_index != ~0u)\n"
++               "        atomic_fetch_add_explicit(wmgl_audit_counts + wmgl_audit_index, 1u, memory_order_relaxed);\n");
++    out.insert(helperClose, ", device atomic_uint* wmgl_audit_counts, uint wmgl_audit_index");
++    return out;
++}
++
++} // namespace wmgl::shader
+diff --git a/src/core/metal/command_stream.h b/src/core/metal/command_stream.h
+--- a/src/core/metal/command_stream.h
++++ b/src/core/metal/command_stream.h
+@@ -63,6 +63,10 @@
+     ~CommandStream();
+
+     id<MTLCommandBuffer> commandBuffer();
++
++    static bool alphaAuditEnabled();
++    id<MTLBuffer> alphaAuditBuffer();
++    id<MTLBuffer> noteAlphaAuditDraw(unsigned group, float reference);
+     // Serial of the command buffer currently being recorded (creates one).
+     // Inline: the draw path asks for it many times per draw.
+     uint64_t serial() { return buffer_ ? serial_ : serialSlow(); }
+@@ -300,6 +304,8 @@
+     } storeDiscard_, loadDiscard_;
+     RenderTargetDesc discardTarget_;
+     id<MTLCommandBuffer> buffer_ = nil;
++    id<MTLBuffer> alphaAudit_ = nil;
++    uint64_t alphaAuditSerial_ = 0;
+     uint64_t serial_ = 0;
+     uint64_t lastCommitted_ = 0;
+     uint64_t lastCommitNanos_ = 0;
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -29,6 +29,23 @@
+         if (!path || !*path) return nullptr;
+         FILE* file = std::fopen(path, "wx");
+         if (!file) std::perror("cannot create WineMetalGL submission log");
++        return file;
++    }();
++    return log;
++}
++
++struct AlphaAuditPayload {
++    uint32_t counts[128];
++    uint32_t draws[2];
++    float minRef[2], maxRef[2];
++};
++
++FILE* alphaAuditLog() {
++    static FILE* log = []() -> FILE* {
++        const char* path = std::getenv("WINEMETALGL_ALPHA_REJECTION_LOG");
++        if (!path || !*path) return nullptr;
++        FILE* file = std::fopen(path, "wx");
++        if (file) std::setvbuf(file, nullptr, _IOLBF, 0);
+         return file;
+     }();
+     return log;
+@@ -82,6 +99,55 @@
+ id<MTLCommandBuffer> CommandStream::commandBuffer() {
+     if (!buffer_) buffer_ = queue_.create(&serial_);
+     return buffer_;
++}
++
++bool CommandStream::alphaAuditEnabled() { return alphaAuditLog() != nullptr; }
++
++id<MTLBuffer> CommandStream::alphaAuditBuffer() {
++    FILE* log = alphaAuditLog();
++    if (!log || !buffer_)
++        return nil;
++    if (alphaAuditSerial_ == serial_)
++        return alphaAudit_;
++    alphaAuditSerial_ = serial_;
++    id<MTLBuffer> counters = [Device::get().mtl() newBufferWithLength:sizeof(AlphaAuditPayload)
++                                                             options:MTLResourceStorageModeShared];
++    alphaAudit_ = counters;
++    if (!counters)
++        return nil;
++    auto* payload = static_cast<AlphaAuditPayload*>(counters.contents);
++    std::memset(payload, 0, sizeof *payload);
++    payload->minRef[0] = payload->minRef[1] = 1.0f;
++    const uint64_t currentSerial = serial_;
++    [buffer_ addCompletedHandler:^(id<MTLCommandBuffer> finished) {
++        if (finished.status != MTLCommandBufferStatusCompleted || finished.GPUEndTime <= 0.0)
++            return;
++        const auto* result = static_cast<const AlphaAuditPayload*>(counters.contents);
++        for (unsigned group = 0; group < 2; ++group) {
++            if (!result->draws[group])
++                continue;
++            uint64_t tried = 0, rejected = 0;
++            for (unsigned i = 0; i < 64; i += 2) {
++                tried += result->counts[64 * group + i];
++                rejected += result->counts[64 * group + i + 1];
++            }
++            std::fprintf(log, "%d %llu %llu %u %u %llu %llu %.9g %.9g\n", getpid(),
++                         (unsigned long long)currentSerial, (unsigned long long)(finished.GPUEndTime * 1e9),
++                         group, result->draws[group], (unsigned long long)tried, (unsigned long long)rejected,
++                         result->minRef[group], result->maxRef[group]);
++        }
++    }];
++    return counters;
++}
++
++id<MTLBuffer> CommandStream::noteAlphaAuditDraw(unsigned group, float reference) {
++    if (!alphaAudit_ || alphaAuditSerial_ != serial_ || group > 1)
++        return nil;
++    auto* payload = static_cast<AlphaAuditPayload*>(alphaAudit_.contents);
++    payload->draws[group]++;
++    payload->minRef[group] = std::min(payload->minRef[group], reference);
++    payload->maxRef[group] = std::max(payload->maxRef[group], reference);
++    return alphaAudit_;
+ }
+
+ uint64_t CommandStream::serialSlow() {
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -1992,6 +1992,24 @@
+         if (color) depthWithColor_.insert(depth);
+         else key.positionOnly = key.rasterization && !depthWithColor_.count(depth);
+     }
++    if (CommandStream::alphaAuditEnabled() && !st.drawFramebuffer && target.samples == 4 &&
++        !key.countFragments && !key.sampleShading && !key.sampleMask && !key.ignoreSampleMask &&
++        !key.logicOp && !key.cull && !key.borders[1] && !key.alphaToCoverage && !key.alphaToOne &&
++        key.rasterization && key.blend[0].enabled && !(st.depthTest && st.depthMask) && !st.stencilTest &&
++        st.fixed.alphaTest && st.fixed.alphaFunc == GL_GEQUAL && st.fixed.fragmentProgram &&
++        std::isfinite(st.fixed.alphaRef) && compat::arbProgramsEnabled(ctx_)) {
++        const std::string& source = compat::arbBound(ctx_, 1).source;
++        // The two shader signatures previously published for the native 5K raid, independent of object names.
++        if (source.size() == 140 || source.size() == 211) {
++            uint64_t hash = UINT64_C(0xcbf29ce484222325);
++            for (unsigned char byte : source) hash = (hash ^ byte) * UINT64_C(0x100000001b3);
++            unsigned countMode = hash == UINT64_C(0x4f959945d181f7cc) ? 2 :
++                                 hash == UINT64_C(0xceea03a5e89e56c) ? 3 : 0;
++            if (countMode && program->fragmentVariant(false, 0, key.colorFormats, false, false, 0, 0, countMode) &&
++                ctx_.stream().alphaAuditBuffer())
++                key.countFragments = static_cast<uint8_t>(countMode);
++        }
++    }
+     (void)primitive;
+     lastKey_ = key;
+     lastFormats_ = formats;
+@@ -2767,8 +2785,13 @@
+     bindTextures(encoder, program, encoderStateValid_);
+     id<MTLBuffer> counter = nil;
+     NSUInteger counterOffset = 0;
+-    if (lastKey_.countFragments && queriesFragmentCounter(ctx_, counter, counterOffset))
++    if (lastKey_.countFragments > 1) {
++        counter = ctx_.stream().noteAlphaAuditDraw(lastKey_.countFragments - 2, st.fixed.alphaRef);
++        if (counter)
++            [encoder setFragmentBuffer:counter offset:0 atIndex:shader::kSlotFragmentInvocations];
++    } else if (lastKey_.countFragments && queriesFragmentCounter(ctx_, counter, counterOffset)) {
+         [encoder setFragmentBuffer:counter offset:counterOffset atIndex:shader::kSlotFragmentInvocations];
++    }
+ }
+
+ // ------------------------------------------------------ transform feedback
