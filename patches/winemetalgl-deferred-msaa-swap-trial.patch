@@ -1,0 +1,201 @@
+diff --git a/src/core/metal/command_stream.h b/src/core/metal/command_stream.h
+--- a/src/core/metal/command_stream.h
++++ b/src/core/metal/command_stream.h
+@@ -93,7 +93,9 @@
+     void resolvePendingClear();
+     // Ends a pass open on `color` (colour 0) that carries a resolve texture,
+     // resolving into it; false if no such pass is open (the caller resolves).
+-    bool resolveOpenPass(id<MTLTexture> color);
++    // With deferToFlush the caller must flush before encoding any read of
++    // the resolved texture. A false return leaves the pass unchanged.
++    bool resolveOpenPass(id<MTLTexture> color, bool deferToFlush = false);
+     // glInvalidateFramebuffer of the target's attachments (colour slots in
+     // colorMask, depth, stencil): while a pass on the target is open, it
+     // ends without storing them unless a draw follows in it; otherwise the
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -347,10 +347,12 @@
+     endEncoder();
+ }
+
+-bool CommandStream::resolveOpenPass(id<MTLTexture> color) {
++bool CommandStream::resolveOpenPass(id<MTLTexture> color, bool deferToFlush) {
+     if (!render_ || target_.color[0].texture != color || !target_.colorResolve) return false;
++    if (deferToFlush && (!buffer_ || !renderQueue_ || !deferredRenderEndEnabled() || deferred_ || pending_.any()))
++        return false;
+     resolveAtEnd_ = true;
+-    endEncoder(PassEnd::Other);
++    if (!deferToFlush) endEncoder(PassEnd::Other);
+     return true;
+ }
+
+diff --git a/src/core/surface.mm b/src/core/surface.mm
+--- a/src/core/surface.mm
++++ b/src/core/surface.mm
+@@ -3,6 +3,8 @@
+ #import <MetalFX/MetalFX.h>
+ #include <dlfcn.h>
+ #include <mach/mach_time.h>
++#include <pthread.h>
++#include <time.h>
+ #include <unistd.h>
+ #include <os/signpost.h>
+
+@@ -11,6 +13,7 @@
+ #include <climits>
+ #include <cmath>
+ #include <cstdio>
++#include <cstring>
+ #include <cstdlib>
+ #include <string>
+
+@@ -28,6 +31,26 @@
+ uint64_t newCompletionStream() {
+     static std::atomic<uint64_t> next{1};
+     return next.fetch_add(1, std::memory_order_relaxed);
++}
++
++FILE* headlessSwapTimingLog() {
++    static FILE* log = []() -> FILE* {
++        const char* path = std::getenv("OCERZ_WMGL_HEADLESS_SWAP_LOG");
++        if (!path || !*path) return nullptr;
++        FILE* file = std::fopen(path, "wx");
++        if (!file) std::perror("cannot create WineMetalGL headless swap timing log");
++        return file;
++    }();
++    return log;
++}
++
++uint64_t headlessSwapThread() {
++    static thread_local const uint64_t id = [] {
++        uint64_t thread = 0;
++        pthread_threadid_np(nullptr, &thread);
++        return thread;
++    }();
++    return id;
+ }
+
+ FILE* presentationLog() {
+@@ -451,10 +474,15 @@
+
+ namespace {
+
++const char* dumpFrameDirectory() {
++    static const char* dir = std::getenv("WINEMETALGL_DUMP_FRAMES");
++    return dir;
++}
++
+ // WINEMETALGL_DUMP_FRAMES=<dir> writes every swapped back buffer to
+ // <dir>/frame-<n>.ppm (debugging aid; GL row 0 is the bottom of the image).
+ void dumpFrame(CommandStream& stream, id<MTLTexture> color, int width, int height) {
+-    static const char* dir = std::getenv("WINEMETALGL_DUMP_FRAMES");
++    const char* dir = dumpFrameDirectory();
+     if (!dir || !color || color.sampleCount > 1) return;
+     static int frame = 0;
+     const NSUInteger rowBytes = static_cast<NSUInteger>(width) * 4;
+@@ -608,20 +636,50 @@
+ }
+
+ bool Surface::swap(CommandStream& stream) {
++    FILE* timingLog = layer_ ? nullptr : headlessSwapTimingLog();
++    const uint64_t entry = timingLog ? stats::nowNanos() : 0;
++    const uint64_t threadCpu = timingLog ? clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) : 0;
+     struct FrameBudgetReset {
+         CommandStream& stream;
+         ~FrameBudgetReset() { stream.resetFrameSubmissionBudget(); }
+     } reset{stream};
+     stats::Timer presentTimer(&stats::Frame::presentNanos);
+     const uint64_t draws = stats::g_recordMailboxDraws ? stats::takeMailboxDraws() : 0;
+-    resolveForRead(stream);
+-    dumpFrame(stream, resolvedColor(), width_, height_);
++    static const bool deferSwapResolve = [] {
++        const char* value = std::getenv("WINEMETALGL_DEFER_SWAP_RESOLVE");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    // Offscreen swap only installs the output callback before flushing.
++    // Leave the encoder open so flush can hand its close and commit to
++    // the render worker. Immediate readers still resolve synchronously.
++    const bool deferredResolve = deferSwapResolve && !layer_ && resolve_ && !dumpFrameDirectory() &&
++                                 stream.resolveOpenPass(color_, true);
++    if (!deferredResolve) {
++        resolveForRead(stream);
++        dumpFrame(stream, resolvedColor(), width_, height_);
++    } else {
++        static const bool log = [] {
++            const char* value = std::getenv("WINEMETALGL_DEFER_SWAP_RESOLVE_LOG");
++            return value && std::strcmp(value, "1") == 0;
++        }();
++        if (log) {
++            static thread_local uint64_t resolves = 0;
++            if (++resolves == 1 || (resolves & 0xfff) == 0)
++                std::fprintf(stderr, "winemetalgl: deferred swap resolves %llu\n",
++                             static_cast<unsigned long long>(resolves));
++        }
++    }
+     if (!layer_) {
+         if (draws) {
+             if (!offscreenRecordingStream_)
+                 offscreenRecordingStream_ = newCompletionStream();
+             const uint64_t recordingStream = offscreenRecordingStream_;
+             const uint64_t sequence = ++offscreenSequence_;
++            if (timingLog)
++                std::fprintf(timingLog, "%d %llu %llu %llu %llu %llu\n", getpid(),
++                             static_cast<unsigned long long>(recordingStream), static_cast<unsigned long long>(sequence),
++                             static_cast<unsigned long long>(headlessSwapThread()), static_cast<unsigned long long>(entry),
++                             static_cast<unsigned long long>(threadCpu));
+             const uint64_t dimensions = (uint64_t(width_) << 32) | uint64_t(height_);
+             // The caller switches buffers at its render boundary. The GPU
+             // callback runs after that output's work on this command queue.
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -120,6 +120,48 @@
+         if (fixture_.ok) name##_body();               \
+     }                                                 \
+     static void name##_body()
++
++TEST(arb_msaa_swap_defers_resolve_without_reordering) {
++    gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    identity();
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK_EQ(samples, 4);
++    const auto rectangle = [](float left, float depth) {
++        glBegin(GL_QUADS);
++        glVertex3f(left, -1, depth);
++        glVertex3f(1, -1, depth);
++        glVertex3f(1, 1, depth);
++        glVertex3f(left, 1, depth);
++        glEnd();
++    };
++    glClearColor(0, 0, 0, 1);
++    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++    CHECK(wmgl_surface_swap(fixture.surface));
++    CHECK(pixel(16, 16, kBlack, 0));
++
++    glEnable(GL_DEPTH_TEST);
++    glDepthFunc(GL_LESS);
++    glColor4f(0, 1, 0, 1);
++    rectangle(0, -0.5f);
++    CHECK(wmgl_surface_swap(fixture.surface));
++    // Encode the next frame before any readback can wait for the worker.
++    glColor4f(1, 0, 0, 1);
++    rectangle(-1, 0.5f);
++    CHECK(wmgl_surface_swap(fixture.surface));
++    CHECK(pixel(16, 16, kRed, 0));
++    CHECK(pixel(48, 16, kGreen, 0));
++
++    uint8_t pixels[64 * 64 * 4];
++    glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++    uint64_t hash = 14695981039346656037ull;
++    for (uint8_t byte : pixels) hash = (hash ^ byte) * 1099511628211ull;
++    std::printf("Deferred swap RGBA FNV-1a %016llx\n", static_cast<unsigned long long>(hash));
++    CHECK_GL();
++}
+
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {
+     gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);

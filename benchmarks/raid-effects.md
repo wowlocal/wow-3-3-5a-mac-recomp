@@ -3387,3 +3387,32 @@ xcrun clang++ -std=c++20 -O2 -fobjc-arc -framework Foundation -framework Metal \
 ./QUAD_PROBE > CAPTURE_ROOT/terrain-zero-5k/quad-lane-order.log
 python3 benchmarks/summarize-raid-native-5k-terrain-zero.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
+
+### Defer the final MSAA encoder close at offscreen swap
+
+The ordinary offscreen swap closes the active MSAA encoder while preparing the resolve. The later commit has no open encoder for the existing deferred render worker. Two verified 40-second native 5K diagnostics covered **8,522** outputs and found zero final buffers with a worker-close record.
+
+Apply `patches/winemetalgl-deferred-msaa-swap-trial.patch` to the selected color-only MSAA renderer. Build one ARM64 PGO library and use `WINEMETALGL_DEFER_SWAP_RESOLVE=1` for the candidate. In the eligible offscreen path, the swap sets the resolve store action and lets the existing queued flush close and commit the encoder. The completion callback still belongs to that command buffer. Reads, frame dumping and the windowed presentation path use the original resolve policy.
+
+Run the full GPU suite with queued rendering and deferred finalization enabled. Repeat the focused `arb_msaa_swap_defers_resolve_without_reordering` test in both modes and set `WINEMETALGL_DEFER_SWAP_RESOLVE_LOG=1` for the focused logs. The 4× MSAA test covers a clear-only swap and consecutive swaps with depth preserved across the queue submissions. Save the test logs under `deferred-swap-5k`.
+
+Use the original signed runtime, color-only MSAA, budget 2048 and the full native 5K maximum-quality raid. Save one 25-second instrumented run per mode under `native-5k-deferred-swap-5k-reference` and `native-5k-deferred-swap-5k-diagnostic`. Enable `OCERZ_WMGL_HEADLESS_SWAP_LOG` for `cpu-swaps.ns`, and retain submission, producer and worker logs. Capture six seconds of Metal System Trace during each verified diagnostic window and export `metal-gpu-intervals` to `gpu-intervals.xml`.
+
+The combined Instruments attempts retained too few consecutive GPU records. The diagnostic uses the game thread's cumulative CPU clock at each swap with a separate Metal trace. After aligning consecutive GPU completions, the CPU duration `C` and traced GPU active duration `G` in a wall interval `W` bound their overlap between `max(0, C + G - W)` and `min(C, G)`. This also bounds how long the game thread ran while the client's GPU work was inactive. [CPU and GPU pipelining in Metal](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app)
+
+Record four warmed 60-second windows in modes 0, 1, 1, 0 under `native-5k-deferred-swap-5k-ORDER-MODE` with all diagnostic logging disabled. Save each setting and logging bit in `deferred-swap-mode.txt`. The timed windows use native 5120 × 2880, 4× MSAA, the supported quality maxima, VSync off and all 26 cast timing rows.
+
+| Offscreen swap policy | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Synchronous encoder close | 100.46 | 13.41 ms |
+| Resolve and close on the render worker | 100.10 | 13.05 ms |
+
+P99 shortened by **0.408** and **0.301 ms** in the two pairs. Throughput changed by **−0.03** and **−0.68 FPS**. All four timing windows verified **24,071** consecutive GPU completions across their launches. Both modes passed **345** GPU tests and produced the same focused full-color checksum.
+
+The instrumented control deferred **0 of 2,228** final buffers. The candidate deferred **2,247 of 2,247**. In the candidate the median game-thread finalization call lasted **4.08 µs**, and median worker drain and close took **5.50 µs**. The aligned six-second diagnostic traces matched **602** and **614** outputs within **42 ns**. Median calling-thread CPU time per swap interval was **10.43 ms** in the control and **10.40 ms** with deferred resolve. The medians of the CPU/GPU overlap bounds were **7.42–7.49 ms** and **7.44–7.53 ms** respectively. The median lower bound on game-thread CPU time without concurrent client GPU activity was **2.84 ms** in the control.
+
+The separate Metal traces after the last two timing windows matched **632** control and **601** candidate outputs within **42 ns**. Median fragment activity per completion gap was **6.77** and **6.99 ms**. Save their witness as `after-window-metal-witness.json` and export the GPU table to `gpu-intervals.xml`. Keep the existing default and retain the worker resolve as an opt-in. [Timing, worker activation and CPU/GPU overlap bounds](results/raid-native-5k-deferred-swap-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-deferred-swap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```
