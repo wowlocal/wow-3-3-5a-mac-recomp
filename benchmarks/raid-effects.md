@@ -3357,3 +3357,33 @@ xcrun clang++ -std=c++20 -O2 -IWMGL_SOURCE/src -IWMGL_SOURCE/include -IWMGL_BUIL
 python3 benchmarks/collect-raid-terrain-masks.py CAPTURE_DIR SESSION_ID 38:1 39:2 40:3
 python3 benchmarks/summarize-raid-native-5k-arb-textures.py CAPTURE_DIR ALPHA_ANALYZER
 ```
+
+### Skip terrain layer reads at exactly zero weight
+
+Apply `patches/winemetalgl-zero-weight-terrain-trial.patch` to the selected color-only MSAA renderer. Use one ARM64 PGO build for both modes of `WINEMETALGL_TERRAIN_ZERO_WEIGHT`. The ARB translator recognizes a sampled layer, its difference from a normalized base and the weighted combination. It hoists independent weight reads while retaining the original blend arithmetic.
+
+The variant preserves ordinary implicit texture sampling when any lane in a complete 2×2 shading group has nonzero weight. The sampler is skipped only when every lane in a complete group has zero weight. Incomplete groups and helpers still sample. The draw-time guard requires normalized 2D color inputs, ordinary wrap modes, the default framebuffer and inactive alpha testing. The compatibility alpha comparison stays in the shader entry point to support SPIRV-Cross's local helper flag. [Metal Shading Language specification](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf)
+
+Run the complete GPU suite with both modes and repeat `arb_zero_weight_layer_preserves_filtered_msaa_color` with `WINEMETALGL_TERRAIN_ZERO_WEIGHT_LOG=1`. Save the logs under `terrain-zero-5k`. The focused test compares the complete RGBA result at 4× MSAA with anisotropic color textures, filtered weights and partial-coverage edges.
+
+Compile and run `benchmarks/metal-terrain-quad-probe.mm` separately and save its stdout to `terrain-zero-5k/quad-lane-order.log`. On the M4 Pro, all **32,768** pixels in the 4× MSAA device probe agreed with the physical 2×2 quad lane mapping. The alternating zero-weight bands sent **16,384** pixels through the skip branch.
+
+Run `native-5k-terrain-zero-5k-diagnostic` for 25 seconds with logging enabled and verify all three layer counts. Then record four warmed 60-second windows in modes 0, 1, 1, 0 under `native-5k-terrain-zero-5k-ORDER-MODE` with logging disabled. Keep the full native 5K raid, maximum supported graphics, budget 2048, the same signed runtime, 4× MSAA and VSync off. Save `terrain-zero-mode.txt` for each process. After the third and fourth windows record the paired six-second Metal traces and save `after-window-metal-witness.json` and `gpu-intervals.xml`.
+
+| Terrain texture policy | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original sampling | 99.28 | 13.28 ms |
+| Skip zero-weight layer samples | 99.58 | 13.09 ms |
+
+The paired throughput changes were **−0.10** and **+0.72 FPS**, and p99 shortened by **0.064** and **0.314 ms**. All four windows verified **23,867** consecutive GPU completions across their launches. The active diagnostic compiled variants for one, two and three layers and reached **950,272** eligible calls. Both modes passed **345** GPU tests and matched the full focused RGBA checksum. The initial compiler attempts exercised the fallback or failed shader compilation. The measured build passed the active-path test with a matching readback.
+
+The independent Metal traces matched **629** control and **613** candidate completions within **42 ns**. Median fragment activity per matched gap moved from **6.68 to 6.54 ms**. Vertex activity was about **0.58 ms** in both samples. The throughput result across pairs supports keeping the policy opt-in. [Live A/B and GPU stage results](results/raid-native-5k-terrain-zero-ab.json)
+
+Separately, replay draw 130 of `/commands/cb1/re0` in the two independent native 5K captures. Their first **131** terrain draw labels match exactly. Fetch `color0` and `depth`, decode both PNG pairs to RGBA and compare pixel bytes. The color images differ at **14,745,475** pixels and the depth previews differ at **793,022** pixels. Command labels alone leave the input state for reuse unverified. [Cross-capture terrain prefix evidence](results/raid-native-5k-terrain-prefix-repeat.json)
+
+```sh
+xcrun clang++ -std=c++20 -O2 -fobjc-arc -framework Foundation -framework Metal \
+  benchmarks/metal-terrain-quad-probe.mm -o QUAD_PROBE
+./QUAD_PROBE > CAPTURE_ROOT/terrain-zero-5k/quad-lane-order.log
+python3 benchmarks/summarize-raid-native-5k-terrain-zero.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```

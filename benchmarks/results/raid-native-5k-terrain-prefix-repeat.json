@@ -1,0 +1,35 @@
+{
+  "viewport": [
+    5120,
+    2880
+  ],
+  "msaa": 4,
+  "ordered_terrain_draws": 131,
+  "captures": [
+    {
+      "capture": "native-5k-gpu-frame-1",
+      "attachments": {
+        "color": "94b4452135e419c185499345313674d3781e9d86bb7cf777e5a3e5e10aa8613a",
+        "depth_preview": "43a6eb69bcd367f32c69074b4930ad70c6db76c1732a4cd3d761457d9714d40a"
+      }
+    },
+    {
+      "capture": "native-5k-arb-alpha-audit",
+      "attachments": {
+        "color": "5db700f7ea019a2c199fac8ffca619125aad784c15a56ccf86c61330e9aff018",
+        "depth_preview": "f54f8cc8b3174abfd829da684418f8eb3d9740c55412bc5316740f5385474497"
+      }
+    }
+  ],
+  "comparison": {
+    "depth_preview": {
+      "equal": false,
+      "changed_pixels": 793022
+    },
+    "color": {
+      "equal": false,
+      "changed_pixels": 14745475
+    }
+  },
+  "legacy_completed_frames_during_replay": 0
+}

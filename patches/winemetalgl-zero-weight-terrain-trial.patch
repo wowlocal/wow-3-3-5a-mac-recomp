@@ -1,0 +1,470 @@
+diff --git a/src/core/compat/arb_program.h b/src/core/compat/arb_program.h
+--- a/src/core/compat/arb_program.h
++++ b/src/core/compat/arb_program.h
+@@ -50,6 +50,11 @@
+ struct Instruction;
+ struct Operand;
+
++struct GuardedLayerSample {
++    size_t sample, maskSample;
++    uint8_t weightComponent;
++};
++
+ struct Parsed {
+     Kind kind = Kind::Vertex;
+     bool ok = false;
+@@ -76,6 +81,7 @@
+     bool fogCoordWritten = false, pointSizeWritten = false, positionWritten = false;
+     uint32_t colorOutputs = 0;        // fragment: result.color[n] written (bit 0: result.color)
+     bool depthWritten = false, kills = false;
++    std::vector<GuardedLayerSample> guardedLayers;
+     TexTarget textures[Limits::kTextureUnits] = {};
+     int envCount = 0, localCount = 0;  // highest index used + 1
+     uint8_t programMatrices = 0, programMatrixInverses = 0;  // bit per program matrix
+@@ -92,6 +98,7 @@
+     bool twoSide = false;       // fragment: back colours for back faces
+     uint8_t clipPlanes = 0;     // vertex (position-invariant): user clip planes enabled
+     uint32_t pointCoordReplace = 0;  // fragment: texture coordinates replaced by gl_PointCoord
++    bool skipZeroWeightLayers = false;
+ };
+
+ // The uniform array of a stage's program.env[] (`env`) or program.local[]:
+@@ -100,7 +107,7 @@
+
+ // The bits of EmitOptions that change emit()'s output for this program
+ // (cache keys).
+-using EmitKey = std::array<char, 6>;
++using EmitKey = std::array<char, 7>;
+ EmitKey emitKey(const Parsed& program, const EmitOptions& options);
+
+ inline constexpr char kPackedVertexParameters[] = "arb_vpPacked";
+diff --git a/src/core/compat/arb_program.cpp b/src/core/compat/arb_program.cpp
+--- a/src/core/compat/arb_program.cpp
++++ b/src/core/compat/arb_program.cpp
+@@ -1202,6 +1202,114 @@
+     return *next == '\0';
+ }
+
++
++bool identitySource(const Operand& source) {
++    return !source.extended && source.swizzle[0] == 0 && source.swizzle[1] == 1 &&
++           source.swizzle[2] == 2 && source.swizzle[3] == 3;
++}
++
++bool tempSource(const Operand& source, int index, bool negate = false) {
++    return source.base == Operand::Temp && source.index == index && source.negate == negate &&
++           identitySource(source);
++}
++
++bool directLayerSample(const Instruction& i) {
++    return i.op == Op::TEX && i.target == TexTarget::T2D && !i.saturate && i.dst.base == Dest::Temp &&
++           i.src[0].base == Operand::In && i.src[0].input == Input::TexCoord &&
++           !i.src[0].negate && identitySource(i.src[0]);
++}
++
++int sourceCount(Op op) {
++    switch (op) {
++    case Op::CMP: case Op::LRP: case Op::MAD: return 3;
++    case Op::ADD: case Op::DP3: case Op::DP4: case Op::DPH: case Op::DST:
++    case Op::MAX: case Op::MIN: case Op::MUL: case Op::POW: case Op::SGE:
++    case Op::SLT: case Op::SUB: case Op::XPD: return 2;
++    default: return 1;
++    }
++}
++
++bool replacedBeforeRead(const Body& body, size_t start, int index) {
++    for (size_t pos = start; pos < body.code.size(); ++pos) {
++        const auto& inst = body.code[pos];
++        for (int src = 0; src < sourceCount(inst.op); ++src)
++            if (inst.src[src].base == Operand::Temp && inst.src[src].index == index) return false;
++        if (inst.dst.base == Dest::Temp && inst.dst.index == index && inst.dst.mask == 15) return true;
++    }
++    return true;
++}
++
++size_t previousWrite(const Body& body, size_t start, int index, unsigned lanes) {
++    for (size_t pos = start; pos-- > 0;) {
++        const auto& d = body.code[pos].dst;
++        if (d.base == Dest::Temp && d.index == index && (d.mask & lanes)) return pos;
++    }
++    return body.code.size();
++}
++
++std::vector<GuardedLayerSample> guardedLayerSamples(const Parsed& p) {
++    if (p.kind != Kind::Fragment || !p.body || p.kills || p.depthWritten || p.colorOutputs != 1 ||
++        std::any_of(std::begin(p.textures), std::end(p.textures),
++                    [](TexTarget target) { return target != TexTarget::None && target != TexTarget::T2D; }))
++        return {};
++    const Body& body = *p.body;
++    const auto& code = body.code;
++    std::vector<bool> normalizedBlendResult(code.size());
++    std::vector<GuardedLayerSample> layers;
++    for (size_t i = 0; i + 2 < code.size(); ++i) {
++        const auto& sample = code[i];
++        const auto& difference = code[i + 1];
++        if (!directLayerSample(sample) || sample.dst.mask != 15 ||
++            (difference.op != Op::ADD && difference.op != Op::SUB) || difference.saturate ||
++            difference.dst.base != Dest::Temp || difference.dst.mask != 15 ||
++            !tempSource(difference.src[0], sample.dst.index))
++            continue;
++        const int base = difference.src[1].index;
++        const int diff = difference.dst.index;
++        const int sampled = sample.dst.index;
++        if (base == sampled || base == diff || !tempSource(difference.src[1], base, difference.op == Op::ADD))
++            continue;
++        const size_t baseDef = previousWrite(body, i, base, 15);
++        if (baseDef == code.size() || code[baseDef].dst.mask != 15 ||
++            (!directLayerSample(code[baseDef]) && !normalizedBlendResult[baseDef]))
++            continue;
++        size_t mixIndex = i + 2;
++        if (directLayerSample(code[mixIndex])) ++mixIndex;
++        if (mixIndex == code.size()) continue;
++        const auto& mix = code[mixIndex];
++        const auto& weight = mix.src[0];
++        if (mix.op != Op::MAD || mix.saturate || mix.dst.base != Dest::Temp || mix.dst.mask != 15 ||
++            !tempSource(mix.src[1], diff) || !tempSource(mix.src[2], base) ||
++            weight.base != Operand::Temp || weight.negate || weight.extended ||
++            weight.index == diff || weight.index == base ||
++            !std::all_of(std::begin(weight.swizzle), std::end(weight.swizzle),
++                         [&](uint8_t lane) { return lane == weight.swizzle[0]; }))
++            continue;
++        const uint8_t lane = weight.swizzle[0];
++        const size_t maskIndex = previousWrite(body, mixIndex, weight.index, 1u << lane);
++        if (maskIndex == code.size() || maskIndex == i || maskIndex == i + 1 ||
++            !directLayerSample(code[maskIndex]) || code[maskIndex].unit == sample.unit ||
++            (mixIndex != i + 2 && maskIndex != i + 2))
++            continue;
++        // The layer value and its difference may differ on skipped samples.
++        // Only the blend result may be consumed after the guarded sequence.
++        const bool maskReplacesSample = maskIndex > i && code[maskIndex].dst.index == sampled &&
++                                        code[maskIndex].dst.mask == 15;
++        if (sampled != diff && sampled != mix.dst.index && !maskReplacesSample &&
++            !replacedBeforeRead(body, mixIndex + 1, sampled))
++            continue;
++        if (diff != mix.dst.index && !replacedBeforeRead(body, mixIndex + 1, diff))
++            continue;
++        normalizedBlendResult[mixIndex] = true;
++        layers.push_back({i, maskIndex, lane});
++    }
++    // A hoisted weight read must never be a layer read disabled by this pass.
++    for (const auto& a : layers)
++        for (const auto& b : layers)
++            if (a.maskSample == b.sample) return {};
++    return layers;
++}
++
+ class Emitter {
+ public:
+     Emitter(const Parsed& p, const EmitOptions& o, const UniformPadding* padding)
+@@ -1213,7 +1321,12 @@
+
+     std::string run() {
+         const bool vs = p_.kind == Kind::Vertex;
+-        std::string s = "#version 130\n";
++        const bool guarded = !vs && o_.skipZeroWeightLayers && !p_.guardedLayers.empty();
++        std::string s = guarded ? "#version 450 compatibility\n" : "#version 130\n";
++        if (guarded) {
++            s += "#extension GL_KHR_shader_subgroup_basic : require\n"
++                 "#extension GL_KHR_shader_subgroup_ballot : require\n";
++        }
+         const std::string colorIn = o_.flat ? "flat in" : "in", colorOut = o_.flat ? "flat out" : "out";
+         const size_t envCount = p_.envCount + (padding_ ? padding_->env.size() : 0);
+         const size_t localCount = p_.localCount + (padding_ ? padding_->local.size() : 0);
+@@ -1337,7 +1450,40 @@
+                         s += "    gl_ClipDistance[" + std::to_string(i) + "] = dot(arb_eye, gl_ClipPlane[" + std::to_string(i) + "]);\n";
+             }
+         }
+-        for (const Instruction& in : b_.code) s += instruction(in);
++        if (guarded) {
++            s += "    uint wmgl_quad_start = gl_SubgroupInvocationID & ~3u;\n"
++                 "    uint wmgl_quad_word = wmgl_quad_start >> 5u;\n"
++                 "    uint wmgl_quad_shift = wmgl_quad_start & 31u;\n"
++                 "    uvec4 wmgl_active = subgroupBallot(!gl_HelperInvocation);\n"
++                 "    bool wmgl_complete = !gl_HelperInvocation && "
++                 "((wmgl_active[wmgl_quad_word] >> wmgl_quad_shift) & 15u) == 15u;\n";
++            std::set<size_t> masks;
++            for (const auto& layer : p_.guardedLayers) masks.insert(layer.maskSample);
++            for (size_t mask : masks)
++                s += "    vec4 wmgl_layer_mask" + std::to_string(mask) + " = " + texture(b_.code[mask]) + ";\n";
++            for (size_t index = 0; index < b_.code.size(); ++index) {
++                if (masks.count(index)) {
++                    s += instruction(b_.code[index], "wmgl_layer_mask" + std::to_string(index));
++                    continue;
++                }
++                const auto layer = std::find_if(p_.guardedLayers.begin(), p_.guardedLayers.end(),
++                                                [&](const auto& entry) { return entry.sample == index; });
++                if (layer == p_.guardedLayers.end()) {
++                    s += instruction(b_.code[index]);
++                    continue;
++                }
++                const std::string id = std::to_string(index);
++                const std::string weight = "wmgl_layer_mask" + std::to_string(layer->maskSample) +
++                                           "." + kComp[layer->weightComponent];
++                s += "    uvec4 wmgl_needed" + id + " = subgroupBallot(" + weight + " != 0.0);\n"
++                     "    vec4 wmgl_layer" + id + " = vec4(0.0);\n"
++                     "    if (!wmgl_complete || ((wmgl_needed" + id + "[wmgl_quad_word] >> wmgl_quad_shift) & 15u) != 0u) "
++                     "wmgl_layer" + id + " = " + texture(b_.code[index]) + ";\n";
++                s += instruction(b_.code[index], "wmgl_layer" + id);
++            }
++        } else {
++            for (const Instruction& in : b_.code) s += instruction(in);
++        }
+         if (vs) {
+             // Back colours the program does not write are its front colours.
+             if (!p_.colorWritten[2]) s += "    ff_back = ff_front;\n";
+@@ -1534,10 +1680,10 @@
+         return "vec4(0.0)";
+     }
+
+-    std::string instruction(const Instruction& in) const {
++    std::string instruction(const Instruction& in, std::string replacement = {}) const {
+         if (in.op == Op::KIL) return "    if (any(lessThan(" + vec(in.src[0]) + ", vec4(0.0)))) discard;\n";
+         if (in.op == Op::ARL) return "    a" + std::to_string(in.dst.index) + ".x = int(floor(" + scalar(in.src[0]) + "));\n";
+-        std::string v = value(in);
++        std::string v = replacement.empty() ? value(in) : std::move(replacement);
+         if (in.saturate) v = "clamp(" + v + ", 0.0, 1.0)";
+         const Dest& d = in.dst;
+         const std::string m = maskSuffix(d.mask);
+@@ -1595,6 +1741,7 @@
+     try {
+         Parser parser(kind, source, length, *out);
+         parser.run();
++        out->guardedLayers = guardedLayerSamples(*out);
+         out->ok = true;
+     } catch (const ParseError& e) {
+         out->ok = false;
+@@ -1614,6 +1761,7 @@
+         key[1] = static_cast<char>(o.twoSide && (p.colorRead[0] || p.colorRead[1]));
+         const uint32_t pointCoords = o.pointCoordReplace & p.texCoordRead;
+         std::memcpy(key.data() + 2, &pointCoords, sizeof pointCoords);
++        key[6] = static_cast<char>(o.skipZeroWeightLayers && !p.guardedLayers.empty());
+     }
+     return key;
+ }
+diff --git a/src/core/compat/arb_programs.mm b/src/core/compat/arb_programs.mm
+--- a/src/core/compat/arb_programs.mm
++++ b/src/core/compat/arb_programs.mm
+@@ -12,6 +12,7 @@
+
+ #include "core/compat/fixed_function.h"
+ #include "core/context.h"
++#include "core/format/formats.h"
+ #include "core/program.h"
+ #include "core/util/log.h"
+
+@@ -35,6 +36,38 @@
+ bool loaded(const Context& ctx, int i) {
+     const ArbProgramObject* p = boundConst(ctx, i);
+     return p && p->parsed && p->parsed->ok;
++}
++
++bool terrainWeightTextures(const Context& ctx, const arb::Parsed& fp) {
++    const auto standardWrap = [](GLenum wrap) {
++        return wrap == GL_REPEAT || wrap == GL_MIRRORED_REPEAT || wrap == GL_CLAMP_TO_EDGE;
++    };
++    // The skipped sample is replaced by zero. Normalized texels and the
++    // proven blend chain keep both sides of its difference finite.
++    for (size_t i = 0; i < std::size(fp.textures); ++i) {
++        if (fp.textures[i] == arb::TexTarget::None) continue;
++        const auto& slot = ctx.state.textureUnits[i];
++        const Texture* texture = slot.bound[kTex2D].get();
++        if (!texture || texture->baseLevel < 0 || texture->baseLevel >= Texture::kMaxLevels) return false;
++        const auto& params = slot.sampler ? slot.sampler->params : texture->sampler;
++        if (!standardWrap(params.wrapS) || !standardWrap(params.wrapT) || params.compareMode != GL_NONE) return false;
++        for (int level = texture->baseLevel;
++             level <= std::min(texture->maxLevel, Texture::kMaxLevels - 1); ++level) {
++            const FormatInfo* format = texture->image(0, level).format;
++            if (!format && level != texture->baseLevel) continue;
++            if (!format || format->isDepthOrStencil() || format->type != ComponentType::UnsignedNormalized)
++                return false;
++        }
++    }
++    return true;
++}
++
++bool terrainWeightLog() {
++    static const bool enabled = [] {
++        const char* value = std::getenv("WINEMETALGL_TERRAIN_ZERO_WEIGHT_LOG");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    return enabled;
+ }
+
+ // The default-block offset of uniform array `name` ("a[0]") and, in
+@@ -115,6 +148,14 @@
+     const arb::Parsed* fp = stage[1] ? stage[1]->parsed.get() : nullptr;
+
+     arb::EmitOptions vo, fo;
++    static const bool skipZeroWeight = [] {
++        const char* value = std::getenv("WINEMETALGL_TERRAIN_ZERO_WEIGHT");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    fo.skipZeroWeightLayers = skipZeroWeight && fp && !fp->guardedLayers.empty() &&
++                              !ctx.state.drawFramebuffer && !ctx.state.sampleShading && !f.alphaTest &&
++                              (mode == GL_TRIANGLES || mode == GL_TRIANGLE_STRIP || mode == GL_TRIANGLE_FAN) &&
++                              terrainWeightTextures(ctx, *fp);
+     vo.flat = fo.flat = f.shadeModel == GL_FLAT;
+     vo.clipPlanes = static_cast<uint8_t>(ctx.state.clipDistanceEnables & 0xff);
+     // Back colours: VERTEX_PROGRAM_TWO_SIDE after a vertex program, two-sided lighting after fixed-function.
+@@ -170,6 +211,18 @@
+         std::string log;
+         ArbLinked linked;
+         linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++        if (fo.skipZeroWeightLayers) {
++            if (!linked.program) {
++                std::fprintf(stderr, "winemetalgl: zero-weight terrain shader fallback\n%s\n", log.c_str());
++                fo.skipZeroWeightLayers = false;
++                fs = arb::emit(*fp, fo);
++                log.clear();
++                linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++            } else if (terrainWeightLog()) {
++                std::fprintf(stderr, "winemetalgl: zero-weight terrain shader %llu layers=%zu\n",
++                             static_cast<unsigned long long>(stage[1]->serial), fp->guardedLayers.size());
++            }
++        }
+         if (padding.packed.array >= 0) {
+             const auto& packed = padding.packed;
+             int count = packed.size;
+@@ -231,6 +284,12 @@
+         }
+         it = cache.emplace(std::string(key), std::move(linked)).first;  // failures are cached too (logged once)
+     }
++    if (fo.skipZeroWeightLayers && terrainWeightLog()) {
++        static thread_local uint64_t requests = 0;
++        if (++requests == 1 || (requests & 0x3fff) == 0)
++            std::fprintf(stderr, "winemetalgl: zero-weight terrain requests %llu\n",
++                         static_cast<unsigned long long>(requests));
++    }
+     ArbLinked& linked = it->second;
+     if (!linked.program) return nullptr;
+     Program& p = *linked.program;
+diff --git a/src/core/shader/glsl_upgrade.cpp b/src/core/shader/glsl_upgrade.cpp
+--- a/src/core/shader/glsl_upgrade.cpp
++++ b/src/core/shader/glsl_upgrade.cpp
+@@ -295,6 +295,13 @@
+     }
+     const int stageBit = 1 << static_cast<int>(stage);
+     const bool vertex = stage == Stage::Vertex, fragment = stage == Stage::Fragment;
++    // SPIRV-Cross assigns its local helper flag at discard. Keep the
++    // compatibility discard in the entry point when the shader uses it.
++    const bool inlineAlpha = fragment && source.find("gl_HelperInvocation") != std::string::npos;
++    const std::string alphaComparison =
++        "  int f = int(wmgl_AlphaTest.x); float r = wmgl_AlphaTest.y;\n"
++        "  if (f != 0 && !(f == 8 || (f == 2 && a < r) || (f == 3 && a == r) || (f == 4 && a <= r) ||\n"
++        "      (f == 5 && a > r) || (f == 6 && a != r) || (f == 7 && a >= r))) discard;\n";
+     const int newVersion = version.number < 140 ? 140 : version.number;
+
+     std::map<std::string, std::string> rename;
+@@ -598,8 +605,9 @@
+     }
+     if (fragment && (used.count("gl_FragColor") || used.count("gl_FragData"))) {
+         result.usesFixedFunctionState = true;
+-        epilogue += std::string("    wmgl_alphaTest(") + (used.count("gl_FragColor") ? "wmgl_FragColor" : "wmgl_FragData[0]") +
+-                    ".a);\n";
++        const std::string color = used.count("gl_FragColor") ? "wmgl_FragColor" : "wmgl_FragData[0]";
++        if (inlineAlpha) epilogue += "    {\n  float a = " + color + ".a;\n" + alphaComparison + "    }\n";
++        else epilogue += "    wmgl_alphaTest(" + color + ".a);\n";
+     }
+     if (result.usesFixedFunctionState) {
+         // Fixed-function state, fed by the compatibility profile.
+@@ -637,13 +645,8 @@
+             "};\n";
+         // Only the object with main calls it (from the generated main), and
+         // a stage may have several objects.
+-        if (fragment && hasMain)
+-            decls +=
+-                "void wmgl_alphaTest(float a) {\n"
+-                "  int f = int(wmgl_AlphaTest.x); float r = wmgl_AlphaTest.y;\n"
+-                "  if (f != 0 && !(f == 8 || (f == 2 && a < r) || (f == 3 && a == r) || (f == 4 && a <= r) ||\n"
+-                "      (f == 5 && a > r) || (f == 6 && a != r) || (f == 7 && a >= r))) discard;\n"
+-                "}\n";
++        if (fragment && hasMain && !inlineAlpha)
++            decls += "void wmgl_alphaTest(float a) {\n" + alphaComparison + "}\n";
+         if (vertex && used.count("ftransform"))
+             decls += "#define wmgl_ftransform() (wmgl_ModelViewProjectionMatrix * wmgl_Vertex)\n";
+         if (vertex && used.count("ftransform") && !used.count("gl_Vertex")) decls += "in vec4 wmgl_Vertex;\n";
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -120,6 +120,81 @@
+         if (fixture_.ok) name##_body();               \
+     }                                                 \
+     static void name##_body()
++
++TEST(arb_zero_weight_layer_preserves_filtered_msaa_color) {
++    gpu::Fixture fixture(96, 96, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    identity();
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK_EQ(samples, 4);
++    GLuint textures[3] = {};
++    glGenTextures(3, textures);
++    constexpr int size = 16;
++    for (unsigned unit = 0; unit < 3; ++unit) {
++        glActiveTexture(GL_TEXTURE0 + unit);
++        glBindTexture(GL_TEXTURE_2D, textures[unit]);
++        uint8_t pixels[size * size * 4];
++        for (int y = 0; y < size; ++y) {
++            for (int x = 0; x < size; ++x) {
++                auto* p = pixels + (y * size + x) * 4;
++                if (unit == 0) {
++                    p[0] = 255; p[1] = 0; p[2] = 0; p[3] = 255;
++                } else if (unit == 1) {
++                    p[0] = (x * 17 + y * 15) & 255;
++                    p[1] = ((x ^ y) & 1) ? 255 : 19;
++                    p[2] = (x * 19 + y * 23) & 255;
++                    p[3] = (x * 29 + y * 13) & 255;
++                } else {
++                    p[0] = x < size / 2 ? 0 : static_cast<uint8_t>((53 * x + 17 * y) & 255);
++                    p[1] = 0; p[2] = 0; p[3] = 255;
++                }
++            }
++        }
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, unit == 2 ? GL_LINEAR : GL_LINEAR_MIPMAP_LINEAR);
++        if (unit == 2) {
++            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++        } else {
++            glGenerateMipmap(GL_TEXTURE_2D);
++            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 16);
++        }
++    }
++    glActiveTexture(GL_TEXTURE0);
++    load(GL_FRAGMENT_PROGRAM_ARB, "!!ARBfp1.0\nTEMP seed, detail, difference, mask, mixed;\n"
++         "TEX seed, fragment.texcoord[0], texture[0], 2D;\n"
++         "TEX detail, fragment.texcoord[1], texture[1], 2D;\n"
++         "SUB difference, detail, seed;\n"
++         "TEX mask, fragment.texcoord[2], texture[2], 2D;\n"
++         "MAD mixed, mask.x, difference, seed;\n"
++         "MOV result.color, mixed;\nEND\n");
++    glEnable(GL_FRAGMENT_PROGRAM_ARB);
++    glClearColor(0, 0, 0, 1);
++    glClear(GL_COLOR_BUFFER_BIT);
++    const GLfloat positions[][2] = {{-1, -1}, {1, -1}, {-0.81f, 1},
++                                     {-0.81f, 1}, {1, -1}, {0.93f, 1}};
++    glBegin(GL_TRIANGLES);
++    for (const auto& v : positions) {
++        const float s = (v[0] + 1) * 0.5f, t = (v[1] + 1) * 0.5f;
++        glMultiTexCoord4f(GL_TEXTURE0, s * 3, t * 1.7f, 0, 1);
++        glMultiTexCoord4f(GL_TEXTURE1, s * 37 + t * 0.3f, t * 5 + s * 0.2f, 0, 1);
++        glMultiTexCoord4f(GL_TEXTURE2, s, t, 0, 1);
++        glVertex2f(v[0], v[1]);
++    }
++    glEnd();
++    CHECK(pixel(20, 48, kRed, 0));
++    uint8_t result[96 * 96 * 4];
++    glReadPixels(0, 0, 96, 96, GL_RGBA, GL_UNSIGNED_BYTE, result);
++    uint64_t hash = 14695981039346656037ull;
++    for (uint8_t byte : result) hash = (hash ^ byte) * 1099511628211ull;
++    std::printf("Zero-weight terrain RGBA FNV-1a %016llx\n", static_cast<unsigned long long>(hash));
++    glDeleteTextures(3, textures);
++    CHECK_GL();
++}
+
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {
+     gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
