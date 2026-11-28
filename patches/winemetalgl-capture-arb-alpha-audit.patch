@@ -1,0 +1,56 @@
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -8,6 +8,7 @@
+ #include <mutex>
+ #include <string>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <vector>
+
+ #include "core/compat/arb_programs.h"
+@@ -2285,6 +2286,36 @@
+     }();
+     return budget;
+ }
++
++void recordCaptureAlpha(Context& ctx) {
++    static const bool enabled = [] {
++        const char* value = std::getenv("OCERZ_WMGL_CAPTURE_ALPHA_STATS");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    if (!enabled) return;
++    const auto& st = ctx.state;
++    const bool assembly = st.fixed.fragmentProgram && compat::arbProgramsEnabled(ctx);
++    const compat::ArbProgramObject* program = assembly ? &compat::arbBound(ctx, 1) : nullptr;
++    const auto serial = program ? program->serial : 0;
++    std::fprintf(stderr, "WMGL_CAPTURE_ALPHA %llu %u %u %u %u\n",
++                 static_cast<unsigned long long>(serial), static_cast<unsigned>(st.fixed.alphaTest),
++                 static_cast<unsigned>(st.fixed.alphaFunc), static_cast<unsigned>(st.depthTest && st.depthMask),
++                 static_cast<unsigned>((st.blendEnable & 1) != 0));
++    if (!program || !program->parsed) return;
++    static thread_local std::unordered_set<uint64_t> recorded;
++    if (!recorded.insert(serial).second) return;
++    // Keep the private client shader text local. Hex keeps each source in
++    // one record, including its newlines and any embedded terminator.
++    static constexpr char digits[] = "0123456789abcdef";
++    std::string encoded;
++    encoded.reserve(program->source.size() * 2);
++    for (unsigned char value : program->source) {
++        encoded.push_back(digits[value >> 4]);
++        encoded.push_back(digits[value & 15]);
++    }
++    std::fprintf(stderr, "WMGL_CAPTURE_ALPHA_SOURCE %llu %s\n",
++                 static_cast<unsigned long long>(serial), encoded.c_str());
++}
+ }  // namespace
+
+ bool DrawState::issue(GLenum mode, GLint first, GLsizei count, GLsizei instances, const uint32_t* indexData,
+@@ -2323,6 +2354,7 @@
+             if (NSString* label = [NSString stringWithUTF8String:name.c_str()])
+                 [encoder insertDebugSignpost:label];
+             std::fprintf(stderr, "WMGL_CAPTURE_DRAW %s\n", name.c_str());
++            recordCaptureAlpha(ctx_);
+         }
+         if (CommandStream::passProfile()) ctx_.stream().profileNote(name);
+     }

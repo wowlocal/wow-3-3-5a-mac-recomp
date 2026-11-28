@@ -3340,3 +3340,20 @@ The separate post-window traces matched **610** control and **623** candidate co
 ```sh
 python3 benchmarks/summarize-raid-native-5k-opaque-prepass.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
+
+### Check which terrain texture reads affect alpha or a zero-weight layer
+
+Apply `patches/winemetalgl-capture-arb-alpha-audit.patch` after the single-frame capture patch in the selected color-only MSAA renderer. Set `OCERZ_WMGL_CAPTURE_ALPHA_STATS=1` and enable the submission log. Capture one labeled native 5K output after the verified 25-second window. The optional audit writes the alpha, depth-write and blend state for each captured draw and keeps a local copy of each captured ARB fragment source. Only source digests and aggregate counts are published.
+
+Compile the dependency analyzer against the same ARB parser and its generated headers. It follows the write masks and source swizzles backward to each required texture read. Open the verified archive with `gpudebug` and use the terrain shader serials and layer counts from this capture. The mask collector reads the MSL texture arguments to map GL texture units to Metal binding slots. It then checks and fetches the bound weight textures locally. [Metal command-line debugger](https://developer.apple.com/documentation/xcode/debugging-with-interactive-command-line-tools)
+
+The **905**-draw main render buffer had **379** ARB draws with an active alpha comparison. Only **4** had a live RGB texture read outside the alpha dependency slice. In **131** opaque terrain draws, each shader read three to five textures and its alpha had no texture dependency. The terrain color inputs were **423** BC2 bindings with 16× anisotropy. The weight inputs used single-level RGBA8 textures with linear filtering and clamp-to-edge. The effective binding slots differed across the one-, two-, and three-layer shaders.
+
+Across **292** mask-channel uses, no channel was zero throughout its texture. An average of **54.43%** of interior bilinear cells had four zero corner texels for the channel. This statistic weights each channel use equally. The projected frequency of zero-weight quads depends on the view, geometry and placement of each mask on the screen. The captured output verified **1,002** draws and the full native 5K raid. The audit renderer passed **344** GPU tests. [Native 5K shader and weight-mask audit](results/raid-native-5k-arb-textures.json)
+
+```sh
+xcrun clang++ -std=c++20 -O2 -IWMGL_SOURCE/src -IWMGL_SOURCE/include -IWMGL_BUILD/generated \
+  benchmarks/arb-fragment-alpha-dependencies.cpp -o ALPHA_ANALYZER
+python3 benchmarks/collect-raid-terrain-masks.py CAPTURE_DIR SESSION_ID 38:1 39:2 40:3
+python3 benchmarks/summarize-raid-native-5k-arb-textures.py CAPTURE_DIR ALPHA_ANALYZER
+```

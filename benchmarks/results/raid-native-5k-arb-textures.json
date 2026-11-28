@@ -1,0 +1,605 @@
+{
+  "capture": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "stream": 1,
+    "captured_sequence": 6247,
+    "previous_output_draws": 1006,
+    "captured_output_draws": 1002,
+    "completion_gap_during_capture_ns": 350007625,
+    "archive_frame_count": 1,
+    "archive_bytes": 1725524541,
+    "shader_combination_counts": {
+      "vertex=2000014@15 fragment=2000011@12": 139,
+      "vertex=2000070@71 fragment=2000019@20": 131,
+      "vertex=2000066@67 fragment=2000067@68": 88,
+      "vertex=2000021@22 fragment=2000000@1": 85,
+      "fixed function": 81,
+      "vertex=2000015@16 fragment=2000011@12": 57,
+      "vertex=2000042@43 fragment=2000038@39": 56,
+      "vertex=2000012@13 fragment=2000013@14": 47,
+      "vertex=2000057@58 fragment=2000058@59": 46,
+      "vertex=2000044@45 fragment=2000039@40": 42,
+      "vertex=2000023@24 fragment=2000013@14": 38,
+      "vertex=2000060@61 fragment=2000058@59": 26,
+      "vertex=2000014@15 fragment=2000013@14": 23,
+      "vertex=2000040@41 fragment=2000037@38": 22,
+      "vertex=2000024@25 fragment=2000011@12": 17,
+      "vertex=2000015@16 fragment=2000013@14": 13,
+      "vertex=2000043@44 fragment=2000039@40": 10,
+      "vertex=2000059@60 fragment=2000058@59": 10,
+      "vertex=2000062@63 fragment=2000011@12": 10,
+      "vertex=2000022@23 fragment=2000013@14": 9,
+      "vertex=2000024@25 fragment=2000013@14": 7,
+      "vertex=2000025@26 fragment=2000011@12": 7,
+      "vertex=2000025@26 fragment=2000013@14": 7,
+      "vertex=2000062@63 fragment=2000013@14": 5,
+      "vertex=2000063@64 fragment=2000035@36": 4,
+      "vertex=2000010@11 fragment=2000026@27": 3,
+      "vertex=2000012@13 fragment=2000011@12": 3,
+      "vertex=2000069@70 fragment=2000011@12": 2,
+      "vertex=2000069@70 fragment=2000013@14": 2,
+      "vertex=2000064@65 fragment=2000013@14": 2,
+      "vertex=fixed fragment=2000074@75": 2,
+      "vertex=2000021@22 fragment=2000071@72": 2,
+      "vertex=2000041@42 fragment=2000038@39": 1,
+      "vertex=2000057@58 fragment=2000061@62": 1,
+      "vertex=2000068@69 fragment=2000026@27": 1,
+      "vertex=2000065@66 fragment=2000013@14": 1,
+      "vertex=fixed fragment=2000073@74": 1,
+      "vertex=fixed fragment=2000075@76": 1
+    }
+  },
+  "verified_fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "multisample_count": 4,
+    "world_readback_sha256": "64c2a56efb7123121c536111d1c58e5d303c687b24224b2ab33e5070ba6dca28",
+    "graphics": {
+      "captured": true,
+      "actual": {
+        "weatherDensity": "3",
+        "ffxGlow": "1",
+        "projectedTextures": "1",
+        "groundEffectDist": "140",
+        "extShadowQuality": "0",
+        "gxVSync": "0",
+        "baseMip": "0",
+        "shadowLevel": "0",
+        "maxFPSBk": "0",
+        "shadowLimit": 0,
+        "format": 3,
+        "farclip": "1277",
+        "caps": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          16,
+          1
+        ],
+        "gxDepthBits": "24",
+        "gxColorBits": "24",
+        "maxFPS": "0",
+        "formats": [
+          24,
+          24,
+          1,
+          24,
+          24,
+          2,
+          24,
+          24,
+          4
+        ],
+        "gxResolution": "5120x2880",
+        "environmentDetail": "1.5",
+        "terrainDetail": 1,
+        "terrainDetailBefore": 1,
+        "gxMultisample": "4",
+        "ffxDeath": "1",
+        "particleDensity": "1",
+        "marker": "complete",
+        "specular": "1",
+        "componentTextureLevel": "9",
+        "textureFilteringMode": "5",
+        "groundEffectDensity": "64"
+      },
+      "expected": {
+        "farclip": 1277,
+        "terrainDetail": 1,
+        "shadowLevel": 0,
+        "particleDensity": 1,
+        "environmentDetail": 1.5,
+        "groundEffectDensity": 64,
+        "groundEffectDist": 140,
+        "baseMip": 0,
+        "extShadowQuality": 0.0,
+        "textureFilteringMode": 5,
+        "weatherDensity": 3,
+        "componentTextureLevel": 9,
+        "specular": 1,
+        "ffxGlow": 1,
+        "ffxDeath": 1,
+        "projectedTextures": 1,
+        "gxResolution": "5120x2880",
+        "gxVSync": 0,
+        "gxMultisample": 4,
+        "maxFPS": 0,
+        "maxFPSBk": 0
+      },
+      "client_limits": {
+        "extShadowQuality": 0.0
+      },
+      "issues": []
+    },
+    "verified_cast_rows": 26,
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 31133,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2285,
+      "first_sequence": 3795,
+      "last_sequence": 6079,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24997865125,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 91.36,
+      "p99_gpu_completion_gap_ns": 14372375,
+      "min_draws": 884,
+      "max_draws": 1207
+    },
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "e1387e4d755cfc8ac476b85ae870c63cb82776a7960e1eb05aa42e0da1e81276"
+    }
+  },
+  "gpu_tests_passed": 344,
+  "render_draw_counts": [
+    905,
+    1,
+    1,
+    95
+  ],
+  "main_encoder": {
+    "first_draw": 0,
+    "draws": 905,
+    "alpha_tested_arb_draws": 379,
+    "alpha_draws_with_rgb_only_samples": 4,
+    "alpha_candidates_by_program": {
+      "36": 4
+    }
+  },
+  "programs": {
+    "38": {
+      "instructions": 12,
+      "parsed_texture_reads": 3,
+      "texture_reads_for_output": 3,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 3,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 11,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "1ec0f9cb2848c6b7a61247fa710062b70f7f3ea2dea531e1ec6b32494141e6e3"
+    },
+    "39": {
+      "instructions": 15,
+      "parsed_texture_reads": 4,
+      "texture_reads_for_output": 4,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 4,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 14,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "a712535890209a2683d959416a27cf38accfc297ea9841edd950c6efb2fc18a6"
+    },
+    "40": {
+      "instructions": 18,
+      "parsed_texture_reads": 5,
+      "texture_reads_for_output": 5,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 5,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 17,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "d1e609310a64c827e8c28b9c66429f4e87749847b3c8428b1a210dd939243e22"
+    },
+    "59": {
+      "instructions": 4,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 1,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 3,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "b4e83e86e6da6982cf7fd782140f2e674099215cca347a8ef0928785028a7ce4"
+    },
+    "62": {
+      "instructions": 4,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 1,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 3,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "0b33ad44a12cde8a99c58b1f20fd0e1304f62102a79c185b102b8b6a704cbee3"
+    },
+    "27": {
+      "instructions": 5,
+      "parsed_texture_reads": 2,
+      "texture_reads_for_output": 2,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 2,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 4,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "b44aa2e56c7a18a4d222cdb84e46fff75f1fa200395fad8b0aac1a0f6932b751"
+    },
+    "12": {
+      "instructions": 3,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 1,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 2,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "d00d67921ad6180330982f1ed310835964435482060bf7cf6466acd5665743f0"
+    },
+    "14": {
+      "instructions": 2,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 1,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 1,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "357952518d6120d7555d4f246449b630f9fb45547669c94325421fc9f4c66753"
+    },
+    "68": {
+      "instructions": 5,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 1,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 4,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "59fe36a22402d710e096f87bc023b17a022429b902c3b0c9d1f60966a9dda029"
+    },
+    "36": {
+      "instructions": 9,
+      "parsed_texture_reads": 2,
+      "texture_reads_for_output": 2,
+      "texture_reads_for_alpha": 1,
+      "only_rgb_texture_reads": 1,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 8,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "30f3ab9448f4607d0315c774c185d81d6bc02306454f872dbc53e33be35855dd"
+    },
+    "20": {
+      "instructions": 4,
+      "parsed_texture_reads": 2,
+      "texture_reads_for_output": 2,
+      "texture_reads_for_alpha": 2,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 3,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "7f44c2d087af896b9c12763437554215825429f491768819965e7489473cedfc"
+    },
+    "74": {
+      "instructions": 9,
+      "parsed_texture_reads": 4,
+      "texture_reads_for_output": 4,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 4,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 8,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "9013e867363cdf22f0e2b75e55daab0d56e50ad107050c25d3b0ab6acb3b4430"
+    },
+    "75": {
+      "instructions": 8,
+      "parsed_texture_reads": 4,
+      "texture_reads_for_output": 4,
+      "texture_reads_for_alpha": 4,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 7,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "f588f8a227ab43c41696a69852ccea7367bc33d40a91417457f486f357dfa01f"
+    },
+    "76": {
+      "instructions": 7,
+      "parsed_texture_reads": 2,
+      "texture_reads_for_output": 2,
+      "texture_reads_for_alpha": 0,
+      "only_rgb_texture_reads": 2,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 6,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "5222c902f6f6842d76b0b8f638ce5ea4585c5a6142aaeb0881dd180dcf3058f4"
+    },
+    "1": {
+      "instructions": 2,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 1,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 1,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "3971980e04f94e882c1e3346de14d1f02a8d61aca9c255845622b898e475aa19"
+    },
+    "72": {
+      "instructions": 3,
+      "parsed_texture_reads": 1,
+      "texture_reads_for_output": 1,
+      "texture_reads_for_alpha": 1,
+      "only_rgb_texture_reads": 0,
+      "only_rgb_reads_after_alpha_write": 0,
+      "last_alpha_write_index": 1,
+      "writes_alpha": 1,
+      "kill": 0,
+      "writes_depth": 0,
+      "color_mask": 1,
+      "address_registers": 0,
+      "source_sha256": "fc3fbf6dc33fb9cca201e4dd4e895bb4e4d82079f4be3b2b39d00cdd9e820a3d"
+    }
+  },
+  "main_encoder_program_states": [
+    {
+      "program": 12,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 232
+    },
+    {
+      "program": 12,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 1,
+      "draws": 3
+    },
+    {
+      "program": 14,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 0,
+      "blend": 1,
+      "draws": 104
+    },
+    {
+      "program": 14,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 46
+    },
+    {
+      "program": 14,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 1,
+      "draws": 4
+    },
+    {
+      "program": 20,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 0,
+      "blend": 1,
+      "draws": 131
+    },
+    {
+      "program": 27,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 4
+    },
+    {
+      "program": 36,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 1,
+      "draws": 4
+    },
+    {
+      "program": 38,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 22
+    },
+    {
+      "program": 39,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 57
+    },
+    {
+      "program": 40,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 52
+    },
+    {
+      "program": 59,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 60
+    },
+    {
+      "program": 59,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 1,
+      "draws": 20
+    },
+    {
+      "program": 59,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 2
+    },
+    {
+      "program": 62,
+      "alpha_test": 0,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 0,
+      "draws": 1
+    },
+    {
+      "program": 68,
+      "alpha_test": 1,
+      "alpha_compare": 518,
+      "depth_write": 1,
+      "blend": 1,
+      "draws": 88
+    }
+  ],
+  "terrain_resources": {
+    "draws": 131,
+    "draws_by_extra_layer_count": {
+      "1": 22,
+      "2": 57,
+      "3": 52
+    },
+    "unique_masks": 131,
+    "mask_dimensions": {
+      "64x64": 65,
+      "128x64": 48,
+      "64x128": 13,
+      "32x32": 2,
+      "64x32": 3
+    },
+    "color_texture_formats": {
+      "BC2_RGBA": 423
+    },
+    "mask_sampler_ids": {
+      "3": 131
+    },
+    "color_sampler_ids": {
+      "1": 423
+    },
+    "slot_mappings": {
+      "38": {
+        "0": 0,
+        "1": 1,
+        "2": 2
+      },
+      "39": {
+        "3": 0,
+        "0": 1,
+        "1": 2,
+        "2": 3
+      },
+      "40": {
+        "0": 0,
+        "1": 1,
+        "4": 2,
+        "2": 3,
+        "3": 4
+      }
+    },
+    "mask_channel_uses": 292,
+    "completely_zero_channels": 0,
+    "mean_zero_bilinear_cell_fraction": 0.5442849933081769,
+    "median_zero_bilinear_cell_fraction": 0.5376758460747962
+  }
+}
