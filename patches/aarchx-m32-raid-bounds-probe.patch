@@ -1,0 +1,214 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -19594,6 +19594,45 @@
+     QUAD_PACKET_BITS = 20, QUAD_PACKET_STRIDE = 256,
+ };
+
++static int bounds_probe_site(uint64_t pc)
++{
++    return pc == 0x740d50 || pc == 0x740df7;
++}
++
++extern int m32_bounds_probe_code(void);
++extern void m32_bounds_probe_record(OcerzCPU *cpu, uint32_t pc);
++
++static int bounds_probe_code_ready(void)
++{
++    sigjmp_buf guard, *previous = ocerz_jit_decode_recover;
++    volatile int matches = 0;
++    if (sigsetjmp(guard, 0) == 0) {
++        ocerz_jit_decode_recover = &guard;
++        matches = m32_bounds_probe_code();
++    }
++    ocerz_jit_decode_recover = previous;
++    return matches;
++}
++
++static void emit_bounds_probe(A64Buf *b, uint32_t pc)
++{
++    l0_flush_all(b);
++    emit_materialize(b);
++    g_ymmh_zero = 0;
++    emit_xmm_pin_spill_all(b);
++    emit_spill_pinned(b);
++    a64_mov_reg(b, 1, 0, 20);
++    a64_mov_imm64(b, 1, pc);
++    a64_mov_imm64(b, 16, (uintptr_t)&m32_bounds_probe_record);
++    a64_blr(b, 16);
++    g_callout_seq++;
++    emit_fill_pinned(b);
++    emit_xmm_pin_load_all(b);
++    yc_reload_all(b);
++    emit_reload_jgb(b);
++    emit_reload_mem_base(b);
++}
++
+ static int quad_packet_site(uint64_t pc)
+ {
+     return pc == QUAD_PACKET_BEGIN || pc == QUAD_PACKET_END;
+@@ -26557,6 +26596,8 @@
+     const int prep_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                            raid_desc_enabled();
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
++    const int bounds_probe = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
++                             getenv("OCERZ_M32_BOUNDS_PROBE_LOG");
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -26573,7 +26614,7 @@
+             ocerz_jit_decode_recover = &db;
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+-                           (quad_trace && quad_packet_site(vpc))))
++                           (quad_trace && quad_packet_site(vpc)) || (bounds_probe && bounds_probe_site(vpc))))
+                     break;
+                 int rc = jit_decode(vpc, &scratch[vn], mode32);
+                 if (rc != OCERZ_OK)
+@@ -27508,6 +27549,9 @@
+             emit_raid_desc_marker(&b, insn);
+         if (i == 0 && quad_trace && quad_packet_site(rip))
+             emit_quad_packet(&b, rip);
++        if (i == 0 && bounds_probe && bounds_probe_site(rip) &&
++            g_pin_class == 3 && !g_lowptr && bounds_probe_code_ready())
++            emit_bounds_probe(&b, (uint32_t)rip);
+         if (i == 0 && fps_watch(rip)) {
+             g_tc_bad = 1;
+             a64_mov_imm64(&b, JT0, (uint64_t)(uintptr_t)&g_fps_frames);
+diff --git a/src/m32_bounds_probe.c b/src/m32_bounds_probe.c
+new file mode 100644
+--- /dev/null
++++ b/src/m32_bounds_probe.c
+@@ -0,0 +1,132 @@
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include <unistd.h>
++
++#include "ocerz/cpu.h"
++#include "ocerz/m32.h"
++#include "ocerz/mem.h"
++
++enum {
++    BOUNDS_ENTRY = 0x740d50,
++    BOUNDS_RETURN = 0x740df7,
++    BOUNDS_SAMPLE_STRIDE = 257,
++    BOUNDS_MAX_RECORDS = 32768,
++};
++
++typedef struct {
++    uint64_t ordinal, begin, end;
++    uint32_t stack, caller, mxcsr;
++    uint32_t pointers[5];
++    uint32_t axes[3][3];
++    uint32_t input[6], before[6], after[6];
++    uint32_t reserved;
++} BoundsRecord;
++
++_Static_assert(sizeof(BoundsRecord) == 168, "Stable bounds probe record layout");
++
++typedef struct {
++    BoundsRecord *record;
++    int entry;
++} BoundsRead;
++
++static BoundsRecord pending;
++static OcerzCPU *owner;
++static uint64_t calls;
++static unsigned rows;
++static int output = -1;
++static int attempted;
++
++static int copy_guest_words(uint32_t address, uint32_t *words, unsigned count)
++{
++    uint64_t end = (uint64_t)address + sizeof(*words) * count - 1;
++    if (end >= M32_WINDOW || !ocerz_addr_readable(address) || !ocerz_addr_readable(end))
++        return 0;
++    memcpy(words, m32_h(address), sizeof(*words) * count);
++    return 1;
++}
++
++static int read_bounds(void *opaque)
++{
++    BoundsRead *read = opaque;
++    BoundsRecord *record = read->record;
++    uint32_t args[3];
++    if (!copy_guest_words(record->stack, args, 3))
++        return 0;
++
++    if (read->entry) {
++        record->caller = args[0];
++        record->pointers[3] = args[1];
++        record->pointers[4] = args[2];
++        for (unsigned axis = 0; axis < 3; axis++) {
++            if (!copy_guest_words(record->pointers[axis], record->axes[axis], 3))
++                return 0;
++        }
++        return copy_guest_words(args[1], record->input, 6) &&
++               copy_guest_words(args[2], record->before, 6);
++    }
++    return record->caller == args[0] && record->pointers[3] == args[1] &&
++           record->pointers[4] == args[2] && copy_guest_words(args[2], record->after, 6);
++}
++
++int m32_bounds_probe_code(void)
++{
++    const volatile unsigned char *instructions = m32_h(BOUNDS_ENTRY);
++    uint64_t hash = UINT64_C(14695981039346656037);
++    for (unsigned i = 0; i <= BOUNDS_RETURN - BOUNDS_ENTRY; i++)
++        hash = (hash ^ instructions[i]) * UINT64_C(1099511628211);
++    return hash == UINT64_C(0xe4893ebfd993282a);
++}
++
++void m32_bounds_probe_record(OcerzCPU *cpu, uint32_t pc)
++{
++    if (rows >= BOUNDS_MAX_RECORDS || !pthread_main_np())
++        return;
++
++    if (pc == BOUNDS_ENTRY) {
++        owner = NULL;
++        if (++calls % BOUNDS_SAMPLE_STRIDE)
++            return;
++        if (output < 0) {
++            const char *gate = getenv("OCERZ_M32_BOUNDS_PROBE_GATE");
++            if (attempted || !gate || access(gate, F_OK) != 0)
++                return;
++            const char *file = getenv("OCERZ_M32_BOUNDS_PROBE_LOG");
++            attempted = 1;
++            if (!file || (output = open(file, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600)) < 0)
++                return;
++        }
++        pending = (BoundsRecord){
++            .ordinal = calls,
++            .stack = (uint32_t)cpu->gpr[OCERZ_RSP],
++            .mxcsr = cpu->mxcsr,
++            .pointers = {cpu->gpr[OCERZ_RAX], cpu->gpr[OCERZ_RDX], cpu->gpr[OCERZ_RCX]},
++        };
++        BoundsRead read = {&pending, 1};
++        if (ocerz_mem_try_snapshot(read_bounds, &read) == 1) {
++            pending.begin = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++            owner = cpu;
++        }
++        return;
++    }
++
++    if (owner != cpu)
++        return;
++    owner = NULL;
++    if (pending.stack != (uint32_t)cpu->gpr[OCERZ_RSP])
++        return;
++    pending.end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++    BoundsRead read = {&pending, 0};
++    if (ocerz_mem_try_snapshot(read_bounds, &read) == 1) {
++        if (write(output, &pending, sizeof pending) != sizeof pending) {
++            close(output);
++            output = -1;
++            return;
++        }
++        rows++;
++    }
++}

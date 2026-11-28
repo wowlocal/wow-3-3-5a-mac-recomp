@@ -3461,3 +3461,24 @@ The separate 25-second verification window contains **2,469** consecutive GPU co
 ```sh
 python3 benchmarks/summarize-raid-native-5k-cpu-map-cost.py CAPTURE_ROOT
 ```
+
+### Replay the scene bounds transform from native 5K raid inputs
+
+The weighted i386 profiles both sample `0x740d50–0x740df7` in scene preparation. This routine accumulates transformed lower and upper bounds for three coordinates. It processes each output coordinate separately, ordering each pair of products with a strict comparison before accumulating. Across the two verified 60-second profiles the exact instruction span accounted for **1.99%** and **1.91%** of sampled CPU, or **0.200** and **0.188 ms** of weighted CPU per completed output.
+
+Apply `patches/aarchx-m32-raid-bounds-probe.patch` to the native 5K reference runtime. Build with the selected color-only MSAA renderer, leave the translation cache off, and run the general i386 tests with the probe disabled. Save the results as `scene-span-5k/general.log`. The probe checks the entire original 168-byte function fingerprint before emitting hooks at entry and return. When enabled, it records matched stack and return addresses, original float controls, input and output ranges and their values for one entry in 257 on the game thread. The original code still calculates every bound.
+
+Run `native-5k-bounds-probe` with a fresh `bounds.bin` in `OCERZ_M32_BOUNDS_PROBE_LOG`, and point `OCERZ_M32_BOUNDS_PROBE_GATE` to `bounds-gate`. Create that file two seconds after the warmed fixture is ready. Record the uptime immediately before and after creation, the end of the eight-second selection, the client PID, the stride and the record size in `bounds-witness.json`. Use the normal 25-second verification at the same 5120 × 2880 render resolution, maximum supported quality, 4× MSAA, VSync off and the full 26-row raid fixture. Keep the renderer and artifact checks and record the restored signed runtime hashes under `scene-span-5k/restored-runtime.json`.
+
+The first sampling interval of 32 entries filled the buffer after **1.33 seconds**. The stride of 257 covered **8.003 seconds** and recorded **25,259** matched calls. Between the first and last records the GPU completed **751** consecutive outputs. The probe counted **6,491,306** entries between the first and last selected ordinals. **23,160** selected records returned to one call site at `0x702cbf`. There were **8,640** distinct numeric input tuples, and successive recorded inputs never matched. The full diagnostic window verified **2,360** consecutive outputs and the build passed **812** general i386 checks.
+
+The scalar and NEON replays matched all **151,554** recorded output words. The capture had zero output aliases and all selected cases had ordinary float controls and finite inputs and results. The NEON version keeps the original sequence of additions for each component, with a lane for each of the three components. Both builds match the original checksum, including AddressSanitizer and UndefinedBehaviorSanitizer. The ordinary `scalar, vector, vector, scalar` replay used **4.91, 2.06, 2.11 and 4.93 ns** of thread CPU per call, including the output checksum. The replay measures the calculation on prepared arguments. The live runtime used the original routine during capture. [Native 5K bounds profiles and replay](results/raid-native-5k-bounds.json)
+
+```sh
+xcrun clang -arch arm64 -std=c11 -O3 -ffp-contract=off -fno-vectorize -fno-slp-vectorize \
+  benchmarks/raid-bounds-kernel-replay.c -o BOUNDS_REPLAY
+./BOUNDS_REPLAY BOUNDS_BIN START_UPTIME_NS END_UPTIME_NS 257 > CAPTURE_ROOT/scene-span-5k/replay.json
+python3 benchmarks/summarize-raid-native-5k-bounds.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```
+
+Build a second replay with `-O2 -g -fsanitize=address,undefined -fno-omit-frame-pointer` and keep the same floating-point flags and arguments. Save its result as `scene-span-5k/replay-sanitized.json`.

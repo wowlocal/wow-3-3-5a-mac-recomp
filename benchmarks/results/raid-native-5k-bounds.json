@@ -1,0 +1,243 @@
+{
+  "i386_executable_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "original_bounds_span": {
+    "entry": "0x740d50",
+    "inclusive_return": "0x740df7",
+    "fnv1a64": "e4893ebfd993282a"
+  },
+  "verified_fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "multisample_count": 4,
+    "world_readback_sha256": "819bfa2bf3b388e9c62a34a9a887ea9cb603b972bc9f969b062f16a99cace153",
+    "graphics": {
+      "captured": true,
+      "actual": {
+        "weatherDensity": "3",
+        "ffxGlow": "1",
+        "projectedTextures": "1",
+        "groundEffectDist": "140",
+        "extShadowQuality": "0",
+        "gxVSync": "0",
+        "baseMip": "0",
+        "shadowLevel": "0",
+        "maxFPSBk": "0",
+        "shadowLimit": 0,
+        "format": 3,
+        "farclip": "1277",
+        "caps": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          16,
+          1
+        ],
+        "gxDepthBits": "24",
+        "gxColorBits": "24",
+        "maxFPS": "0",
+        "formats": [
+          24,
+          24,
+          1,
+          24,
+          24,
+          2,
+          24,
+          24,
+          4
+        ],
+        "gxResolution": "5120x2880",
+        "environmentDetail": "1.5",
+        "terrainDetail": 1,
+        "terrainDetailBefore": 1,
+        "gxMultisample": "4",
+        "ffxDeath": "1",
+        "particleDensity": "1",
+        "marker": "complete",
+        "specular": "1",
+        "componentTextureLevel": "9",
+        "textureFilteringMode": "5",
+        "groundEffectDensity": "64"
+      },
+      "expected": {
+        "farclip": 1277,
+        "terrainDetail": 1,
+        "shadowLevel": 0,
+        "particleDensity": 1,
+        "environmentDetail": 1.5,
+        "groundEffectDensity": 64,
+        "groundEffectDist": 140,
+        "baseMip": 0,
+        "extShadowQuality": 0.0,
+        "textureFilteringMode": 5,
+        "weatherDensity": 3,
+        "componentTextureLevel": 9,
+        "specular": 1,
+        "ffxGlow": 1,
+        "ffxDeath": 1,
+        "projectedTextures": 1,
+        "gxResolution": "5120x2880",
+        "gxVSync": 0,
+        "gxMultisample": 4,
+        "maxFPS": 0,
+        "maxFPSBk": 0
+      },
+      "client_limits": {
+        "extShadowQuality": 0.0
+      },
+      "issues": []
+    },
+    "verified_cast_rows": 26,
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 99061,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2360,
+      "first_sequence": 3618,
+      "last_sequence": 5977,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24997683625,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 94.36,
+      "p99_gpu_completion_gap_ns": 13849625,
+      "min_draws": 915,
+      "max_draws": 1216
+    },
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "a6d2ca684fd3262cb398f36c99601d298318cc98b4593d0da5decae3fe4ef46e",
+      "runtime_signed_sha256": "136d6e2505c6da5f646bb08305272fd054cdecbac4cd6feceb2802cf6b0859fd",
+      "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+    }
+  },
+  "restored_artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "general_i386_checks_passed": 812,
+  "independent_weighted_i386_profiles": [
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 51470,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5767,
+        "first_sequence": 3961,
+        "last_sequence": 9727,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995946000,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 96.1,
+        "p99_gpu_completion_gap_ns": 13481625,
+        "min_draws": 900,
+        "max_draws": 1224
+      },
+      "exclusive_samples": 680,
+      "exclusive_cpu_usec": 1154815,
+      "total_sampled_cpu_usec": 58167059,
+      "exclusive_share_of_sampled_cpu": 0.01985341909756861,
+      "exclusive_weighted_cpu_ms_per_completed_output": 0.20024536153979539
+    },
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 12355,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5875,
+        "first_sequence": 3784,
+        "last_sequence": 9658,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59994609166,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 97.9,
+        "p99_gpu_completion_gap_ns": 13559041,
+        "min_draws": 896,
+        "max_draws": 1188
+      },
+      "exclusive_samples": 644,
+      "exclusive_cpu_usec": 1104496,
+      "total_sampled_cpu_usec": 57958780,
+      "exclusive_share_of_sampled_cpu": 0.019056577795460845,
+      "exclusive_weighted_cpu_ms_per_completed_output": 0.18799931914893617
+    }
+  ],
+  "capture_gate": {
+    "pid": 99061,
+    "before_gate_ns": 448879907710958,
+    "after_gate_ns": 448879908054291,
+    "end_selection_ns": 448887914232250,
+    "sample_stride": 257,
+    "record_bytes": 168,
+    "records_in_file": 32768,
+    "record_capacity_reached": true,
+    "recorded_pairs_in_gate": 25259,
+    "first_to_last_record_ns": 8003281250,
+    "verified_gpu_completions_between_record_endpoints": 751,
+    "probe_entries_between_selected_ordinals": 6491306,
+    "record_counts_by_i386_return_pc": {
+      "0x702cbf": 23160,
+      "0x6c53ca": 2005,
+      "0x706633": 27,
+      "0x6d15c9": 23,
+      "0x6c9df2": 22,
+      "0x6d15e4": 22
+    },
+    "distinct_numeric_inputs": 8640,
+    "consecutive_pairs_with_equal_numeric_inputs": 0
+  },
+  "host_only_replay": {
+    "selected": 25259,
+    "matches": 25259,
+    "alias": 0,
+    "other_float_controls_or_nonfinite": 0,
+    "output_words": 151554,
+    "order": [
+      "scalar",
+      "vector",
+      "vector",
+      "scalar"
+    ],
+    "thread_cpu_nanoseconds_per_call": [
+      4.9145,
+      2.0639,
+      2.1142,
+      4.9299
+    ],
+    "checksum": 3971797248
+  },
+  "address_and_undefined_behavior_sanitized_replay": {
+    "selected": 25259,
+    "matches": 25259,
+    "alias": 0,
+    "other_float_controls_or_nonfinite": 0,
+    "output_words": 151554,
+    "order": [
+      "scalar",
+      "vector",
+      "vector",
+      "scalar"
+    ],
+    "thread_cpu_nanoseconds_per_call": [
+      39.8458,
+      12.592,
+      12.5657,
+      41.4434
+    ],
+    "checksum": 3971797248
+  }
+}
