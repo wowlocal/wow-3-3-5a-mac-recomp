@@ -1,0 +1,138 @@
+diff --git a/src/m32_wmgl.m b/src/m32_wmgl.m
+index 60b9c22..60dbed8 100644
+--- a/src/m32_wmgl.m
++++ b/src/m32_wmgl.m
+@@ -99,6 +99,110 @@ static void release_guest_buffer(void *host, size_t size)
+     }
+ }
+ 
++// Distinct Metal backing ranges for the original writable vertex maps.
++// Pages return to this pool only after Metal releases the owning buffer.
++enum { vertexSlabPages = 64, vertexSlabLimit = 16, vertexMaxPages = 4 };
++static struct {
++    uint32_t base;
++    uint64_t occupied;
++    uint8_t starts[vertexSlabPages];
++} vertexSlabs[vertexSlabLimit];
++static unsigned vertexSlabsUsed;
++
++static uint32_t claim_vertex_pages(unsigned pages)
++{
++    for (unsigned i = 0; i < vertexSlabsUsed; ++i) {
++        uint64_t space = ~vertexSlabs[i].occupied;
++        uint64_t run = space;
++        for (unsigned j = 1; j < pages; ++j) run &= space >> j;
++        if (!run) continue;
++        const unsigned first = __builtin_ctzll(run);
++        const uint64_t mask = ((UINT64_C(1) << pages) - 1) << first;
++        vertexSlabs[i].occupied |= mask;
++        vertexSlabs[i].starts[first] = pages;
++        return vertexSlabs[i].base + first * OCERZ_HOST_PAGE_SIZE;
++    }
++    return 0;
++}
++
++static void *allocate_small_vertex_buffer(size_t size)
++{
++    if (!size || size % OCERZ_HOST_PAGE_SIZE || size > vertexMaxPages * OCERZ_HOST_PAGE_SIZE)
++        return NULL;
++    const unsigned pages = (unsigned)(size / OCERZ_HOST_PAGE_SIZE);
++    pthread_mutex_lock(&guestBuffersLock);
++    uint32_t address = claim_vertex_pages(pages);
++    const int grow = !address && vertexSlabsUsed < vertexSlabLimit;
++    pthread_mutex_unlock(&guestBuffersLock);
++    if (!grow) return address ? m32_h(address) : NULL;
++
++    const size_t length = vertexSlabPages * OCERZ_HOST_PAGE_SIZE;
++    const uint64_t base = ocerz_map_anywhere_aligned(length, PROT_READ | PROT_WRITE, 65536);
++    if (!base) return NULL;
++    if (base >= M32_HANDLE_LO || length > M32_HANDLE_LO - base ||
++        (uintptr_t)m32_h((uint32_t)base) % OCERZ_HOST_PAGE_SIZE) {
++        ocerz_unmap(base, length);
++        return NULL;
++    }
++
++    pthread_mutex_lock(&guestBuffersLock);
++    address = claim_vertex_pages(pages);
++    if (!address && vertexSlabsUsed < vertexSlabLimit) {
++        vertexSlabs[vertexSlabsUsed++].base = (uint32_t)base;
++        address = claim_vertex_pages(pages);
++    }
++    pthread_mutex_unlock(&guestBuffersLock);
++    if (address != base) ocerz_unmap(base, length);
++    return address ? m32_h(address) : NULL;
++}
++
++static int small_vertex_contains_locked(uint64_t guest, size_t size)
++{
++    const size_t length = vertexSlabPages * OCERZ_HOST_PAGE_SIZE;
++    for (unsigned i = 0; i < vertexSlabsUsed; ++i) {
++        uint64_t offset = guest - vertexSlabs[i].base;
++        if (offset >= length) continue;
++        unsigned page = (unsigned)(offset / OCERZ_HOST_PAGE_SIZE);
++        for (unsigned delta = 0; delta < vertexMaxPages && delta <= page; ++delta) {
++            const unsigned first = page - delta;
++            const unsigned pages = vertexSlabs[i].starts[first];
++            if (!pages || first + pages <= page) continue;
++            return size <= (first + pages) * OCERZ_HOST_PAGE_SIZE - offset;
++        }
++        return 0;
++    }
++    return 0;
++}
++
++static int owns_small_vertex_buffer(const void *host, size_t size)
++{
++    if ((uintptr_t)host < ocerz_guest_base || !size) return 0;
++    const uint64_t guest = (uintptr_t)host - ocerz_guest_base;
++    pthread_mutex_lock(&guestBuffersLock);
++    const int owned = small_vertex_contains_locked(guest, size);
++    pthread_mutex_unlock(&guestBuffersLock);
++    return owned;
++}
++
++static void release_small_vertex_buffer(void *host, size_t size)
++{
++    const uint64_t guest = (uintptr_t)host - ocerz_guest_base;
++    const size_t length = vertexSlabPages * OCERZ_HOST_PAGE_SIZE;
++    pthread_mutex_lock(&guestBuffersLock);
++    for (unsigned i = 0; i < vertexSlabsUsed; ++i) {
++        uint64_t offset = guest - vertexSlabs[i].base;
++        if (offset >= length || offset % OCERZ_HOST_PAGE_SIZE) continue;
++        const unsigned first = (unsigned)(offset / OCERZ_HOST_PAGE_SIZE);
++        const unsigned pages = vertexSlabs[i].starts[first];
++        if (pages && size == pages * OCERZ_HOST_PAGE_SIZE) {
++            vertexSlabs[i].occupied &= ~(((UINT64_C(1) << pages) - 1) << first);
++            vertexSlabs[i].starts[first] = 0;
++        }
++        break;
++    }
++    pthread_mutex_unlock(&guestBuffersLock);
++}
++
+ int m32_wmgl_guest_storage_enabled(void) { return guestBufferStorage || guestUnpackStorage; }
+ 
+ uint32_t m32_wmgl_guest_buffer(const void *host, size_t size)
+@@ -119,6 +223,8 @@ uint32_t m32_wmgl_guest_buffer(const void *host, size_t size)
+             break;
+         }
+     }
++    if (!found && small_vertex_contains_locked(guest, size))
++        found = (uint32_t)guest;
+     pthread_mutex_unlock(&guestBuffersLock);
+     return found;
+ }
+@@ -220,6 +326,13 @@ static void initialize(void)
+             exit(2);
+         }
+         set_memory(allocate_guest_buffer, release_guest_buffer);
++        const char *small = getenv("OCERZ_M32_SMALL_VERTEX_STORAGE");
++        if (small && !strcmp(small, "1")) {
++            void (*set_small)(void *(*)(size_t), void (*)(void *, size_t), int (*)(const void *, size_t)) =
++                (__typeof__(set_small))dlsym(handle, "wmgl_set_optional_small_vertex_memory");
++            if (set_small)
++                set_small(allocate_small_vertex_buffer, release_small_vertex_buffer, owns_small_vertex_buffer);
++        }
+         fprintf(stderr, "ocerz: trial WineMetalGL guest buffer storage (vertex=%d, unpack=%d)\n",
+                 guestBufferStorage, guestUnpackStorage);
+     }

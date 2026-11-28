@@ -171,6 +171,7 @@ def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, s
     same_host_reuse = []
     for output, groups in sorted(calls_by_output.items()):
         groups.sort(key=lambda g: g[4].tick)
+        direct_payloads = []
         for index, (lo, hi, hlo, hhi, mapped, unmapped, quads) in enumerate(groups):
             earlier = groups[:index]
             intersections["matched_groups"] += 1
@@ -188,12 +189,20 @@ def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, s
                              if hlo < row[3] and row[2] < hhi), None)
             if next_use is not None:
                 same_host_reuse.append(next_use - unmapped.tick)
-        frames_out.append({
+            if (mapped.storage == 1 and not any(
+                (lo < prior[1] and prior[0] < hi) or (hlo < prior[3] and prior[2] < hhi) for prior in direct_payloads
+            )):
+                direct_payloads.append(groups[index])
+        frame = {
             "sequence": frames[output].sequence,
             "matched_groups": len(groups), "original_generated_quads": sum(g[-1] for g in groups),
             "bytes_if_each_observed_payload_has_owned_storage": sum(g[1] - g[0] for g in groups),
             "last_observed_unmap_to_final_submit_ns": submits[output] - groups[-1][5].tick,
-        })
+        }
+        if storage_types["direct_guest_storage"]:
+            frame["direct_groups_with_disjoint_output_ranges"] = len(direct_payloads)
+            frame["quads_in_direct_groups_with_disjoint_output_ranges"] = sum(g[-1] for g in direct_payloads)
+        frames_out.append(frame)
     return {
         "complete_mode1_calls": len(modes), "storage_kinds": storage_types, "reuse_within_output": intersections,
         "observed_mapping_shapes": [

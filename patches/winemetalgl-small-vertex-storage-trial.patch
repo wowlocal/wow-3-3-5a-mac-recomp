@@ -1,0 +1,287 @@
+diff --git a/include/winemetalgl/driver.h b/include/winemetalgl/driver.h
+index 64860b0..0dc1191 100644
+--- a/include/winemetalgl/driver.h
++++ b/include/winemetalgl/driver.h
+@@ -107,6 +107,11 @@ void wmgl_set_buffer_memory(void *(*allocate)(size_t size), void (*release)(void
+ /* Trial host storage. If the callback declines an allocation, Metal owns it. */
+ void wmgl_set_optional_buffer_memory(void *(*allocate)(size_t size),
+                                     void (*release)(void *memory, size_t size));
++// Optional backing for small, whole write-only vertex-buffer maps.
++void wmgl_set_optional_small_vertex_memory(void *(*allocate)(size_t size),
++                                           void (*release)(void *pointer, size_t size),
++                                           int (*owns)(const void *pointer, size_t size));
++
+ 
+ /* A game's own settings: the text of winemetalgl.conf beside its .exe
+  * (WINEMETALGL_*=value lines, as in the settings file), over the settings
+diff --git a/src/core/driver.mm b/src/core/driver.mm
+index a56c675..a10ea38 100644
+--- a/src/core/driver.mm
++++ b/src/core/driver.mm
+@@ -417,6 +417,9 @@ WMGL_EXPORT void wmgl_set_guest_pool_active(int active) {
+ extern void* (*g_bufferAllocate)(size_t);
+ extern void (*g_bufferRelease)(void*, size_t);
+ extern bool g_optionalBufferMemory;
++extern void* (*g_smallVertexAllocate)(size_t);
++extern void (*g_smallVertexRelease)(void*, size_t);
++extern int (*g_smallVertexOwns)(const void*, size_t);
+ }
+ 
+ WMGL_EXPORT void wmgl_set_buffer_memory(void* (*allocate)(size_t), void (*release)(void*, size_t)) {
+@@ -431,6 +434,13 @@ WMGL_EXPORT void wmgl_set_optional_buffer_memory(void* (*allocate)(size_t),
+     wmgl::api::g_optionalBufferMemory = true;
+ }
+ 
++WMGL_EXPORT void wmgl_set_optional_small_vertex_memory(void* (*allocate)(size_t), void (*release)(void*, size_t),
++                                                       int (*owns)(const void*, size_t)) {
++    wmgl::api::g_smallVertexAllocate = allocate;
++    wmgl::api::g_smallVertexRelease = release;
++    wmgl::api::g_smallVertexOwns = owns;
++}
++
+ WMGL_EXPORT void wmgl_apply_game_settings(const char* text) {
+     if (text && *text) wmgl::applyGameSettings(text);
+ }
+diff --git a/src/core/api/buffer.mm b/src/core/api/buffer.mm
+index 05b2e0d..0d0c276 100644
+--- a/src/core/api/buffer.mm
++++ b/src/core/api/buffer.mm
+@@ -36,15 +36,24 @@ bool validUsage(GLenum usage) {
+ void* (*g_bufferAllocate)(size_t) = nullptr;
+ void (*g_bufferRelease)(void*, size_t) = nullptr;
+ bool g_optionalBufferMemory = false;
++void* (*g_smallVertexAllocate)(size_t) = nullptr;
++void (*g_smallVertexRelease)(void*, size_t) = nullptr;
++int (*g_smallVertexOwns)(const void*, size_t) = nullptr;
+ 
+ namespace {
+ 
+ // Host memory that Metal has let go of. Metal can drop its last reference on
+ // its own completion thread, where the host (Wine) must not be called, so
+ // the memory goes back on an application thread, before the next allocation.
++struct ReleasedRange {
++    void* pointer;
++    size_t length;
++    void (*release)(void*, size_t);
++};
++
+ struct ReleasedMemory {
+     std::mutex lock;
+-    std::vector<std::pair<void*, size_t>> memory;
++    std::vector<ReleasedRange> memory;
+ };
+ 
+ ReleasedMemory& releasedMemory() {
+@@ -53,12 +62,31 @@ bool validUsage(GLenum usage) {
+ }
+ 
+ void returnReleasedMemory() {
+-    std::vector<std::pair<void*, size_t>> memory;
++    std::vector<ReleasedRange> memory;
+     {
+         std::lock_guard<std::mutex> lock(releasedMemory().lock);
+         memory.swap(releasedMemory().memory);
+     }
+-    for (const auto& [pointer, bytes] : memory) g_bufferRelease(pointer, bytes);
++    for (const auto& range : memory) range.release(range.pointer, range.length);
++}
++
++id<MTLBuffer> allocateGuestStorage(NSUInteger length, void* (*allocate)(size_t),
++                                    void (*release)(void*, size_t)) {
++    // Keep each no-copy allocation in whole kernel pages and bind the
++    // release callback to the original allocator.
++    returnReleasedMemory();
++    const NSUInteger pages = (length + 0x3fff) & ~NSUInteger(0x3fff);
++    void* memory = allocate(pages);
++    if (!memory) return nil;
++    std::memset(memory, 0, pages);
++    id<MTLBuffer> buffer = [Device::get().mtl() newBufferWithBytesNoCopy:memory
++                                  length:pages options:MTLResourceStorageModeShared
++                             deallocator:^(void* pointer, NSUInteger bytes) {
++                                 std::lock_guard<std::mutex> lock(releasedMemory().lock);
++                                 releasedMemory().memory.push_back({pointer, bytes, release});
++                             }];
++    if (!buffer) release(memory, pages);
++    return buffer;
+ }
+ 
+ id<MTLBuffer> allocateStorage(GLsizeiptr size) {
+@@ -66,26 +94,11 @@ void returnReleasedMemory() {
+     // Padded to 256 bytes, so texture views of the buffer (texture buffers,
+     // buffer images) have room for Metal's aligned rows at any size.
+     const NSUInteger length = (static_cast<NSUInteger>(size) + 255) & ~NSUInteger(255);
+-    if (!g_bufferAllocate) return [Device::get().mtl() newBufferWithLength:length options:MTLResourceStorageModeShared];
+-    // In the host's memory, in whole 16 KiB (kernel) pages as Metal needs,
+-    // zero-filled like Metal's.
+-    returnReleasedMemory();
+-    const NSUInteger pages = (length + 0x3fff) & ~NSUInteger(0x3fff);
+-    void* memory = g_bufferAllocate(pages);
+-    if (memory) {
+-        std::memset(memory, 0, pages);
+-        id<MTLBuffer> buffer = [Device::get().mtl() newBufferWithBytesNoCopy:memory
+-                                      length:pages options:MTLResourceStorageModeShared
+-                                 deallocator:^(void* pointer, NSUInteger bytes) {
+-                                     std::lock_guard<std::mutex> lock(releasedMemory().lock);
+-                                     releasedMemory().memory.emplace_back(pointer, bytes);
+-                                 }];
+-        if (buffer) return buffer;
+-        g_bufferRelease(memory, pages);
+-    }
+-    if (g_optionalBufferMemory)
+-        return [Device::get().mtl() newBufferWithLength:length options:MTLResourceStorageModeShared];
+-    return nil;
++    if (g_bufferAllocate) {
++        if (id<MTLBuffer> buffer = allocateGuestStorage(length, g_bufferAllocate, g_bufferRelease)) return buffer;
++        if (!g_optionalBufferMemory) return nil;
++    }
++    return [Device::get().mtl() newBufferWithLength:length options:MTLResourceStorageModeShared];
+ }
+ 
+ id<MTLBuffer> newStorage(GLsizeiptr size) {
+@@ -652,8 +665,26 @@ void FinishObjectAPPLE(Context& ctx, GLenum object, GLint name) {
+     waitForGpuUnlocked(ctx, buffer->lastUseSerial);
+ }
+ 
++static void promoteSmallVertexStorage(Context& ctx, Buffer& buffer) {
++    if (!g_smallVertexAllocate || !g_smallVertexRelease || !g_smallVertexOwns || buffer.size > (64 << 10) ||
++        g_smallVertexOwns(buffer.mtl.contents, buffer.size) ||
++        (buffer.lastWriteSerial && !ctx.share().queue.isComplete(buffer.lastWriteSerial)))
++        return;
++    id<MTLBuffer> fresh = allocateGuestStorage(buffer.size, g_smallVertexAllocate, g_smallVertexRelease);
++    if (!fresh) return;
++    // The map may update only part of the buffer. Keep its complete logical
++    // contents and leave any queued readers on the old allocation.
++    std::memcpy(fresh.contents, buffer.mtl.contents, static_cast<size_t>(buffer.size));
++    if (buffer.lastUseSerial) retire(buffer.retired, buffer.mtl, buffer.lastUseSerial);
++    buffer.mtl = fresh;
++    buffer.lastUseSerial = buffer.lastWriteSerial = 0;
++    buffer.shadowValid = false;
++    ++buffer.version;
++    ctx.markDirty(kDirtyVertexInput | kDirtyUniformBuffers);
++}
++
+ static void* mapBufferRange(Context& ctx, GLenum target, GLintptr offset, GLsizeiptr length,
+-                            GLbitfield access, bool appleUnsynchronized) {
++                            GLbitfield access, bool appleUnsynchronized, bool whole = false) {
+     Buffer* buffer = boundBuffer(ctx, target);
+     if (!buffer) return nullptr;
+     const GLbitfield known = GL_MAP_READ_BIT | GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT |
+@@ -690,6 +721,8 @@ void FinishObjectAPPLE(Context& ctx, GLenum object, GLint name) {
+         ctx.setError(GL_OUT_OF_MEMORY);
+         return nullptr;
+     }
++    if (whole && target == GL_ARRAY_BUFFER && access == GL_MAP_WRITE_BIT && !buffer->immutable && !buffer->pinned)
++        promoteSmallVertexStorage(ctx, *buffer);
+     id<MTLBuffer> staging = nil;
+     if (!appleUnsynchronized && !(access & GL_MAP_UNSYNCHRONIZED_BIT) && gpuBusy(ctx, *buffer)) {
+         // Immutable storage is never renamed: an invalidating map just waits.
+@@ -748,7 +781,7 @@ void FinishObjectAPPLE(Context& ctx, GLenum object, GLint name) {
+     const bool writable = (bits & GL_MAP_WRITE_BIT) != 0;
+     if (writable && !buffer->appleFlushOnUnmap)
+         bits |= GL_MAP_FLUSH_EXPLICIT_BIT;
+-    return mapBufferRange(ctx, target, 0, buffer->size, bits, writable && !buffer->appleSerializedModify);
++    return mapBufferRange(ctx, target, 0, buffer->size, bits, writable && !buffer->appleSerializedModify, true);
+ }
+ 
+ GLboolean UnmapBuffer(Context& ctx, GLenum target) {
+diff --git a/tests/gpu/buffer_storage_tests.cpp b/tests/gpu/buffer_storage_tests.cpp
+index 8011fa3..1eddd9a 100644
+--- a/tests/gpu/buffer_storage_tests.cpp
++++ b/tests/gpu/buffer_storage_tests.cpp
+@@ -1,6 +1,10 @@
+ // GL_ARB_buffer_storage.
+ #include "gpu.h"
+ 
++#include <cstdlib>
++#include <cstring>
++#include <sys/mman.h>
++
+ GPU_TEST(gpu_buffer_storage_persistent) {
+     GLuint p = gpu::program("#version 330 core\nin vec2 position; in vec4 color; flat out vec4 c;\n"
+                             "void main() { c = color; gl_Position = vec4(position, 0.0, 1.0); }",
+@@ -102,3 +106,85 @@ GPU_TEST(gpu_buffer_copy_from_staging_then_draw) {
+     glDeleteProgram(p);
+     CHECK_GL();
+ }
++
++namespace {
++void* smallTestMemory;
++unsigned smallTestAllocations;
++
++void* allocateSmallTest(size_t size) {
++    void* page = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (page == MAP_FAILED) return nullptr;
++    smallTestMemory = page;
++    ++smallTestAllocations;
++    return page;
++}
++
++void releaseSmallTest(void* address, size_t size) {
++    if (smallTestMemory == address) smallTestMemory = nullptr;
++    munmap(address, size);
++}
++
++int ownsSmallTest(const void* address, size_t size) {
++    return address == smallTestMemory && size <= 16384;
++}
++}   // namespace
++
++GPU_TEST(gpu_small_write_map_keeps_queued_vertices_and_unwritten_bytes) {
++    const char* setting = std::getenv("WMGL_TEST_SMALL_VERTEX_STORAGE");
++    const bool usePool = setting && std::strcmp(setting, "1") == 0;
++    smallTestAllocations = 0;
++    if (usePool) wmgl_set_optional_small_vertex_memory(allocateSmallTest, releaseSmallTest, ownsSmallTest);
++    struct Reset {
++        ~Reset() { wmgl_set_optional_small_vertex_memory(nullptr, nullptr, nullptr); }
++    } reset;
++
++    auto map = reinterpret_cast<PFN_glMapBuffer>(wmgl_get_proc_address("glMapBuffer"));
++    CHECK(map != nullptr);
++    if (!map) return;
++    GLuint program = gpu::program("#version 330 core\nlayout(location=0) in vec2 pos;\n"
++                                  "void main() { gl_Position = vec4(pos, 0, 1); }",
++                                  "#version 330 core\nout vec4 color;\nvoid main() { color = vec4(0, 1, 0, 1); }");
++    glUseProgram(program);
++    GLuint vao = 0, buffer = 0;
++    glGenVertexArrays(1, &vao);
++    glBindVertexArray(vao);
++    glGenBuffers(1, &buffer);
++    glBindBuffer(GL_ARRAY_BUFFER, buffer);
++    struct Input {
++        float xy[8];
++        uint32_t untouched;
++    };
++    const Input initial = {{-1, -1, 0, -1, -1, 1, 0, 1}, 0xa1b2c3d4u};
++    glBufferData(GL_ARRAY_BUFFER, sizeof initial, &initial, GL_STREAM_DRAW);
++    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
++    glEnableVertexAttribArray(0);
++
++    auto* readOnly = map(GL_ARRAY_BUFFER, GL_READ_ONLY);
++    CHECK(readOnly != nullptr);
++    if (readOnly) CHECK(glUnmapBuffer(GL_ARRAY_BUFFER));
++    CHECK_EQ(smallTestAllocations, 0u);
++    glClearColor(0, 0, 0, 1);
++    glClear(GL_COLOR_BUFFER_BIT);
++    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++
++    auto* writable = static_cast<Input*>(map(GL_ARRAY_BUFFER, GL_WRITE_ONLY));
++    CHECK(writable != nullptr);
++    if (writable) {
++        CHECK_EQ(smallTestAllocations, usePool ? 1u : 0u);
++        if (usePool) CHECK(writable == smallTestMemory);
++        for (int i = 0; i < 8; i += 2) writable->xy[i] = initial.xy[i] + 1;
++        CHECK(glUnmapBuffer(GL_ARRAY_BUFFER));
++    }
++    Input after{};
++    glGetBufferSubData(GL_ARRAY_BUFFER, 0, sizeof after, &after);
++    CHECK_EQ(after.untouched, initial.untouched);
++    for (int i = 1; i < 8; i += 2) CHECK_EQ(after.xy[i], initial.xy[i]);
++    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    const uint8_t green[] = {0, 255, 0, 255};
++    CHECK(gpu::near(gpu::readRGBA8(16, 32, 1, 1).data(), green, 0));
++    CHECK(gpu::near(gpu::readRGBA8(48, 32, 1, 1).data(), green, 0));
++    glDeleteBuffers(1, &buffer);
++    glDeleteVertexArrays(1, &vao);
++    glDeleteProgram(program);
++    CHECK_GL();
++}

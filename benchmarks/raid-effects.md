@@ -3771,6 +3771,35 @@ Within each output, **7,174** groups reused bytes in an earlier guest mapping. T
 python3 benchmarks/summarize-raid-native-5k-particle-batches.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```
 
+### Give small mapped vertex buffers their own guest-backed storage
+
+Apply `patches/aarchx-m32-small-vertex-storage-trial.patch` after the particle storage probe and `patches/winemetalgl-small-vertex-storage-trial.patch` to the selected color-only renderer. Use the same signed runtime and ARM64 PGO renderer in modes 0 and 1 of `OCERZ_M32_SMALL_VERTEX_STORAGE`. The optional allocator pools no-copy Metal ranges in up to sixteen 1 MiB slabs in guest address space. Each live buffer owns a contiguous page-aligned range. The renderer returns unused ranges on the application thread after Metal drops the buffer. [Metal's no-copy buffer contract](https://developer.apple.com/documentation/metal/mtldevice/makebuffer%28bytesnocopy%3Alength%3Aoptions%3Adeallocator%3A%29?language=objc)
+
+The renderer can promote storage on a whole write-only map of a mutable, unpinned array buffer of up to 64 KiB. This threshold covers the measured mode-1 maps. It copies the previous logical contents during promotion so a partial update preserves unwritten bytes. Queued readers retain the previous buffer. Out-of-scope maps and allocations that cannot use the pool keep the existing path. The guest bridge uses its existing direct-map handling after promotion.
+
+Run the full i386 and GPU test suites with mode 0 and mode 1. Set `WMGL_TEST_SMALL_VERTEX_STORAGE` for the GPU suite. The focused test checks that read-only maps keep the usual storage, an already queued draw uses the original vertices, and the writable map preserves untouched position components and the sentinel after a partial update. Save `i386-MODE.log` and `gpu-tests-MODE.log` under `small-vertex-storage-5k`.
+
+Record 45-second diagnostic launches as `native-5k-small-vertex-storage-diagnostic-0` and `native-5k-small-vertex-storage-diagnostic-1`. Use the particle-storage, phase and submission logs with the same 320 ms gates at 3, 16 and 29 seconds after readiness. These record the observed mapped storage, bridge copy lengths and reuse within each completed output.
+
+The control used shadows for all **3,868** matched groups. The opt-in mode used direct guest storage for **3,169 of 3,368** matched groups. Earlier guest output bytes were reused by **3,763** control groups and **129** groups in the opt-in capture. The mean copy volume through the guest bridge fell from **489,250 to 263,812 bytes** per observed output. The bridge measurement covers map, flush and unmap. It excludes the initial renderer copy when backing is promoted.
+
+The median observed output in the enabled capture had **45** directly mapped groups with disjoint guest and host output ranges, holding approximately **2,598 quads**. This checks storage ownership across groups. A worker still needs to preserve the input dependencies and readiness of data consumed by the original draw commands.
+
+Run four warmed 60-second windows in 0, 1, 1, 0 order as `native-5k-small-vertex-storage-ORDER-MODE`. Disable the diagnostic logs and keep the verified native 5120 × 2880 target, maximum supported quality, 4× MSAA, VSync off and all 26 original cast timings. Save the verified mode and log flag in `small-vertex-mode.txt`. Record a six-second Metal System Trace after the third and fourth timing windows. Save the raw clock witness as `after-window-metal-witness.json` and export `metal-gpu-intervals`.
+
+| Storage policy | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Guest shadow | 107.32 | 12.68 ms |
+| Optional direct guest-backed ranges | 107.17 | 12.71 ms |
+
+The paired changes were **+0.75** and **−1.05 FPS**, and p99 grew by **0.036** and **0.039 ms**. The control repeats differed by **0.70 FPS** and **0.261 ms** p99. The timed windows verified **25,742** consecutive GPU completions across their respective launches. All four readbacks showed the same camera and overlapping effects at different phases. Both modes passed **812** i386 checks and **345** GPU tests.
+
+The paired Metal traces matched **662** control and **647** candidate completions within **42 ns**. Median fragment activity was **6.88** and **6.77 ms**, respectively, while vertex activity remained about **0.60 ms**. Keep the ordinary storage policy as the performance reference. The direct ranges provide an experimental basis for a wider geometry batch, whose synchronization and performance still require live verification. [Mapping coverage, correctness and paired timing](results/raid-native-5k-small-vertex-storage-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-small-vertex-storage.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
