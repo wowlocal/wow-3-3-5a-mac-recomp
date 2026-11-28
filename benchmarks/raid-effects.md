@@ -3733,6 +3733,30 @@ The post-window Metal traces matched **641** control and **592** candidate compl
 python3 benchmarks/summarize-raid-native-5k-scene-split.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
 
+### Record dependencies between the scene and dispatch phases
+
+Derive the instruction scope from the two verified native 5K CPU profiles of the preparation branch at `0x61c110`. Include sampled i386 functions with unwind ranges and decoded instruction starts in pages containing sampled code outside those ranges. The selection includes **164,716** instruction starts in **377** combined ranges, covering **98.6%** of sampled CPU weight attributed to the parent in the two profiles. This coverage describes the profiler samples used to select instructions.
+
+Apply `patches/aarchx-m32-frame-dependency-probe.patch` after the preparation-boundary probe and `patches/winemetalgl-frame-dependency-draw-probe.patch` to the selected color-only renderer. Use the established ARM64 builds and disable these probes for their unit and GPU tests. Enable `OCERZ_M32_FRAME_MEMORY_PCS` with the generated `scope-pcs.bin`. Set `OCERZ_M32_FRAME_MEMORY_LOG` to an empty file sized `64 × (2^22 + 1)` bytes and set `OCERZ_WMGL_FRAME_MEMORY_DRAW_LOG` to a new draw-log path. Arm one complete original preparation call by setting the aligned 64-bit word at offset 8 to 1. The guest clears the gate after the parent returns. Retain its published records, raw uptime brackets and record bounds. The renderer marks draws with calling-thread ID, target, command-buffer serial and pass generation.
+
+Keep native 5120 × 2880, all supported quality maxima, 4× MSAA, VSync off and the original 26 scheduled casts. Run 25-second captures as `native-5k-frame-dependencies-1` and `native-5k-frame-dependencies-2`. Arm three complete calls in each at 3, 11 and 19 seconds after the warmed fixture is ready. Save the ranges and raw clocks in `memory-gates.json`. Enable the Metal submission log to join each complete call to a unique GPU-completed output.
+
+The broad probe splits translation blocks at the selected memory instructions to record original i386 operands before execution. A flat access enters the ring when `((address >> 6) ^ (address >> 13)) & 63` is zero. The probe separately records the original phase boundaries and reports unresolved transfers and unsupported effects. The analyzer excludes nearby stack addresses and classifies only unambiguous explicit memory operations. It reports observed stores followed by loads of matching bytes, including loads before the receiver's first draw. Untraced instructions, native helpers and the address selection limit coverage.
+
+Use `--prepare-confirmation` to derive a smaller scope from the observed store and load instruction pairs. Run `native-5k-frame-dependencies-confirmation` with that scope and the same 25-second fixture and three gates. Recompute the report with `--include-confirmation` to verify the installed subset and compare the dependency evidence with less instrumentation.
+
+The accepted captures use a longer initial wait for the client's fresh settings file and enough observation time for the full 25-second completion window. The complete-frame ring also required address selection to fit its capacity. The fixed output and selected color-only graphics settings were verified in all three accepted launches. The diagnostic runtime passed **812** i386 checks, and the renderer passed **344** GPU tests with tracing disabled.
+
+The broad scope recorded six complete preparation calls and **616,379** ring rows at **5.32** and **5.44 FPS**. Treat those captures as dependency discovery. The **19-instruction** confirmation verified **2,264** consecutive 5K completions at **90.52 FPS** and captured three more complete calls. Each of the nine calls recorded a scene store at `0x8d7cb3` followed by a load at `0x8fa292` from the same selected non-stack bytes before the first draw of dispatch mode 1. The scene and mode 1 also recorded draws in a shared native 5K MSAA render pass in all nine calls.
+
+The smaller scope also recorded an earlier dispatch mode storing a word at `0x97d435` before mode 1 loaded it at `0x97d083` in each of its three calls. The last observed stores paired with those prefix loads were **0.46–0.58 µs** before the corresponding earlier mode returned. In the confirmation, mode 1 reached its first draw **10.87–12.58 µs** after entering the phase. These timings bracket recorded operations and include the probe's overhead. A worker needs a preparation unit inside the phase, with its inputs made available after the relevant updates and its draw commands submitted in original order. [Observed dependencies, render-pass identity and confirmation](results/raid-native-5k-frame-dependencies.json)
+
+```sh
+python3 benchmarks/generate-raid-native-5k-frame-memory-scope.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+python3 benchmarks/summarize-raid-native-5k-frame-dependencies.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --prepare-confirmation
+python3 benchmarks/summarize-raid-native-5k-frame-dependencies.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --include-confirmation
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

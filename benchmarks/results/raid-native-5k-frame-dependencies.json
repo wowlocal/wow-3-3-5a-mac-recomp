@@ -1,0 +1,4478 @@
+{
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "94e619d0097ae100d47ce752d283e6434353b98a86ff4520477262893477e6d7",
+    "runtime_signed_sha256": "91ffee8ba40e9c02ea6d63df8cbef63e13776f1d21ac36937705bb03f033398e",
+    "renderer_sha256": "7b148fcc76286efb14678942584cd072ea7e48d9792e2acfcfdd02d797fbf0f6"
+  },
+  "guest_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "samples_per_pixel": 4,
+  "i386_test_checks": 812,
+  "renderer_tests_with_probe_disabled": 344,
+  "instruction_scope": {
+    "instructions": 164716,
+    "region_count": 377,
+    "sampled_parent_cpu_usec": 54555165,
+    "sampled_cpu_usec_with_scope": 53812469,
+    "weighted_samples_by_leaf": 6619,
+    "pcs_sha256": "e91eec311d7ce98cbfb109c1b57dfe5ac9864af2eea96d6f2bc72d98230fe24d",
+    "classified_static_operands": 85241
+  },
+  "address_selection": "Keep a flat access when ((address >> 6) ^ (address >> 13)) & 63 == 0.",
+  "captures": [
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 54176,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 134,
+        "first_sequence": 1240,
+        "last_sequence": 1373,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24836937791,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 5.32,
+        "p99_gpu_completion_gap_ns": 299429959,
+        "min_draws": 910,
+        "max_draws": 1186
+      },
+      "verified_cast_rows": 26,
+      "world_readback_sha256": "c154d4ea40fae9276973615aa72da55893b2b0f745249629e206d1345e59cf3f",
+      "complete_preparation_calls": [
+        {
+          "output_sequence": 1279,
+          "memory_ring_rows": 103499,
+          "draws_by_phase": {
+            "scene": 291,
+            "dispatch0": 290,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 324,
+            "finish": 4
+          },
+          "native_5k_msaa_draws_by_phase": {
+            "scene": 291,
+            "dispatch0": 290,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 324,
+            "finish": 1
+          },
+          "render_passes_during_preparation": 5,
+          "native_5k_msaa_passes_during_preparation": 2,
+          "earlier_work_phases_sharing_dispatch1_native_pass": [
+            "scene",
+            "dispatch0",
+            "dispatch2"
+          ],
+          "draw_command_buffers_during_preparation": 2,
+          "recorded_memory": {
+            "classified_memory_rows": 79631,
+            "outside_or_unresolved_transfer_sites": 22030,
+            "unmodeled_rows": 23090,
+            "classified_rows_excluded_near_stack": 16240,
+            "unclassified_flat_rows": 768
+          },
+          "cross_phase_overlaps": [
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 24,
+              "observed_instruction_pairs": 6,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7bac",
+                  "destination_pc": "0x8d760e",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb0",
+                  "destination_pc": "0x8d7615",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb5",
+                  "destination_pc": "0x8d761b",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 8,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 24,
+              "observed_instruction_pairs": 6,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d760e",
+                  "destination_pc": "0x8d760e",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7615",
+                  "destination_pc": "0x8d7615",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d761b",
+                  "destination_pc": "0x8d761b",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 132,
+              "observed_instruction_pairs": 33,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x88178a",
+                  "destination_pc": "0x88178a",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8817d0",
+                  "destination_pc": "0x8817d0",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8817dd",
+                  "destination_pc": "0x8817dd",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 65,
+              "observed_instruction_pairs": 18,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb5",
+                  "destination_pc": "0x8d761b",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7cbb",
+                  "destination_pc": "0x8d7621",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7cc1",
+                  "destination_pc": "0x8d7627",
+                  "observations": 3
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1139,
+              "observed_instruction_pairs": 1124,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 580
+                },
+                {
+                  "source_pc": "0x96556f",
+                  "destination_pc": "0x97921d",
+                  "observations": 29
+                },
+                {
+                  "source_pc": "0x965577",
+                  "destination_pc": "0x979233",
+                  "observations": 29
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 44,
+              "observed_instruction_pairs": 12,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d97e4",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d97e1",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 100,
+              "observed_instruction_pairs": 25,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d761b",
+                  "destination_pc": "0x8d761b",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7621",
+                  "destination_pc": "0x8d7621",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7627",
+                  "destination_pc": "0x8d7627",
+                  "observations": 3
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1305,
+              "observed_instruction_pairs": 1688,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 648
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880cd5",
+                  "observations": 107
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880dad",
+                  "observations": 107
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 40,
+              "observed_instruction_pairs": 18,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 8
+                },
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8790e5",
+                  "destination_pc": "0x8c2f60",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 64,
+              "observed_instruction_pairs": 16,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x2aabb1",
+                  "destination_pc": "0x881848",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x2aabb1",
+                  "destination_pc": "0x881882",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x2aabb1",
+                  "destination_pc": "0x8818cf",
+                  "observations": 1
+                }
+              ]
+            }
+          ],
+          "prior_work_phases_with_store_then_dispatch1_load": [
+            "scene",
+            "dispatch2"
+          ],
+          "instructions_with_observed_incoming_dispatch1_store_load": [
+            "0x877bed",
+            "0x877c20",
+            "0x87843e",
+            "0x878443",
+            "0x87844b",
+            "0x878471",
+            "0x8786fd",
+            "0x878c1c",
+            "0x878c25",
+            "0x878c2e",
+            "0x878c54",
+            "0x878c5a",
+            "0x878c60",
+            "0x878c66",
+            "0x878c6c",
+            "0x878c72",
+            "0x878c78",
+            "0x878c7e",
+            "0x878c84",
+            "0x878c8a",
+            "0x878c90",
+            "0x878c96",
+            "0x878c9c",
+            "0x878ca2",
+            "0x878ca8",
+            "0x8790d8",
+            "0x8790e5",
+            "0x87910e",
+            "0x879127",
+            "0x87916f",
+            "0x87917d",
+            "0x87918b",
+            "0x87e21f",
+            "0x87e339",
+            "0x87e898",
+            "0x8802bb",
+            "0x880cd5",
+            "0x880dad",
+            "0x880e29",
+            "0x8811ce",
+            "0x8811df",
+            "0x8811ec",
+            "0x8811f1",
+            "0x881496",
+            "0x881501",
+            "0x881aad",
+            "0x882c8c",
+            "0x882cfe",
+            "0x882d7a",
+            "0x882db7",
+            "0x882dc6",
+            "0x882dd8",
+            "0x882ded",
+            "0x882dfc",
+            "0x882e5f",
+            "0x882e64",
+            "0x882e7d",
+            "0x883056",
+            "0x8832e2",
+            "0x88387e",
+            "0x883886",
+            "0x8c18f1",
+            "0x8c18fe",
+            "0x8c190c",
+            "0x8c191b",
+            "0x8c192a",
+            "0x8c1939",
+            "0x8c1948",
+            "0x8c1957",
+            "0x8c1966",
+            "0x8c1e9f",
+            "0x8c1eb3",
+            "0x8c1ec7",
+            "0x8c1edb",
+            "0x8c1f6b",
+            "0x8c1f70",
+            "0x8c1f7a",
+            "0x8c1f84",
+            "0x8c1f8e",
+            "0x8c1f93",
+            "0x8c1f9d",
+            "0x8c1fa7",
+            "0x8c1fba",
+            "0x8c1fbf",
+            "0x8c1fcc",
+            "0x8c2f5c",
+            "0x8c2f60",
+            "0x8c2f65",
+            "0x8d7cb3",
+            "0x8fa292",
+            "0x958d39",
+            "0x958d3f",
+            "0x958d53",
+            "0x958d5e",
+            "0x958d66",
+            "0x958d6f",
+            "0x958d78",
+            "0x964d46",
+            "0x96556f",
+            "0x965577",
+            "0x965580",
+            "0x965589",
+            "0x965592",
+            "0x96559b",
+            "0x9655a4",
+            "0x9655ad",
+            "0x9655b6",
+            "0x9655bf",
+            "0x9655c8",
+            "0x9655d1",
+            "0x965873",
+            "0x965879",
+            "0x96587f",
+            "0x96588b",
+            "0x965891",
+            "0x965897",
+            "0x9658a3",
+            "0x9658a9",
+            "0x9658af",
+            "0x965a90",
+            "0x965a9d",
+            "0x965ab8",
+            "0x9679c8",
+            "0x967f7b",
+            "0x968171",
+            "0x969108",
+            "0x96910e",
+            "0x969114",
+            "0x969120",
+            "0x969126",
+            "0x96912c",
+            "0x9767d0",
+            "0x9767da",
+            "0x9767e3",
+            "0x977b92",
+            "0x977b98",
+            "0x977b9f",
+            "0x978473",
+            "0x9784a5",
+            "0x978543",
+            "0x9785c7",
+            "0x9785d1",
+            "0x9785db",
+            "0x97879e",
+            "0x9787ca",
+            "0x9787f8",
+            "0x9788b4",
+            "0x978c06",
+            "0x978c1b",
+            "0x978d4c",
+            "0x978d51",
+            "0x978f69",
+            "0x978f7d",
+            "0x979021",
+            "0x979026",
+            "0x97913f",
+            "0x979168",
+            "0x979171",
+            "0x97918a",
+            "0x97921d",
+            "0x979221",
+            "0x979227",
+            "0x97922d",
+            "0x979233",
+            "0x979239",
+            "0x97923f",
+            "0x979245",
+            "0x97924b",
+            "0x979251",
+            "0x979257",
+            "0x97925d",
+            "0x9792a4",
+            "0x9792eb",
+            "0x9792f2",
+            "0x97b984",
+            "0x97b9b5",
+            "0x97b9be",
+            "0x97bc08",
+            "0x97c36d",
+            "0x97c3d7",
+            "0x97c3dc",
+            "0x97c4dd",
+            "0x97c51c",
+            "0x97c540",
+            "0x97c54f",
+            "0x97c61b",
+            "0x97c9cd",
+            "0x97c9ee",
+            "0x97cab2",
+            "0x97d083",
+            "0x97d306",
+            "0x97d30d",
+            "0x97d310",
+            "0x97d320",
+            "0x97d328",
+            "0x97d334",
+            "0x97d38d",
+            "0x97d392",
+            "0x97d435",
+            "0x97dd1d",
+            "0x97dd26",
+            "0x97dd2d",
+            "0x97dd35",
+            "0x97dd3d",
+            "0x97e7cd",
+            "0x97eb69",
+            "0x97eb6f",
+            "0x97eb72",
+            "0x97ebd6",
+            "0x97ebe1",
+            "0x97ebe8",
+            "0x97ebf4",
+            "0x97ebfd",
+            "0x97f894"
+          ],
+          "draw_free_prefix_elapsed_ns": {
+            "scene": 64553462,
+            "dispatch0": 742024,
+            "dispatch2": 848777,
+            "dispatch1": 274346
+          },
+          "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+            {
+              "source_phase": "dispatch2",
+              "source_pc": "0x97d435",
+              "destination_pc": "0x97d083",
+              "store_to_source_phase_return_ns": 8334,
+              "store_to_matching_load_ns": 827308,
+              "receiver_entry_to_matching_load_ns": 50017
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x8d7cb3",
+              "destination_pc": "0x8fa292",
+              "store_to_source_phase_return_ns": 22435045,
+              "store_to_matching_load_ns": 38212549,
+              "receiver_entry_to_matching_load_ns": 250723
+            }
+          ]
+        },
+        {
+          "output_sequence": 1322,
+          "memory_ring_rows": 82480,
+          "draws_by_phase": {
+            "scene": 289,
+            "dispatch0": 285,
+            "between_dispatch0_2": 88,
+            "between_dispatch2_1": 4,
+            "dispatch1": 207,
+            "finish": 4
+          },
+          "native_5k_msaa_draws_by_phase": {
+            "scene": 289,
+            "dispatch0": 285,
+            "between_dispatch0_2": 88,
+            "between_dispatch2_1": 4,
+            "dispatch1": 207,
+            "finish": 1
+          },
+          "render_passes_during_preparation": 5,
+          "native_5k_msaa_passes_during_preparation": 2,
+          "earlier_work_phases_sharing_dispatch1_native_pass": [
+            "scene",
+            "dispatch0"
+          ],
+          "draw_command_buffers_during_preparation": 2,
+          "recorded_memory": {
+            "classified_memory_rows": 63050,
+            "outside_or_unresolved_transfer_sites": 18184,
+            "unmodeled_rows": 19206,
+            "classified_rows_excluded_near_stack": 8636,
+            "unclassified_flat_rows": 214
+          },
+          "cross_phase_overlaps": [
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 64,
+              "observed_instruction_pairs": 16,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x979a74",
+                  "destination_pc": "0x97921f",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x979a79",
+                  "destination_pc": "0x979224",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x979a7f",
+                  "destination_pc": "0x97922a",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 65,
+              "observed_instruction_pairs": 18,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb5",
+                  "destination_pc": "0x8d761b",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7cbb",
+                  "destination_pc": "0x8d7621",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7cc1",
+                  "destination_pc": "0x8d7627",
+                  "observations": 3
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1207,
+              "observed_instruction_pairs": 1125,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 570
+                },
+                {
+                  "source_pc": "0x96556f",
+                  "destination_pc": "0x97921d",
+                  "observations": 33
+                },
+                {
+                  "source_pc": "0x965577",
+                  "destination_pc": "0x979233",
+                  "observations": 33
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 44,
+              "observed_instruction_pairs": 12,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d97e4",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d97e1",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 100,
+              "observed_instruction_pairs": 25,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d761b",
+                  "destination_pc": "0x8d761b",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7621",
+                  "destination_pc": "0x8d7621",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7627",
+                  "destination_pc": "0x8d7627",
+                  "observations": 3
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1030,
+              "observed_instruction_pairs": 1550,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 414
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880cd5",
+                  "observations": 124
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880dad",
+                  "observations": 124
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 72,
+              "observed_instruction_pairs": 24,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x6e5ee1",
+                  "destination_pc": "0x6e5ee1",
+                  "observations": 8
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x882a6d",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x882ad6",
+                  "observations": 1
+                }
+              ]
+            }
+          ],
+          "prior_work_phases_with_store_then_dispatch1_load": [
+            "scene"
+          ],
+          "instructions_with_observed_incoming_dispatch1_store_load": [
+            "0x6e5ee1",
+            "0x731d11",
+            "0x877bed",
+            "0x877c20",
+            "0x87843e",
+            "0x878443",
+            "0x87844b",
+            "0x878471",
+            "0x8786fd",
+            "0x878c1c",
+            "0x878c25",
+            "0x878c2e",
+            "0x878c4b",
+            "0x878c54",
+            "0x878c5a",
+            "0x878c60",
+            "0x878c66",
+            "0x878c6c",
+            "0x878c72",
+            "0x878c78",
+            "0x878c9c",
+            "0x878ca2",
+            "0x878ca8",
+            "0x878cd1",
+            "0x8790d8",
+            "0x8790e5",
+            "0x87910e",
+            "0x879127",
+            "0x87e21f",
+            "0x87e898",
+            "0x8802bb",
+            "0x880cd5",
+            "0x880dad",
+            "0x880db6",
+            "0x880e29",
+            "0x8811ce",
+            "0x8811ec",
+            "0x881496",
+            "0x881501",
+            "0x881aad",
+            "0x882c8c",
+            "0x882d7a",
+            "0x882db7",
+            "0x882dc6",
+            "0x882dd8",
+            "0x882ded",
+            "0x882dfc",
+            "0x882e5f",
+            "0x882e64",
+            "0x882e7d",
+            "0x883056",
+            "0x8832e2",
+            "0x88387e",
+            "0x8c1eb3",
+            "0x8c1ec7",
+            "0x8c1edb",
+            "0x8c1f8e",
+            "0x8c1f93",
+            "0x8c1f9d",
+            "0x8c1fa7",
+            "0x8c1fb6",
+            "0x8c1fba",
+            "0x8c1fbf",
+            "0x8c1fcc",
+            "0x8c2f5c",
+            "0x8c2f60",
+            "0x8c2f65",
+            "0x8d7cb3",
+            "0x8fa292",
+            "0x958d39",
+            "0x958d3f",
+            "0x958d53",
+            "0x958d5e",
+            "0x958d66",
+            "0x958d6f",
+            "0x958d78",
+            "0x96556f",
+            "0x965577",
+            "0x965580",
+            "0x96585c",
+            "0x965861",
+            "0x965867",
+            "0x96586d",
+            "0x965873",
+            "0x965879",
+            "0x96587f",
+            "0x965885",
+            "0x96588b",
+            "0x965891",
+            "0x965897",
+            "0x96589d",
+            "0x9658a3",
+            "0x9658a9",
+            "0x9658af",
+            "0x9679c8",
+            "0x967f7b",
+            "0x969108",
+            "0x96910e",
+            "0x969114",
+            "0x969120",
+            "0x969126",
+            "0x96912c",
+            "0x9767d0",
+            "0x9767da",
+            "0x9767e3",
+            "0x977b92",
+            "0x977b98",
+            "0x977b9f",
+            "0x978473",
+            "0x9784a5",
+            "0x978543",
+            "0x9785c7",
+            "0x9785d1",
+            "0x9785db",
+            "0x97879e",
+            "0x9787ca",
+            "0x9787f8",
+            "0x9788b4",
+            "0x978c06",
+            "0x978d4c",
+            "0x978f69",
+            "0x978f6c",
+            "0x978f7d",
+            "0x978f82",
+            "0x978fe3",
+            "0x979021",
+            "0x979026",
+            "0x97913f",
+            "0x979168",
+            "0x979171",
+            "0x97918a",
+            "0x97921d",
+            "0x979221",
+            "0x979227",
+            "0x97922d",
+            "0x979233",
+            "0x979239",
+            "0x97923f",
+            "0x979245",
+            "0x97924b",
+            "0x979251",
+            "0x979257",
+            "0x97925d",
+            "0x9792a4",
+            "0x9792eb",
+            "0x9792f2",
+            "0x97955f",
+            "0x97b984",
+            "0x97b9b5",
+            "0x97b9be",
+            "0x97bc08",
+            "0x97c36d",
+            "0x97c3d7",
+            "0x97c3dc",
+            "0x97c4dd",
+            "0x97c51c",
+            "0x97c540",
+            "0x97c54f",
+            "0x97c61b",
+            "0x97c9cd",
+            "0x97cab2",
+            "0x97d306",
+            "0x97d30d",
+            "0x97d310",
+            "0x97d320",
+            "0x97d328",
+            "0x97d334",
+            "0x97d38d",
+            "0x97d392",
+            "0x97dd1d",
+            "0x97dd26",
+            "0x97dd2d",
+            "0x97dd35",
+            "0x97dd3d",
+            "0x97dd74",
+            "0x97e7cd",
+            "0x97eb69",
+            "0x97eb6f",
+            "0x97eb72",
+            "0x97ebd6",
+            "0x97ebe1",
+            "0x97ebe8",
+            "0x97ebf4",
+            "0x97ebfd",
+            "0x97f894"
+          ],
+          "draw_free_prefix_elapsed_ns": {
+            "scene": 56973366,
+            "dispatch0": 656403,
+            "dispatch1": 495796
+          },
+          "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+            {
+              "source_phase": "scene",
+              "source_pc": "0x8d7cb3",
+              "destination_pc": "0x8fa292",
+              "store_to_source_phase_return_ns": 22844749,
+              "store_to_matching_load_ns": 36755039,
+              "receiver_entry_to_matching_load_ns": 474638
+            }
+          ]
+        },
+        {
+          "output_sequence": 1365,
+          "memory_ring_rows": 115164,
+          "draws_by_phase": {
+            "scene": 285,
+            "dispatch0": 285,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 238,
+            "finish": 4
+          },
+          "native_5k_msaa_draws_by_phase": {
+            "scene": 285,
+            "dispatch0": 285,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 238,
+            "finish": 1
+          },
+          "render_passes_during_preparation": 5,
+          "native_5k_msaa_passes_during_preparation": 2,
+          "earlier_work_phases_sharing_dispatch1_native_pass": [
+            "scene",
+            "dispatch0",
+            "dispatch2"
+          ],
+          "draw_command_buffers_during_preparation": 2,
+          "recorded_memory": {
+            "classified_memory_rows": 87626,
+            "outside_or_unresolved_transfer_sites": 25431,
+            "unmodeled_rows": 26492,
+            "classified_rows_excluded_near_stack": 17317,
+            "unclassified_flat_rows": 1036
+          },
+          "cross_phase_overlaps": [
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 24,
+              "observed_instruction_pairs": 6,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7bac",
+                  "destination_pc": "0x8d760e",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb0",
+                  "destination_pc": "0x8d7615",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb5",
+                  "destination_pc": "0x8d761b",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 8,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 24,
+              "observed_instruction_pairs": 6,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d760e",
+                  "destination_pc": "0x8d760e",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7615",
+                  "destination_pc": "0x8d7615",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d761b",
+                  "destination_pc": "0x8d761b",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 580,
+              "observed_instruction_pairs": 145,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x881767",
+                  "destination_pc": "0x881767",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x88176f",
+                  "destination_pc": "0x88176f",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x88177d",
+                  "destination_pc": "0x88177d",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 65,
+              "observed_instruction_pairs": 18,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb5",
+                  "destination_pc": "0x8d761b",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7cbb",
+                  "destination_pc": "0x8d7621",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7cc1",
+                  "destination_pc": "0x8d7627",
+                  "observations": 3
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1331,
+              "observed_instruction_pairs": 1208,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 570
+                },
+                {
+                  "source_pc": "0x96556f",
+                  "destination_pc": "0x97921d",
+                  "observations": 34
+                },
+                {
+                  "source_pc": "0x965577",
+                  "destination_pc": "0x979233",
+                  "observations": 34
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 44,
+              "observed_instruction_pairs": 12,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d97e4",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d97e1",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 100,
+              "observed_instruction_pairs": 25,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d761b",
+                  "destination_pc": "0x8d761b",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7621",
+                  "destination_pc": "0x8d7621",
+                  "observations": 3
+                },
+                {
+                  "source_pc": "0x8d7627",
+                  "destination_pc": "0x8d7627",
+                  "observations": 3
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1402,
+              "observed_instruction_pairs": 1092,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 476
+                },
+                {
+                  "source_pc": "0x878cd1",
+                  "destination_pc": "0x880db6",
+                  "observations": 74
+                },
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 41
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 364,
+              "observed_instruction_pairs": 129,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 21
+                },
+                {
+                  "source_pc": "0x8790e5",
+                  "destination_pc": "0x8c2f60",
+                  "observations": 21
+                },
+                {
+                  "source_pc": "0x87910e",
+                  "destination_pc": "0x8c2f65",
+                  "observations": 21
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 52,
+              "observed_instruction_pairs": 17,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8790e5",
+                  "destination_pc": "0x8c2f60",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x87910e",
+                  "destination_pc": "0x8c2f65",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 64,
+              "observed_instruction_pairs": 16,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x8817e2",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881865",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881946",
+                  "observations": 1
+                }
+              ]
+            }
+          ],
+          "prior_work_phases_with_store_then_dispatch1_load": [
+            "scene",
+            "dispatch2"
+          ],
+          "instructions_with_observed_incoming_dispatch1_store_load": [
+            "0x731d11",
+            "0x877bed",
+            "0x877c20",
+            "0x87843e",
+            "0x878443",
+            "0x87844b",
+            "0x878471",
+            "0x8786fd",
+            "0x878c1c",
+            "0x878c25",
+            "0x878c2e",
+            "0x878c4b",
+            "0x878c54",
+            "0x878c5a",
+            "0x878c60",
+            "0x878c66",
+            "0x878c6c",
+            "0x878c72",
+            "0x878c78",
+            "0x878c7e",
+            "0x878c84",
+            "0x878c8a",
+            "0x878c90",
+            "0x878c96",
+            "0x878c9c",
+            "0x878ca2",
+            "0x878ca8",
+            "0x878cd1",
+            "0x8790d8",
+            "0x8790e5",
+            "0x87910e",
+            "0x879127",
+            "0x87916f",
+            "0x87917d",
+            "0x87918b",
+            "0x87e21f",
+            "0x87e339",
+            "0x87e898",
+            "0x8802bb",
+            "0x880cd5",
+            "0x880dad",
+            "0x880db6",
+            "0x880e29",
+            "0x8811ce",
+            "0x8811df",
+            "0x8811ec",
+            "0x8811f1",
+            "0x881496",
+            "0x881501",
+            "0x881aad",
+            "0x882c8c",
+            "0x882cfe",
+            "0x882d7a",
+            "0x882db7",
+            "0x882dc6",
+            "0x882dd8",
+            "0x882ded",
+            "0x882dfc",
+            "0x882e5f",
+            "0x882e64",
+            "0x882e7d",
+            "0x883056",
+            "0x8832e2",
+            "0x88387e",
+            "0x883886",
+            "0x8c1e9f",
+            "0x8c1eb3",
+            "0x8c1ec7",
+            "0x8c1edb",
+            "0x8c1f6b",
+            "0x8c1f70",
+            "0x8c1f7a",
+            "0x8c1f84",
+            "0x8c1f8e",
+            "0x8c1f93",
+            "0x8c1f9d",
+            "0x8c1fa7",
+            "0x8c1fb6",
+            "0x8c1fba",
+            "0x8c1fbf",
+            "0x8c1fcc",
+            "0x8c2f5c",
+            "0x8c2f60",
+            "0x8c2f65",
+            "0x8d7cb3",
+            "0x8fa292",
+            "0x958d39",
+            "0x958d3f",
+            "0x958d53",
+            "0x958d5e",
+            "0x958d66",
+            "0x958d6f",
+            "0x958d78",
+            "0x964d46",
+            "0x96556f",
+            "0x965577",
+            "0x965580",
+            "0x965589",
+            "0x965592",
+            "0x96559b",
+            "0x9655a4",
+            "0x9655ad",
+            "0x9655b6",
+            "0x9655bf",
+            "0x9655c8",
+            "0x9655d1",
+            "0x965873",
+            "0x965879",
+            "0x96587f",
+            "0x96588b",
+            "0x965891",
+            "0x965897",
+            "0x9658a3",
+            "0x9658a9",
+            "0x9658af",
+            "0x9679c8",
+            "0x967f7b",
+            "0x968171",
+            "0x969108",
+            "0x96910e",
+            "0x969114",
+            "0x969120",
+            "0x969126",
+            "0x96912c",
+            "0x9767d0",
+            "0x9767e3",
+            "0x977b92",
+            "0x977b98",
+            "0x977b9f",
+            "0x9784a5",
+            "0x978543",
+            "0x9785c7",
+            "0x9785d1",
+            "0x9785db",
+            "0x97879e",
+            "0x9787ca",
+            "0x9787f8",
+            "0x9788b4",
+            "0x978c06",
+            "0x978c1b",
+            "0x978f69",
+            "0x978f7d",
+            "0x979021",
+            "0x97913f",
+            "0x979168",
+            "0x979171",
+            "0x97918a",
+            "0x97921d",
+            "0x979221",
+            "0x979227",
+            "0x97922d",
+            "0x979233",
+            "0x979239",
+            "0x97923f",
+            "0x979245",
+            "0x97924b",
+            "0x979251",
+            "0x979257",
+            "0x97925d",
+            "0x9792a4",
+            "0x9792eb",
+            "0x9792f2",
+            "0x97955f",
+            "0x97b984",
+            "0x97bc08",
+            "0x97c3dc",
+            "0x97c3fc",
+            "0x97c426",
+            "0x97c4dd",
+            "0x97c51c",
+            "0x97c540",
+            "0x97c54f",
+            "0x97c61b",
+            "0x97c9cd",
+            "0x97c9ee",
+            "0x97d083",
+            "0x97d306",
+            "0x97d30d",
+            "0x97d310",
+            "0x97d320",
+            "0x97d328",
+            "0x97d334",
+            "0x97d38d",
+            "0x97d392",
+            "0x97d435",
+            "0x97dd1d",
+            "0x97dd3d",
+            "0x97e7cd",
+            "0x97eb69",
+            "0x97eb6f",
+            "0x97eb72",
+            "0x97ebd6",
+            "0x97ebe1",
+            "0x97ebe8",
+            "0x97ebf4",
+            "0x97ebfd",
+            "0x97f894"
+          ],
+          "draw_free_prefix_elapsed_ns": {
+            "scene": 86197702,
+            "dispatch0": 741474,
+            "dispatch2": 1438587,
+            "dispatch1": 290819
+          },
+          "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+            {
+              "source_phase": "dispatch2",
+              "source_pc": "0x97d435",
+              "destination_pc": "0x97d083",
+              "store_to_source_phase_return_ns": 10810,
+              "store_to_matching_load_ns": 849867,
+              "receiver_entry_to_matching_load_ns": 55160
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x8d7cb3",
+              "destination_pc": "0x8fa292",
+              "store_to_source_phase_return_ns": 21588653,
+              "store_to_matching_load_ns": 41105302,
+              "receiver_entry_to_matching_load_ns": 270367
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 75440,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 137,
+        "first_sequence": 1240,
+        "last_sequence": 1376,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24962250375,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 5.44,
+        "p99_gpu_completion_gap_ns": 297793334,
+        "min_draws": 914,
+        "max_draws": 1208
+      },
+      "verified_cast_rows": 26,
+      "world_readback_sha256": "00fec86ada723bee1c9348e26b658b3f616906b6daf0f34d46df096dd739caaf",
+      "complete_preparation_calls": [
+        {
+          "output_sequence": 1262,
+          "memory_ring_rows": 94075,
+          "draws_by_phase": {
+            "scene": 292,
+            "dispatch0": 279,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 227,
+            "finish": 4
+          },
+          "native_5k_msaa_draws_by_phase": {
+            "scene": 292,
+            "dispatch0": 279,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 227,
+            "finish": 1
+          },
+          "render_passes_during_preparation": 5,
+          "native_5k_msaa_passes_during_preparation": 2,
+          "earlier_work_phases_sharing_dispatch1_native_pass": [
+            "scene",
+            "dispatch0",
+            "dispatch2"
+          ],
+          "draw_command_buffers_during_preparation": 2,
+          "recorded_memory": {
+            "classified_memory_rows": 72383,
+            "outside_or_unresolved_transfer_sites": 19483,
+            "unmodeled_rows": 20518,
+            "classified_rows_excluded_near_stack": 13397,
+            "unclassified_flat_rows": 1164
+          },
+          "cross_phase_overlaps": [
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 8,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 260,
+              "observed_instruction_pairs": 65,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8816e7",
+                  "destination_pc": "0x8816e7",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8816e7",
+                  "destination_pc": "0x882207",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8816ec",
+                  "destination_pc": "0x8816ec",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 1,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8fb863",
+                  "destination_pc": "0x97d106",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8fb863",
+                  "destination_pc": "0x97d164",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1392,
+              "observed_instruction_pairs": 1249,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 558
+                },
+                {
+                  "source_pc": "0x96556f",
+                  "destination_pc": "0x97921d",
+                  "observations": 35
+                },
+                {
+                  "source_pc": "0x965577",
+                  "destination_pc": "0x979233",
+                  "observations": 35
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 44,
+              "observed_instruction_pairs": 12,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d97e4",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d97e1",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 36,
+              "observed_instruction_pairs": 9,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d9775",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d977b",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9782",
+                  "destination_pc": "0x8d9782",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1768,
+              "observed_instruction_pairs": 1195,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 454
+                },
+                {
+                  "source_pc": "0x878cd1",
+                  "destination_pc": "0x880db6",
+                  "observations": 73
+                },
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 63
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 80,
+              "observed_instruction_pairs": 156,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880cd5",
+                  "observations": 25
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880dad",
+                  "observations": 25
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880e29",
+                  "observations": 25
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 64,
+              "observed_instruction_pairs": 16,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x8817e2",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881865",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881946",
+                  "observations": 1
+                }
+              ]
+            }
+          ],
+          "prior_work_phases_with_store_then_dispatch1_load": [
+            "scene",
+            "dispatch2"
+          ],
+          "instructions_with_observed_incoming_dispatch1_store_load": [
+            "0x8753d2",
+            "0x8753d7",
+            "0x877bed",
+            "0x877c20",
+            "0x87843e",
+            "0x878443",
+            "0x87844b",
+            "0x878471",
+            "0x8786fd",
+            "0x878c1c",
+            "0x878c25",
+            "0x878c2e",
+            "0x878c4b",
+            "0x878c54",
+            "0x878c5a",
+            "0x878c60",
+            "0x878c66",
+            "0x878c6c",
+            "0x878c72",
+            "0x878c78",
+            "0x878c7e",
+            "0x878c84",
+            "0x878c8a",
+            "0x878c90",
+            "0x878c96",
+            "0x878c9c",
+            "0x878ca2",
+            "0x878ca8",
+            "0x878cd1",
+            "0x8790d8",
+            "0x8790e5",
+            "0x87910e",
+            "0x879127",
+            "0x87e21f",
+            "0x87e339",
+            "0x87e898",
+            "0x8802bb",
+            "0x8806db",
+            "0x880cd5",
+            "0x880dad",
+            "0x880db6",
+            "0x880e29",
+            "0x8811ce",
+            "0x8811df",
+            "0x8811ec",
+            "0x8811f1",
+            "0x881496",
+            "0x881501",
+            "0x881aad",
+            "0x882c8c",
+            "0x882d7a",
+            "0x882db7",
+            "0x882dc6",
+            "0x882dd8",
+            "0x882ded",
+            "0x882dfc",
+            "0x882e5f",
+            "0x882e64",
+            "0x882e7d",
+            "0x882ec0",
+            "0x883056",
+            "0x8832e2",
+            "0x89ffde",
+            "0x89ffe9",
+            "0x89fff9",
+            "0x8c1e9f",
+            "0x8c1eb3",
+            "0x8c1ec7",
+            "0x8c1edb",
+            "0x8c1f6b",
+            "0x8c1f70",
+            "0x8c1f7a",
+            "0x8c1f84",
+            "0x8c1f8e",
+            "0x8c1f93",
+            "0x8c1f9d",
+            "0x8c1fa7",
+            "0x8c1fb6",
+            "0x8c1fba",
+            "0x8c1fbf",
+            "0x8c1fcc",
+            "0x8c2f5c",
+            "0x8c2f60",
+            "0x8c2f65",
+            "0x8d7cb3",
+            "0x8fa292",
+            "0x9578cc",
+            "0x958d39",
+            "0x958d3f",
+            "0x958d53",
+            "0x958d5e",
+            "0x958d66",
+            "0x958d6f",
+            "0x958d78",
+            "0x959218",
+            "0x95922a",
+            "0x95922f",
+            "0x96556f",
+            "0x965577",
+            "0x965580",
+            "0x96585c",
+            "0x965861",
+            "0x965867",
+            "0x96586d",
+            "0x965873",
+            "0x965879",
+            "0x96587f",
+            "0x965885",
+            "0x96588b",
+            "0x965891",
+            "0x965897",
+            "0x9658a3",
+            "0x9658a9",
+            "0x9658af",
+            "0x965b66",
+            "0x965b6e",
+            "0x965b76",
+            "0x965be4",
+            "0x965bf6",
+            "0x965c05",
+            "0x9679c8",
+            "0x967f7b",
+            "0x9767d0",
+            "0x9767da",
+            "0x9767e3",
+            "0x977b92",
+            "0x977b98",
+            "0x978473",
+            "0x9784a5",
+            "0x978543",
+            "0x9785c7",
+            "0x9785d1",
+            "0x9785db",
+            "0x97879e",
+            "0x9787ca",
+            "0x9787f8",
+            "0x9788b4",
+            "0x978c06",
+            "0x978c1b",
+            "0x978df0",
+            "0x978f2e",
+            "0x978f6c",
+            "0x978f82",
+            "0x979021",
+            "0x979026",
+            "0x979042",
+            "0x979063",
+            "0x979070",
+            "0x97907d",
+            "0x9790a0",
+            "0x9790ad",
+            "0x97913f",
+            "0x979168",
+            "0x979171",
+            "0x97918a",
+            "0x97921d",
+            "0x979221",
+            "0x979227",
+            "0x97922d",
+            "0x979233",
+            "0x979239",
+            "0x97923f",
+            "0x979245",
+            "0x97924b",
+            "0x979251",
+            "0x979257",
+            "0x97925d",
+            "0x9792a4",
+            "0x9792eb",
+            "0x9792f2",
+            "0x97955f",
+            "0x97b984",
+            "0x97b9b5",
+            "0x97b9be",
+            "0x97bb1b",
+            "0x97bb23",
+            "0x97bb2b",
+            "0x97bb45",
+            "0x97bb4d",
+            "0x97bb52",
+            "0x97bc08",
+            "0x97c35f",
+            "0x97c36d",
+            "0x97c3d7",
+            "0x97c3dc",
+            "0x97c48a",
+            "0x97c49e",
+            "0x97c4dd",
+            "0x97c51c",
+            "0x97c540",
+            "0x97c54f",
+            "0x97c61b",
+            "0x97c9c0",
+            "0x97c9cd",
+            "0x97cab2",
+            "0x97d083",
+            "0x97d2f9",
+            "0x97d306",
+            "0x97d30d",
+            "0x97d320",
+            "0x97d328",
+            "0x97d334",
+            "0x97d38d",
+            "0x97d392",
+            "0x97d435",
+            "0x97dd1d",
+            "0x97dd26",
+            "0x97dd2d",
+            "0x97dd35",
+            "0x97dd3d",
+            "0x97dd74",
+            "0x97eb69",
+            "0x97eb6f",
+            "0x97eb72",
+            "0x97ebd6",
+            "0x97ebe1",
+            "0x97ebe8",
+            "0x97ebf4",
+            "0x97ebfd",
+            "0x97f894"
+          ],
+          "draw_free_prefix_elapsed_ns": {
+            "scene": 59255125,
+            "dispatch0": 653861,
+            "dispatch2": 859213,
+            "dispatch1": 299357
+          },
+          "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+            {
+              "source_phase": "dispatch2",
+              "source_pc": "0x97d435",
+              "destination_pc": "0x97d083",
+              "store_to_source_phase_return_ns": 10560,
+              "store_to_matching_load_ns": 828683,
+              "receiver_entry_to_matching_load_ns": 55184
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x8d7cb3",
+              "destination_pc": "0x8fa292",
+              "store_to_source_phase_return_ns": 25374399,
+              "store_to_matching_load_ns": 40610313,
+              "receiver_entry_to_matching_load_ns": 276741
+            }
+          ]
+        },
+        {
+          "output_sequence": 1307,
+          "memory_ring_rows": 91573,
+          "draws_by_phase": {
+            "scene": 297,
+            "dispatch0": 281,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 231,
+            "finish": 4
+          },
+          "native_5k_msaa_draws_by_phase": {
+            "scene": 297,
+            "dispatch0": 281,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 231,
+            "finish": 1
+          },
+          "render_passes_during_preparation": 5,
+          "native_5k_msaa_passes_during_preparation": 2,
+          "earlier_work_phases_sharing_dispatch1_native_pass": [
+            "scene",
+            "dispatch0",
+            "dispatch2"
+          ],
+          "draw_command_buffers_during_preparation": 2,
+          "recorded_memory": {
+            "classified_memory_rows": 70475,
+            "outside_or_unresolved_transfer_sites": 19492,
+            "unmodeled_rows": 20506,
+            "classified_rows_excluded_near_stack": 13715,
+            "unclassified_flat_rows": 582
+          },
+          "cross_phase_overlaps": [
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 8,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 68,
+              "observed_instruction_pairs": 17,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x88178a",
+                  "destination_pc": "0x882b6f",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8817d0",
+                  "destination_pc": "0x882a63",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8817dd",
+                  "destination_pc": "0x882a68",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 1,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8fb863",
+                  "destination_pc": "0x97d106",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8fb863",
+                  "destination_pc": "0x97d164",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1516,
+              "observed_instruction_pairs": 1290,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 562
+                },
+                {
+                  "source_pc": "0x96556f",
+                  "destination_pc": "0x97921d",
+                  "observations": 34
+                },
+                {
+                  "source_pc": "0x965577",
+                  "destination_pc": "0x979233",
+                  "observations": 34
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 44,
+              "observed_instruction_pairs": 12,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d97e4",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d97e1",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 36,
+              "observed_instruction_pairs": 9,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d9775",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d977b",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9782",
+                  "destination_pc": "0x8d9782",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1572,
+              "observed_instruction_pairs": 1142,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 462
+                },
+                {
+                  "source_pc": "0x878cd1",
+                  "destination_pc": "0x880db6",
+                  "observations": 87
+                },
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 40
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 28,
+              "observed_instruction_pairs": 14,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x97eb6f",
+                  "destination_pc": "0x97d30d",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x97eb6f",
+                  "destination_pc": "0x97d328",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 36,
+              "observed_instruction_pairs": 22,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 8
+                },
+                {
+                  "source_pc": "0x878c1c",
+                  "destination_pc": "0x878443",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x878c1c",
+                  "destination_pc": "0x882d7a",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 64,
+              "observed_instruction_pairs": 16,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x8817e2",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881865",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881946",
+                  "observations": 1
+                }
+              ]
+            }
+          ],
+          "prior_work_phases_with_store_then_dispatch1_load": [
+            "scene",
+            "dispatch2"
+          ],
+          "instructions_with_observed_incoming_dispatch1_store_load": [
+            "0x731d11",
+            "0x877bed",
+            "0x877c20",
+            "0x87843e",
+            "0x878443",
+            "0x87844b",
+            "0x878471",
+            "0x8786fd",
+            "0x878c1c",
+            "0x878c25",
+            "0x878c2e",
+            "0x878c4b",
+            "0x878c54",
+            "0x878c5a",
+            "0x878c60",
+            "0x878c66",
+            "0x878c6c",
+            "0x878c72",
+            "0x878c78",
+            "0x878c7e",
+            "0x878c84",
+            "0x878c8a",
+            "0x878c90",
+            "0x878c96",
+            "0x878c9c",
+            "0x878ca2",
+            "0x878ca8",
+            "0x878cd1",
+            "0x8790d8",
+            "0x8790e5",
+            "0x87910e",
+            "0x879127",
+            "0x87916f",
+            "0x87917d",
+            "0x87918b",
+            "0x87e21f",
+            "0x87e898",
+            "0x8802bb",
+            "0x880cd5",
+            "0x880dad",
+            "0x880db6",
+            "0x880e29",
+            "0x8811ce",
+            "0x8811df",
+            "0x8811ec",
+            "0x8811f1",
+            "0x881496",
+            "0x881501",
+            "0x881aad",
+            "0x882c8c",
+            "0x882cfe",
+            "0x882d7a",
+            "0x882db7",
+            "0x882dc6",
+            "0x882dd8",
+            "0x882ded",
+            "0x882dfc",
+            "0x882ec0",
+            "0x883056",
+            "0x8832e2",
+            "0x88387e",
+            "0x883886",
+            "0x889e01",
+            "0x88a1ef",
+            "0x88a1f5",
+            "0x88a1fb",
+            "0x88abf2",
+            "0x88acb7",
+            "0x88acc9",
+            "0x88acd8",
+            "0x88ae94",
+            "0x89ffde",
+            "0x89ffe9",
+            "0x89fff9",
+            "0x8c1e9f",
+            "0x8c1eb3",
+            "0x8c1ec7",
+            "0x8c1edb",
+            "0x8c1f6b",
+            "0x8c1f70",
+            "0x8c1f7a",
+            "0x8c1f84",
+            "0x8c1f8e",
+            "0x8c1f93",
+            "0x8c1f9d",
+            "0x8c1fa7",
+            "0x8c1fb6",
+            "0x8c1fba",
+            "0x8c1fbf",
+            "0x8c1fcc",
+            "0x8c2f5c",
+            "0x8c2f60",
+            "0x8c2f65",
+            "0x8d7cb3",
+            "0x8fa292",
+            "0x9578cc",
+            "0x958d39",
+            "0x958d3f",
+            "0x958d53",
+            "0x958d5e",
+            "0x958d66",
+            "0x958d6f",
+            "0x958d78",
+            "0x959218",
+            "0x95922a",
+            "0x95922f",
+            "0x96556f",
+            "0x965577",
+            "0x965580",
+            "0x965873",
+            "0x965879",
+            "0x96587f",
+            "0x96588b",
+            "0x965891",
+            "0x965897",
+            "0x9658a3",
+            "0x9658a9",
+            "0x9658af",
+            "0x965b66",
+            "0x965b6e",
+            "0x965b76",
+            "0x965be4",
+            "0x965bf6",
+            "0x965c05",
+            "0x9679c8",
+            "0x967f7b",
+            "0x968171",
+            "0x9767d0",
+            "0x9767da",
+            "0x9767e3",
+            "0x978473",
+            "0x9784a5",
+            "0x978543",
+            "0x9785c7",
+            "0x9785d1",
+            "0x9785db",
+            "0x97879e",
+            "0x9787ca",
+            "0x9787f8",
+            "0x9788b4",
+            "0x978c06",
+            "0x978c1b",
+            "0x978c3d",
+            "0x978c45",
+            "0x978c4d",
+            "0x978c59",
+            "0x978eef",
+            "0x978efd",
+            "0x978f05",
+            "0x979021",
+            "0x979026",
+            "0x979042",
+            "0x979050",
+            "0x979063",
+            "0x979068",
+            "0x979070",
+            "0x979075",
+            "0x97907d",
+            "0x979091",
+            "0x9790a0",
+            "0x9790a5",
+            "0x9790ad",
+            "0x9790b2",
+            "0x97913f",
+            "0x979168",
+            "0x979171",
+            "0x97918a",
+            "0x97921d",
+            "0x979221",
+            "0x979227",
+            "0x97922d",
+            "0x979233",
+            "0x979239",
+            "0x97923f",
+            "0x979245",
+            "0x97924b",
+            "0x979251",
+            "0x979257",
+            "0x97925d",
+            "0x9792a4",
+            "0x9792eb",
+            "0x9792f2",
+            "0x97955f",
+            "0x97b984",
+            "0x97b9b5",
+            "0x97b9be",
+            "0x97bc08",
+            "0x97be6e",
+            "0x97c35f",
+            "0x97c3dc",
+            "0x97c48a",
+            "0x97c49e",
+            "0x97c4dd",
+            "0x97c51c",
+            "0x97c540",
+            "0x97c54f",
+            "0x97c5fe",
+            "0x97c61b",
+            "0x97c9c0",
+            "0x97c9cd",
+            "0x97ca4f",
+            "0x97d083",
+            "0x97d2f9",
+            "0x97d306",
+            "0x97d30d",
+            "0x97d310",
+            "0x97d320",
+            "0x97d328",
+            "0x97d334",
+            "0x97d38d",
+            "0x97d392",
+            "0x97d435",
+            "0x97dd1d",
+            "0x97dd2d",
+            "0x97dd3d",
+            "0x97dd74",
+            "0x97eb69",
+            "0x97eb6f",
+            "0x97eb72",
+            "0x97ebd6",
+            "0x97ebe1",
+            "0x97ebe8",
+            "0x97ebf4",
+            "0x97ebfd",
+            "0x97f74f",
+            "0x97f894"
+          ],
+          "draw_free_prefix_elapsed_ns": {
+            "scene": 58545082,
+            "dispatch0": 687205,
+            "dispatch2": 692333,
+            "dispatch1": 391848
+          },
+          "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+            {
+              "source_phase": "dispatch2",
+              "source_pc": "0x97d435",
+              "destination_pc": "0x97d083",
+              "store_to_source_phase_return_ns": 9041,
+              "store_to_matching_load_ns": 998580,
+              "receiver_entry_to_matching_load_ns": 75928
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x8d7cb3",
+              "destination_pc": "0x8fa292",
+              "store_to_source_phase_return_ns": 24180921,
+              "store_to_matching_load_ns": 38776324,
+              "receiver_entry_to_matching_load_ns": 369919
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97eb6f",
+              "destination_pc": "0x97d30d",
+              "store_to_source_phase_return_ns": 39274831,
+              "store_to_matching_load_ns": 53700979,
+              "receiver_entry_to_matching_load_ns": 200664
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97eb6f",
+              "destination_pc": "0x97d328",
+              "store_to_source_phase_return_ns": 39274831,
+              "store_to_matching_load_ns": 53701604,
+              "receiver_entry_to_matching_load_ns": 201289
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97eb72",
+              "destination_pc": "0x978543",
+              "store_to_source_phase_return_ns": 39274831,
+              "store_to_matching_load_ns": 53730456,
+              "receiver_entry_to_matching_load_ns": 230141
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97eb72",
+              "destination_pc": "0x9788b4",
+              "store_to_source_phase_return_ns": 39274831,
+              "store_to_matching_load_ns": 53731372,
+              "receiver_entry_to_matching_load_ns": 231057
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97eb72",
+              "destination_pc": "0x9792a4",
+              "store_to_source_phase_return_ns": 39274831,
+              "store_to_matching_load_ns": 53792366,
+              "receiver_entry_to_matching_load_ns": 292051
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97ebd6",
+              "destination_pc": "0x978c1b",
+              "store_to_source_phase_return_ns": 39274748,
+              "store_to_matching_load_ns": 53746706,
+              "receiver_entry_to_matching_load_ns": 246474
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97ebe1",
+              "destination_pc": "0x97913f",
+              "store_to_source_phase_return_ns": 39274748,
+              "store_to_matching_load_ns": 53706563,
+              "receiver_entry_to_matching_load_ns": 206331
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97f894",
+              "destination_pc": "0x978c06",
+              "store_to_source_phase_return_ns": 39274873,
+              "store_to_matching_load_ns": 53746456,
+              "receiver_entry_to_matching_load_ns": 246099
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97f894",
+              "destination_pc": "0x97d306",
+              "store_to_source_phase_return_ns": 39274873,
+              "store_to_matching_load_ns": 53701021,
+              "receiver_entry_to_matching_load_ns": 200664
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97f894",
+              "destination_pc": "0x97d320",
+              "store_to_source_phase_return_ns": 39274873,
+              "store_to_matching_load_ns": 53701355,
+              "receiver_entry_to_matching_load_ns": 200998
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97f894",
+              "destination_pc": "0x97d38d",
+              "store_to_source_phase_return_ns": 39274873,
+              "store_to_matching_load_ns": 53705230,
+              "receiver_entry_to_matching_load_ns": 204873
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x97f894",
+              "destination_pc": "0x97d392",
+              "store_to_source_phase_return_ns": 39274873,
+              "store_to_matching_load_ns": 53705230,
+              "receiver_entry_to_matching_load_ns": 204873
+            }
+          ]
+        },
+        {
+          "output_sequence": 1350,
+          "memory_ring_rows": 129588,
+          "draws_by_phase": {
+            "scene": 293,
+            "dispatch0": 280,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 271,
+            "finish": 4
+          },
+          "native_5k_msaa_draws_by_phase": {
+            "scene": 293,
+            "dispatch0": 280,
+            "between_dispatch0_2": 88,
+            "dispatch2": 4,
+            "between_dispatch2_1": 4,
+            "dispatch1": 271,
+            "finish": 1
+          },
+          "render_passes_during_preparation": 5,
+          "native_5k_msaa_passes_during_preparation": 2,
+          "earlier_work_phases_sharing_dispatch1_native_pass": [
+            "scene",
+            "dispatch0",
+            "dispatch2"
+          ],
+          "draw_command_buffers_during_preparation": 2,
+          "recorded_memory": {
+            "classified_memory_rows": 100070,
+            "outside_or_unresolved_transfer_sites": 26411,
+            "unmodeled_rows": 27448,
+            "classified_rows_excluded_near_stack": 22637,
+            "unclassified_flat_rows": 2060
+          },
+          "cross_phase_overlaps": [
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 8,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch0",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x979c0f",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 4,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x97d435",
+                  "destination_pc": "0x97d083",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "dispatch2",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 68,
+              "observed_instruction_pairs": 17,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8816e7",
+                  "destination_pc": "0x882a63",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8816ec",
+                  "destination_pc": "0x882a6d",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8816f0",
+                  "destination_pc": "0x882a68",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 1,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8fb863",
+                  "destination_pc": "0x97d106",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x8fb863",
+                  "destination_pc": "0x97d164",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1599,
+              "observed_instruction_pairs": 1358,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 560
+                },
+                {
+                  "source_pc": "0x96556f",
+                  "destination_pc": "0x97921d",
+                  "observations": 41
+                },
+                {
+                  "source_pc": "0x965577",
+                  "destination_pc": "0x979233",
+                  "observations": 41
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 44,
+              "observed_instruction_pairs": 12,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d97e4",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d97e1",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch0",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 36,
+              "observed_instruction_pairs": 9,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d9775",
+                  "destination_pc": "0x8d9775",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d977b",
+                  "destination_pc": "0x8d977b",
+                  "observations": 2
+                },
+                {
+                  "source_pc": "0x8d9782",
+                  "destination_pc": "0x8d9782",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "load_then_store",
+              "distinct_bytes": 192,
+              "observed_instruction_pairs": 2332,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x87b31c",
+                  "destination_pc": "0x2aabb1",
+                  "observations": 104
+                },
+                {
+                  "source_pc": "0x87b320",
+                  "destination_pc": "0x2aabb7",
+                  "observations": 104
+                },
+                {
+                  "source_pc": "0x87b326",
+                  "destination_pc": "0x2aabbe",
+                  "observations": 104
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 1197,
+              "observed_instruction_pairs": 1439,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 542
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880cd5",
+                  "observations": 101
+                },
+                {
+                  "source_pc": "0x8802bb",
+                  "destination_pc": "0x880dad",
+                  "observations": 101
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 8,
+              "observed_instruction_pairs": 2,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8d7cb3",
+                  "destination_pc": "0x8fa292",
+                  "observations": 2
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch1",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 1,
+              "observed_instruction_pairs": 1,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x6e5ee1",
+                  "destination_pc": "0x6e5ee1",
+                  "observations": 1
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load",
+              "distinct_bytes": 364,
+              "observed_instruction_pairs": 183,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x96791f",
+                  "destination_pc": "0x877bc9",
+                  "observations": 65
+                },
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 22
+                },
+                {
+                  "source_pc": "0x8790e5",
+                  "destination_pc": "0x8c2f60",
+                  "observations": 22
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_load_before_receiver_draw",
+              "distinct_bytes": 72,
+              "observed_instruction_pairs": 22,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x8790d8",
+                  "destination_pc": "0x8c2f5c",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x8790e5",
+                  "destination_pc": "0x8c2f60",
+                  "observations": 4
+                },
+                {
+                  "source_pc": "0x87910e",
+                  "destination_pc": "0x8c2f65",
+                  "observations": 4
+                }
+              ]
+            },
+            {
+              "source_phase": "scene",
+              "destination_phase": "dispatch2",
+              "recorded_effect_order": "store_then_store",
+              "distinct_bytes": 64,
+              "observed_instruction_pairs": 16,
+              "highest_weight_instruction_pairs": [
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x8817e2",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881865",
+                  "observations": 1
+                },
+                {
+                  "source_pc": "0x9011cd",
+                  "destination_pc": "0x881946",
+                  "observations": 1
+                }
+              ]
+            }
+          ],
+          "prior_work_phases_with_store_then_dispatch1_load": [
+            "scene",
+            "dispatch2"
+          ],
+          "instructions_with_observed_incoming_dispatch1_store_load": [
+            "0x6e5ee1",
+            "0x877bed",
+            "0x877c20",
+            "0x87843e",
+            "0x878443",
+            "0x87844b",
+            "0x878471",
+            "0x8786fd",
+            "0x878c1c",
+            "0x878c25",
+            "0x878c2e",
+            "0x878c4b",
+            "0x878c54",
+            "0x878c5a",
+            "0x878c60",
+            "0x878c66",
+            "0x878c6c",
+            "0x878c72",
+            "0x878c78",
+            "0x878c7e",
+            "0x878c84",
+            "0x878c8a",
+            "0x878c90",
+            "0x878c96",
+            "0x878c9c",
+            "0x878ca2",
+            "0x878ca8",
+            "0x878cd1",
+            "0x8790d8",
+            "0x8790e5",
+            "0x87910e",
+            "0x879127",
+            "0x87916f",
+            "0x87917d",
+            "0x87918b",
+            "0x87e21f",
+            "0x87e339",
+            "0x87e898",
+            "0x8802bb",
+            "0x880cd5",
+            "0x880dad",
+            "0x880db6",
+            "0x880e29",
+            "0x8811ce",
+            "0x8811df",
+            "0x8811ec",
+            "0x8811f1",
+            "0x881496",
+            "0x881501",
+            "0x881aad",
+            "0x882c8c",
+            "0x882cfe",
+            "0x882d7a",
+            "0x882db7",
+            "0x882dc6",
+            "0x882dd8",
+            "0x882ded",
+            "0x882dfc",
+            "0x882ec0",
+            "0x883056",
+            "0x8832e2",
+            "0x883886",
+            "0x89ffc6",
+            "0x89ffde",
+            "0x89ffe9",
+            "0x89fff9",
+            "0x8c18f1",
+            "0x8c18fe",
+            "0x8c190c",
+            "0x8c191b",
+            "0x8c192a",
+            "0x8c1939",
+            "0x8c1948",
+            "0x8c1957",
+            "0x8c1966",
+            "0x8c1e9f",
+            "0x8c1eb3",
+            "0x8c1ec7",
+            "0x8c1edb",
+            "0x8c1f6b",
+            "0x8c1f70",
+            "0x8c1f7a",
+            "0x8c1f84",
+            "0x8c1f8e",
+            "0x8c1f93",
+            "0x8c1f9d",
+            "0x8c1fa7",
+            "0x8c1fb6",
+            "0x8c1fba",
+            "0x8c1fbf",
+            "0x8c1fcc",
+            "0x8c2f5c",
+            "0x8c2f60",
+            "0x8c2f65",
+            "0x8d7cb3",
+            "0x8fa292",
+            "0x9578cc",
+            "0x958d39",
+            "0x958d3f",
+            "0x958d53",
+            "0x958d5e",
+            "0x958d66",
+            "0x958d6f",
+            "0x958d78",
+            "0x959218",
+            "0x95922a",
+            "0x95922f",
+            "0x959901",
+            "0x965a90",
+            "0x965a9d",
+            "0x965ab8",
+            "0x9679c8",
+            "0x967f7b",
+            "0x968171",
+            "0x973ac2",
+            "0x973ac9",
+            "0x973ad0",
+            "0x9767d0",
+            "0x9767da",
+            "0x9767e3",
+            "0x978473",
+            "0x9784a5",
+            "0x978543",
+            "0x9785c7",
+            "0x9785d1",
+            "0x9785db",
+            "0x97879e",
+            "0x9787ca",
+            "0x9787f8",
+            "0x9788b4",
+            "0x978c06",
+            "0x978c9b",
+            "0x978ca0",
+            "0x978ca5",
+            "0x978eef",
+            "0x979168",
+            "0x979171",
+            "0x97918a",
+            "0x97921d",
+            "0x979221",
+            "0x979227",
+            "0x97922d",
+            "0x979233",
+            "0x979239",
+            "0x97923f",
+            "0x979245",
+            "0x97924b",
+            "0x979251",
+            "0x979257",
+            "0x97925d",
+            "0x9792eb",
+            "0x9792f2",
+            "0x97b984",
+            "0x97b9b5",
+            "0x97b9be",
+            "0x97bc08",
+            "0x97c35f",
+            "0x97c36d",
+            "0x97c3dc",
+            "0x97c48a",
+            "0x97c49e",
+            "0x97c4dd",
+            "0x97c51c",
+            "0x97c540",
+            "0x97c54f",
+            "0x97c5fe",
+            "0x97c61b",
+            "0x97c9c0",
+            "0x97c9cd",
+            "0x97cab2",
+            "0x97d083",
+            "0x97d2f9",
+            "0x97d306",
+            "0x97d30d",
+            "0x97d320",
+            "0x97d328",
+            "0x97d334",
+            "0x97d38d",
+            "0x97d392",
+            "0x97d435",
+            "0x97dd1d",
+            "0x97dd3d",
+            "0x97dd74",
+            "0x97eb69",
+            "0x97eb6f",
+            "0x97eb72",
+            "0x97ebd6",
+            "0x97ebe1",
+            "0x97ebe8",
+            "0x97ebf4",
+            "0x97ebfd"
+          ],
+          "draw_free_prefix_elapsed_ns": {
+            "scene": 98047004,
+            "dispatch0": 746570,
+            "dispatch2": 1319140,
+            "dispatch1": 290701
+          },
+          "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+            {
+              "source_phase": "dispatch2",
+              "source_pc": "0x97d435",
+              "destination_pc": "0x97d083",
+              "store_to_source_phase_return_ns": 10542,
+              "store_to_matching_load_ns": 853201,
+              "receiver_entry_to_matching_load_ns": 56577
+            },
+            {
+              "source_phase": "scene",
+              "source_pc": "0x8d7cb3",
+              "destination_pc": "0x8fa292",
+              "store_to_source_phase_return_ns": 23542678,
+              "store_to_matching_load_ns": 42434851,
+              "receiver_entry_to_matching_load_ns": 270534
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "confirmation_scope": {
+    "instructions": 19,
+    "pcs_sha256": "ebec6ab0fab942b9c93191492feeedd6850b996dbff4c0be7c841a220d4462fe",
+    "instruction_addresses": [
+      "0x877bed",
+      "0x877c20",
+      "0x878cd1",
+      "0x8790d8",
+      "0x87e21f",
+      "0x8802bb",
+      "0x880cd5",
+      "0x880dad",
+      "0x880db6",
+      "0x8c2f5c",
+      "0x8d7cb3",
+      "0x8fa292",
+      "0x9679c8",
+      "0x97d083",
+      "0x97d306",
+      "0x97d30d",
+      "0x97d435",
+      "0x97eb6f",
+      "0x97f894"
+    ]
+  },
+  "confirmation_capture": {
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 47240,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2264,
+      "first_sequence": 4375,
+      "last_sequence": 6638,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24992830125,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 90.52,
+      "p99_gpu_completion_gap_ns": 14459250,
+      "min_draws": 921,
+      "max_draws": 1192
+    },
+    "verified_cast_rows": 26,
+    "world_readback_sha256": "0ce6403b488f4f26e2c8aa3943b1c226a7958d6c6b99074455e3f355f34eb671",
+    "complete_preparation_calls": [
+      {
+        "output_sequence": 4729,
+        "memory_ring_rows": 4333,
+        "draws_by_phase": {
+          "scene": 297,
+          "dispatch0": 288,
+          "between_dispatch0_2": 88,
+          "between_dispatch2_1": 4,
+          "dispatch1": 303,
+          "finish": 4
+        },
+        "native_5k_msaa_draws_by_phase": {
+          "scene": 297,
+          "dispatch0": 288,
+          "between_dispatch0_2": 88,
+          "between_dispatch2_1": 4,
+          "dispatch1": 303,
+          "finish": 1
+        },
+        "render_passes_during_preparation": 5,
+        "native_5k_msaa_passes_during_preparation": 2,
+        "earlier_work_phases_sharing_dispatch1_native_pass": [
+          "scene",
+          "dispatch0"
+        ],
+        "draw_command_buffers_during_preparation": 2,
+        "recorded_memory": {
+          "classified_memory_rows": 4323
+        },
+        "cross_phase_overlaps": [
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 44,
+            "observed_instruction_pairs": 585,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 576
+              },
+              {
+                "source_pc": "0x97eb6f",
+                "destination_pc": "0x97d30d",
+                "observations": 4
+              },
+              {
+                "source_pc": "0x97f894",
+                "destination_pc": "0x97d306",
+                "observations": 4
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 12,
+            "observed_instruction_pairs": 3,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 704,
+            "observed_instruction_pairs": 1679,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 606
+              },
+              {
+                "source_pc": "0x8802bb",
+                "destination_pc": "0x880cd5",
+                "observations": 299
+              },
+              {
+                "source_pc": "0x8802bb",
+                "destination_pc": "0x880dad",
+                "observations": 299
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 2,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              }
+            ]
+          }
+        ],
+        "prior_work_phases_with_store_then_dispatch1_load": [
+          "scene",
+          "dispatch0"
+        ],
+        "instructions_with_observed_incoming_dispatch1_store_load": [
+          "0x877bed",
+          "0x877c20",
+          "0x878cd1",
+          "0x8790d8",
+          "0x87e21f",
+          "0x8802bb",
+          "0x880cd5",
+          "0x880dad",
+          "0x880db6",
+          "0x8c2f5c",
+          "0x8d7cb3",
+          "0x8fa292",
+          "0x9679c8",
+          "0x97d083",
+          "0x97d306",
+          "0x97d30d",
+          "0x97d435",
+          "0x97eb6f",
+          "0x97f894"
+        ],
+        "draw_free_prefix_elapsed_ns": {
+          "scene": 2630906,
+          "dispatch0": 31016,
+          "dispatch1": 10869
+        },
+        "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+          {
+            "source_phase": "dispatch0",
+            "source_pc": "0x97d435",
+            "destination_pc": "0x97d083",
+            "store_to_source_phase_return_ns": 583,
+            "store_to_matching_load_ns": 506798,
+            "receiver_entry_to_matching_load_ns": 1833
+          },
+          {
+            "source_phase": "scene",
+            "source_pc": "0x8d7cb3",
+            "destination_pc": "0x8fa292",
+            "store_to_source_phase_return_ns": 1827096,
+            "store_to_matching_load_ns": 4030528,
+            "receiver_entry_to_matching_load_ns": 6958
+          }
+        ]
+      },
+      {
+        "output_sequence": 5444,
+        "memory_ring_rows": 3427,
+        "draws_by_phase": {
+          "scene": 295,
+          "dispatch0": 281,
+          "between_dispatch0_2": 88,
+          "dispatch2": 4,
+          "between_dispatch2_1": 4,
+          "dispatch1": 275,
+          "finish": 4
+        },
+        "native_5k_msaa_draws_by_phase": {
+          "scene": 295,
+          "dispatch0": 281,
+          "between_dispatch0_2": 88,
+          "dispatch2": 4,
+          "between_dispatch2_1": 4,
+          "dispatch1": 275,
+          "finish": 1
+        },
+        "render_passes_during_preparation": 5,
+        "native_5k_msaa_passes_during_preparation": 2,
+        "earlier_work_phases_sharing_dispatch1_native_pass": [
+          "scene",
+          "dispatch0",
+          "dispatch2"
+        ],
+        "draw_command_buffers_during_preparation": 2,
+        "recorded_memory": {
+          "classified_memory_rows": 3417
+        },
+        "cross_phase_overlaps": [
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 5,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 4
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 2,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 1
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch2",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch2",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch2",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 36,
+            "observed_instruction_pairs": 569,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 562
+              },
+              {
+                "source_pc": "0x97eb6f",
+                "destination_pc": "0x97d30d",
+                "observations": 3
+              },
+              {
+                "source_pc": "0x97f894",
+                "destination_pc": "0x97d306",
+                "observations": 3
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 12,
+            "observed_instruction_pairs": 3,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 566,
+            "observed_instruction_pairs": 702,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 550
+              },
+              {
+                "source_pc": "0x8790d8",
+                "destination_pc": "0x8c2f5c",
+                "observations": 67
+              },
+              {
+                "source_pc": "0x87e21f",
+                "destination_pc": "0x877bed",
+                "observations": 67
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 2,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 288,
+            "observed_instruction_pairs": 78,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8790d8",
+                "destination_pc": "0x8c2f5c",
+                "observations": 35
+              },
+              {
+                "source_pc": "0x87e21f",
+                "destination_pc": "0x877bed",
+                "observations": 35
+              },
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 8
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 56,
+            "observed_instruction_pairs": 14,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8790d8",
+                "destination_pc": "0x8c2f5c",
+                "observations": 6
+              },
+              {
+                "source_pc": "0x87e21f",
+                "destination_pc": "0x877bed",
+                "observations": 6
+              },
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              }
+            ]
+          }
+        ],
+        "prior_work_phases_with_store_then_dispatch1_load": [
+          "scene",
+          "dispatch2"
+        ],
+        "instructions_with_observed_incoming_dispatch1_store_load": [
+          "0x877bed",
+          "0x877c20",
+          "0x878cd1",
+          "0x8790d8",
+          "0x87e21f",
+          "0x8802bb",
+          "0x880cd5",
+          "0x880dad",
+          "0x880db6",
+          "0x8c2f5c",
+          "0x8d7cb3",
+          "0x8fa292",
+          "0x9679c8",
+          "0x97d083",
+          "0x97d30d",
+          "0x97d435",
+          "0x97eb6f"
+        ],
+        "draw_free_prefix_elapsed_ns": {
+          "scene": 2691609,
+          "dispatch0": 18430,
+          "dispatch2": 93658,
+          "dispatch1": 12580
+        },
+        "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+          {
+            "source_phase": "dispatch2",
+            "source_pc": "0x97d435",
+            "destination_pc": "0x97d083",
+            "store_to_source_phase_return_ns": 583,
+            "store_to_matching_load_ns": 80468,
+            "receiver_entry_to_matching_load_ns": 2541
+          },
+          {
+            "source_phase": "scene",
+            "source_pc": "0x8d7cb3",
+            "destination_pc": "0x8fa292",
+            "store_to_source_phase_return_ns": 1565563,
+            "store_to_matching_load_ns": 4369846,
+            "receiver_entry_to_matching_load_ns": 8291
+          }
+        ]
+      },
+      {
+        "output_sequence": 6159,
+        "memory_ring_rows": 3576,
+        "draws_by_phase": {
+          "scene": 294,
+          "dispatch0": 286,
+          "between_dispatch0_2": 88,
+          "dispatch2": 4,
+          "between_dispatch2_1": 4,
+          "dispatch1": 202,
+          "finish": 4
+        },
+        "native_5k_msaa_draws_by_phase": {
+          "scene": 294,
+          "dispatch0": 286,
+          "between_dispatch0_2": 88,
+          "dispatch2": 4,
+          "between_dispatch2_1": 4,
+          "dispatch1": 202,
+          "finish": 1
+        },
+        "render_passes_during_preparation": 5,
+        "native_5k_msaa_passes_during_preparation": 2,
+        "earlier_work_phases_sharing_dispatch1_native_pass": [
+          "scene",
+          "dispatch0",
+          "dispatch2"
+        ],
+        "draw_command_buffers_during_preparation": 2,
+        "recorded_memory": {
+          "classified_memory_rows": 3566
+        },
+        "cross_phase_overlaps": [
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 5,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 4
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 2,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 1
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch0",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch2",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch2",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "dispatch2",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 36,
+            "observed_instruction_pairs": 579,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 572
+              },
+              {
+                "source_pc": "0x97eb6f",
+                "destination_pc": "0x97d30d",
+                "observations": 3
+              },
+              {
+                "source_pc": "0x97f894",
+                "destination_pc": "0x97d306",
+                "observations": 3
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 12,
+            "observed_instruction_pairs": 3,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              },
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d083",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch0",
+            "recorded_effect_order": "store_then_store",
+            "distinct_bytes": 4,
+            "observed_instruction_pairs": 1,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x97d435",
+                "destination_pc": "0x97d435",
+                "observations": 1
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 594,
+            "observed_instruction_pairs": 759,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 404
+              },
+              {
+                "source_pc": "0x8790d8",
+                "destination_pc": "0x8c2f5c",
+                "observations": 74
+              },
+              {
+                "source_pc": "0x87e21f",
+                "destination_pc": "0x877bed",
+                "observations": 64
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch1",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 8,
+            "observed_instruction_pairs": 2,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load",
+            "distinct_bytes": 102,
+            "observed_instruction_pairs": 270,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8802bb",
+                "destination_pc": "0x880cd5",
+                "observations": 80
+              },
+              {
+                "source_pc": "0x8802bb",
+                "destination_pc": "0x880dad",
+                "observations": 80
+              },
+              {
+                "source_pc": "0x9679c8",
+                "destination_pc": "0x877c20",
+                "observations": 80
+              }
+            ]
+          },
+          {
+            "source_phase": "scene",
+            "destination_phase": "dispatch2",
+            "recorded_effect_order": "store_then_load_before_receiver_draw",
+            "distinct_bytes": 16,
+            "observed_instruction_pairs": 4,
+            "highest_weight_instruction_pairs": [
+              {
+                "source_pc": "0x8d7cb3",
+                "destination_pc": "0x8fa292",
+                "observations": 2
+              },
+              {
+                "source_pc": "0x8790d8",
+                "destination_pc": "0x8c2f5c",
+                "observations": 1
+              },
+              {
+                "source_pc": "0x87e21f",
+                "destination_pc": "0x877bed",
+                "observations": 1
+              }
+            ]
+          }
+        ],
+        "prior_work_phases_with_store_then_dispatch1_load": [
+          "scene",
+          "dispatch2"
+        ],
+        "instructions_with_observed_incoming_dispatch1_store_load": [
+          "0x877bed",
+          "0x877c20",
+          "0x878cd1",
+          "0x8790d8",
+          "0x87e21f",
+          "0x8802bb",
+          "0x880cd5",
+          "0x880dad",
+          "0x880db6",
+          "0x8c2f5c",
+          "0x8d7cb3",
+          "0x8fa292",
+          "0x9679c8",
+          "0x97d083",
+          "0x97d306",
+          "0x97d30d",
+          "0x97d435",
+          "0x97eb6f",
+          "0x97f894"
+        ],
+        "draw_free_prefix_elapsed_ns": {
+          "scene": 2631431,
+          "dispatch0": 37625,
+          "dispatch2": 40359,
+          "dispatch1": 11225
+        },
+        "dispatch1_prefix_timing_of_latest_observed_store_per_instruction_pair": [
+          {
+            "source_phase": "dispatch2",
+            "source_pc": "0x97d435",
+            "destination_pc": "0x97d083",
+            "store_to_source_phase_return_ns": 459,
+            "store_to_matching_load_ns": 75470,
+            "receiver_entry_to_matching_load_ns": 2042
+          },
+          {
+            "source_phase": "scene",
+            "source_pc": "0x8d7cb3",
+            "destination_pc": "0x8fa292",
+            "store_to_source_phase_return_ns": 1823371,
+            "store_to_matching_load_ns": 4372848,
+            "receiver_entry_to_matching_load_ns": 7084
+          }
+        ]
+      }
+    ]
+  }
+}

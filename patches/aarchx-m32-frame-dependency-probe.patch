@@ -1,0 +1,259 @@
+diff --git a/src/jit.c b/src/jit.c
+index 193153d..1ca9b71 100644
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -851,6 +851,7 @@
+ #include "ocerz/m32.h"
+ 
+ #include <sys/mman.h>
++#include <sys/stat.h>
+ #include <dispatch/dispatch.h>
+ #include <fcntl.h>
+ #include <sys/sysctl.h>
+@@ -19832,6 +19833,198 @@ static void emit_frame_phase_probe(A64Buf *b, uint64_t pc)
+     a64_patch_cbz(disabled, a64_label(b));
+ }
+ 
++/* One bounded frame at a time. The host arms offset 8 before the parent
++ * call. The original guest CPU closes the gate after returning from it. */
++enum {
++    FRAME_MEMORY_BITS = 22, FRAME_MEMORY_STRIDE = 64,
++    FRAME_MEMORY_ENTER = 0x6227c5, FRAME_MEMORY_LEAVE = 0x6227ca,
++};
++
++static pthread_once_t frame_memory_once = PTHREAD_ONCE_INIT;
++static const uint32_t *frame_memory_pcs;
++static size_t frame_memory_pc_count;
++static void *frame_memory_mapping;
++
++static void frame_memory_open(void)
++{
++    const char *scope = getenv("OCERZ_M32_FRAME_MEMORY_PCS");
++    const char *ring = getenv("OCERZ_M32_FRAME_MEMORY_LOG");
++    if (!scope || !*scope || !ring || !*ring) return;
++
++    unsigned hz;
++    int lse = 0;
++    size_t length = sizeof lse;
++    __asm__ volatile("mrs %x0, cntfrq_el0" : "=r" (hz));
++    if (hz != 1000000000u ||
++        sysctlbyname("hw.optional.arm.FEAT_LSE", &lse, &length, NULL, 0) || !lse)
++        return;
++
++    int fd = open(scope, O_RDONLY | O_CLOEXEC);
++    if (fd < 0) return;
++    struct stat contents;
++    const int valid = fstat(fd, &contents) == 0 && S_ISREG(contents.st_mode) &&
++                      contents.st_size > 0 && contents.st_size <= 1024 * 1024 &&
++                      contents.st_size % sizeof(uint32_t) == 0;
++    const size_t bytes = valid ? (size_t)contents.st_size : 0;
++    const uint32_t *pcs = valid ? mmap(NULL, bytes, PROT_READ, MAP_PRIVATE, fd, 0) : MAP_FAILED;
++    close(fd);
++    if (pcs == MAP_FAILED) return;
++    const size_t count = bytes / sizeof *pcs;
++    for (size_t i = 1; i < count; i++) {
++        if (pcs[i - 1] >= pcs[i]) {
++            munmap((void *)pcs, bytes);
++            return;
++        }
++    }
++
++    const size_t extent = FRAME_MEMORY_STRIDE * ((1u << FRAME_MEMORY_BITS) + 1u);
++    fd = open(ring, O_RDWR | O_CLOEXEC);
++    void *mapping = MAP_FAILED;
++    if (fd >= 0) {
++        if (fstat(fd, &contents) == 0 && S_ISREG(contents.st_mode) && contents.st_size == (off_t)extent)
++            mapping = mmap(NULL, extent, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        close(fd);
++    }
++    if (mapping == MAP_FAILED) {
++        munmap((void *)pcs, bytes);
++        return;
++    }
++    frame_memory_mapping = mapping;
++    frame_memory_pcs = pcs;
++    frame_memory_pc_count = count;
++}
++
++static int frame_memory_site(uint64_t pc)
++{
++    size_t first = 0, end = frame_memory_pc_count;
++    while (first < end) {
++        const size_t middle = first + (end - first) / 2;
++        if (frame_memory_pcs[middle] < pc) first = middle + 1;
++        else end = middle;
++    }
++    return first < frame_memory_pc_count && frame_memory_pcs[first] == pc;
++}
++
++static int frame_memory_string(unsigned op)
++{
++    return op == OCERZ_OP_MOVS || op == OCERZ_OP_STOS || op == OCERZ_OP_LODS ||
++           op == OCERZ_OP_SCAS || op == OCERZ_OP_CMPS;
++}
++
++static int frame_memory_instruction(const X86Insn *insn)
++{
++    if (insn->op == OCERZ_OP_LEA) return 0;
++    if (insn->op == OCERZ_OP_CALL || insn->op == OCERZ_OP_JMP || frame_memory_string(insn->op))
++        return 1;
++    for (unsigned i = 0; i < insn->nops; i++)
++        if (insn->ops[i].kind == OCERZ_OPK_MEM) return 1;
++    return 0;
++}
++
++static void emit_frame_memory(A64Buf *b, const X86Insn *insn)
++{
++    if (g_pin_class != 3 || !frame_memory_mapping) return;
++    const uint64_t pc = insn->rip;
++    const int boundary = frame_phase_probe_site(pc);
++    const X86Operand *mem = NULL;
++    unsigned operand = 0, explicit_operands = 0;
++    if (!boundary && insn->op != OCERZ_OP_LEA) {
++        for (unsigned i = 0; i < insn->nops; i++) {
++            if (insn->ops[i].kind != OCERZ_OPK_MEM) continue;
++            if (!explicit_operands) {
++                mem = &insn->ops[i];
++                operand = i;
++            }
++            explicit_operands++;
++        }
++    }
++    const int direct = insn->nops && insn->ops[0].kind == OCERZ_OPK_IMM;
++    const int exit = !boundary && (insn->op == OCERZ_OP_CALL || insn->op == OCERZ_OP_JMP) &&
++                     (!direct || !frame_memory_site(insn->ops[0].imm));
++    const int implicit = !boundary && frame_memory_string(insn->op);
++    if (!boundary && !mem && !exit && !implicit) return;
++    const int flat = explicit_operands == 1 && !implicit && !mem->riprel &&
++                     insn->seg == OCERZ_SEG_NONE && insn->addrsize == 4 &&
++                     mem->size && mem->size <= 16 && insn->op != OCERZ_OP_POP;
++
++    a64_mov_imm64(b, JT0, (uint64_t)(uintptr_t)frame_memory_mapping);
++    if (pc == FRAME_MEMORY_ENTER) {
++        a64_add_imm(b, 1, JTF, JT0, 8);
++        a64_movz(b, JT1, 1, 0);
++        a64_movz(b, JT2, 2, 0);
++        a64_emit32(b, 0xc8eafd8bu); /* CASAL X10, X11, [X12] */
++        a64_sub_imm(b, 1, JT1, JT1, 1);
++    } else {
++        a64_ldr(b, 8, JT1, JT0, 16);
++        a64_eor_reg(b, 1, JT1, JT1, 20, 0);
++    }
++    uint32_t *skip = a64_label(b); a64_cbnz(b, 1, JT1, 0);
++    if (pc == FRAME_MEMORY_ENTER) a64_str(b, 8, 20, JT0, 16);
++
++    uint32_t *unsampled = NULL;
++    if (flat) {
++        a64_mov_imm64(b, JTA, (uint32_t)mem->disp);
++        if (mem->base != OCERZ_REG_NONE) {
++            emit_gpr_rd(b, 0, JTU, mem->base);
++            a64_add_reg(b, 0, JTA, JTA, JTU, 0);
++        }
++        if (mem->index != OCERZ_REG_NONE) {
++            emit_gpr_rd(b, 0, JTU, mem->index);
++            a64_add_reg(b, 0, JTA, JTA, JTU, mem->scale & 3u);
++        }
++
++        // Retain all accesses with a matching starting cache line so that
++        // reads and writes to the same region use the same sampler.
++        a64_lsr_imm(b, 0, JT1, JTA, 6);
++        a64_lsr_imm(b, 0, JTU, JTA, 13);
++        a64_eor_reg(b, 0, JT1, JT1, JTU, 0);
++        a64_ubfx(b, 0, JT1, JT1, 0, 6);
++        unsampled = a64_label(b); a64_cbnz(b, 0, JT1, 0);
++    }
++
++    a64_movz(b, JT1, 1, 0);
++    a64_emit32(b, 0xf82a012bu); /* LDADD X10, X11, [X9] */
++    a64_ubfx(b, 0, JTT, JT2, 0, FRAME_MEMORY_BITS);
++    a64_add_reg(b, 1, JT0, JT0, JTT, 6);
++    a64_add_imm(b, 1, JT0, JT0, FRAME_MEMORY_STRIDE);
++    a64_emit32(b, 0xd53be04au); /* MRS X10, CNTVCT_EL0 */
++    a64_str(b, 8, JT1, JT0, 8);
++    a64_str(b, 8, 20, JT0, 16);
++    a64_mov_imm64(b, JT1, pc);
++    a64_str(b, 4, JT1, JT0, 24);
++
++    if (flat) {
++        a64_str(b, 4, JTA, JT0, 28);
++        a64_movz(b, JT1, mem->size, 0);
++        a64_str(b, 4, JT1, JT0, 32);
++        a64_movz(b, JT1, operand, 0);
++        a64_str(b, 4, JT1, JT0, 36);
++    }
++    emit_gpr_rd(b, 0, JT1, OCERZ_RSP);
++    a64_str(b, 4, JT1, JT0, 40);
++    a64_mov_imm64(b, JT1, exit && direct ? insn->ops[0].imm : 0);
++    a64_str(b, 4, JT1, JT0, 44);
++    if (boundary) {
++        emit_gpr_rd(b, 0, JT1, OCERZ_RBP);
++        a64_str(b, 4, JT1, JT0, 28);
++        a64_ldr(b, 8, JT1, 20, (uint32_t)offsetof(OcerzCPU, host_tid));
++        a64_str(b, 8, JT1, JT0, 48);
++    }
++    const unsigned kind = boundary ? 6 : exit ? (flat ? 5 : 2) : flat ? 1 : 3;
++    a64_movz(b, JT1, kind, 0);
++    a64_str(b, 4, JT1, JT0, 60);
++    a64_add_imm(b, 1, JT2, JT2, 1);
++    a64_stlr(b, 8, JT2, JT0);
++    if (pc == FRAME_MEMORY_LEAVE) {
++        a64_mov_imm64(b, JT0, (uint64_t)(uintptr_t)frame_memory_mapping);
++        a64_str(b, 8, A64_ZR, JT0, 16);
++        a64_add_imm(b, 1, JT0, JT0, 8);
++        a64_stlr(b, 8, A64_ZR, JT0);
++    }
++    if (unsampled) a64_patch_cbz(unsampled, a64_label(b));
++    a64_patch_cbz(skip, a64_label(b));
++}
++
+ static void veneer_pool_check(OcerzJit *jit);
+ static uint32_t **g_ind_call_cont;
+ static int g_ind_treg;
+@@ -26645,6 +26838,9 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
+     const int frame_phase_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                                   frame_phase_probe_path() != NULL;
++    if (mode32 && !g_trap_block && tcm == OCERZ_TC_OFF)
++        pthread_once(&frame_memory_once, frame_memory_open);
++    const int frame_memory = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && frame_memory_mapping;
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -26662,11 +26858,14 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+                            (quad_trace && quad_packet_site(vpc)) ||
+-                           (frame_phase_trace && frame_phase_probe_site(vpc))))
++                           (frame_phase_trace && frame_phase_probe_site(vpc)) ||
++                           (frame_memory && frame_phase_probe_site(vpc))))
+                     break;
+                 int rc = jit_decode(vpc, &scratch[vn], mode32);
+                 if (rc != OCERZ_OK)
+                     break;
++                if (vn && frame_memory && frame_memory_site(vpc) && frame_memory_instruction(&scratch[vn]))
++                    break;
+                 unsigned op = scratch[vn].op;
+                 uint8_t len = scratch[vn].len;
+                 if (op == OCERZ_OP_CALL && !mode32 &&
+@@ -27599,6 +27798,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+             emit_quad_packet(&b, rip);
+         if (i == 0 && frame_phase_trace && frame_phase_probe_site(rip))
+             emit_frame_phase_probe(&b, rip);
++        if (i == 0 && frame_memory && (frame_phase_probe_site(rip) || frame_memory_site(rip)))
++            emit_frame_memory(&b, insn);
+         if (i == 0 && fps_watch(rip)) {
+             g_tc_bad = 1;
+             a64_mov_imm64(&b, JT0, (uint64_t)(uintptr_t)&g_fps_frames);
+diff --git a/src/m32_wmgl.m b/src/m32_wmgl.m
+index bc3bfbc..bbb5c96 100644
+--- a/src/m32_wmgl.m
++++ b/src/m32_wmgl.m
+@@ -877,7 +877,7 @@ static void trial_realm_login(Sidecar *ctx)
+         fprintf(stderr, "ocerz: dispatched return to the trial character screen\n");
+         if (!getenv("OCERZ_HEADLESS_LOAD_TEST_ADDON"))
+             stage++;
+-        next = now + 5000000000ull;
++        next = now + (getenv("OCERZ_M32_FRAME_MEMORY_LOG") ? 12000000000ull : 5000000000ull);
+         break;
+     }
+     case SETTINGS_SAVE:

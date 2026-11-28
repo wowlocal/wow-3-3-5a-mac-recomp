@@ -1,0 +1,71 @@
+diff --git a/src/core/metal/command_stream.h b/src/core/metal/command_stream.h
+index 306b70b..498e021 100644
+--- a/src/core/metal/command_stream.h
++++ b/src/core/metal/command_stream.h
+@@ -247,7 +247,9 @@ public:
+         drawsInPass_ = true;
+         ++drawsSinceCommit_;
+         trianglesSinceCommit_ += triangles;
++        logPreparationDraw();
+     }
++    void logPreparationDraw();
+     // Draws recorded in the command buffer being recorded.
+     uint32_t drawsSinceCommit() const { return drawsSinceCommit_; }
+     bool hasDrawSubmissionThisFrame() const { return frameHasDrawSubmission_; }
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+index 04e27a7..cbc222a 100644
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -9,6 +9,9 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <fcntl.h>
++#include <pthread.h>
++#include <sys/mman.h>
+ #include <mutex>
+ #include <time.h>
+ #include <unistd.h>
+@@ -684,6 +687,42 @@ void traceSubmission(FILE* log, id<MTLCommandBuffer> buffer, const char* kind,
+     lastPrelude_ = nil;
+ }
+ 
++void CommandStream::logPreparationDraw() {
++    // The i386 probe owns this mapping and publishes its active CPU at
++    // offset 16. The renderer shares just the header and records draws
++    // on their original calling thread.
++    struct Gate {
++        const uint64_t* header = nullptr;
++        FILE* file = nullptr;
++    };
++    static const Gate gate = [] {
++        const char* ring = std::getenv("OCERZ_M32_FRAME_MEMORY_LOG");
++        const char* log = std::getenv("OCERZ_WMGL_FRAME_MEMORY_DRAW_LOG");
++        if (!ring || !*ring || !log || !*log) return Gate{};
++        const int fd = open(ring, O_RDONLY | O_CLOEXEC);
++        if (fd < 0) return Gate{};
++        void* page = mmap(nullptr, 64, PROT_READ, MAP_SHARED, fd, 0);
++        close(fd);
++        if (page == MAP_FAILED) return Gate{};
++        FILE* out = std::fopen(log, "wx");
++        if (!out) {
++            munmap(page, 64);
++            return Gate{};
++        }
++        std::setvbuf(out, nullptr, _IOLBF, 0);
++        return Gate{static_cast<const uint64_t*>(page), out};
++    }();
++    if (!gate.file || __atomic_load_n(gate.header + 2, __ATOMIC_ACQUIRE) == 0) return;
++    uint64_t thread = 0;
++    if (pthread_threadid_np(nullptr, &thread) != 0) return;
++    std::fprintf(gate.file, "%llu %llu %u %u %u %u %llu %llu %u\n",
++                 static_cast<unsigned long long>(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)),
++                 static_cast<unsigned long long>(thread), target_.width, target_.height,
++                 target_.samples, unsigned(target_.colorResolve != nil),
++                 static_cast<unsigned long long>(serial_),
++                 static_cast<unsigned long long>(passGeneration_), drawsSinceCommit_);
++}
++
+ void CommandStream::flushEarlyFrame(uint64_t credit) {
+     flush(true);
+     earlyDrawCredit_ = credit;
