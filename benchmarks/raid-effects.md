@@ -3704,6 +3704,35 @@ python3 benchmarks/summarize-raid-native-5k-frame-preparation.py CAPTURE_ROOT LO
 python3 benchmarks/summarize-raid-native-5k-phase-overlap.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```
 
+### Submit once at the return from scene preparation
+
+Apply `patches/aarchx-m32-early-scene-commit-trial.patch` after the preparation-boundary probe and `patches/winemetalgl-early-scene-commit-trial.patch` to the selected color-only MSAA renderer. Use the same signed ARM64 runtime and ARM64 PGO renderer in modes 0 and 1 of `OCERZ_M32_SCENE_COMMIT`. Both modes execute the original call at guest address `0x61c487` through the existing interpreter callout after verifying the surrounding calls. The candidate submits any eligible open full-size 4× MSAA scene pass immediately before that guest call. The renderer uses its normal attachment storage and deferred submission. The original path handles other targets, active visibility tracking, small command buffers and frames with an earlier draw submission.
+
+Run the full i386 and GPU suites in both modes and set `WMGL_TEST_SCENE_COMMIT` to the corresponding mode for the GPU suite. Save `i386-MODE.log` and `gpu-tests-MODE.log` under `scene-split-5k`. The 5120 × 2880 focused test checks depth rejection, stencil selection, alpha blending and a partially covered color edge at 4× MSAA. Both modes passed **812** i386 checks and **345** GPU tests with the same full-size RGBA hash.
+
+Record 25-second diagnostic launches as `native-5k-scene-split-5k-diagnostic-0` and `native-5k-scene-split-5k-diagnostic-1`. Enable the submission log, the existing eight-second phase probe and `OCERZ_M32_SCENE_COMMIT_LOG=1`. Keep stack sampling off. Verify the warmed 24-caster fixture, native 5120 × 2880, maximum supported settings, 4× MSAA, VSync off and all 26 cast timing rows.
+
+The initial pilot placed the byte check under the JIT lock. The guest-memory snapshot rejected that lock context, so the pilot used the ordinary submission order. The measured build selects the original opcode at compile time and checks the surrounding bytes during the callout.
+
+The corrected phase capture matched **818** control and **764** candidate output intervals. The control submitted zero draw-containing buffers for the current output before the last dispatch returned. The candidate submitted one in all **764** intervals, and GPU execution began before that return in **756** of them. The launch log reported a median of **287** draws in the early buffer. Mean time outside render-buffer envelopes between scene return and last dispatch return fell from **1.40 ms to 0.67 ms**. These diagnostics establish activation, position and overlap.
+
+Run four warmed 60-second windows as `native-5k-scene-split-5k-ORDER-MODE` in modes 0, 1, 1, 0. Disable submission and phase logging. Save the verified process mode and logging flag in `scene-split-mode.txt`. Record a six-second Metal System Trace after each of the last two timing windows. Export `metal-gpu-intervals` and save the trace bounds in `after-window-metal-witness.json` to keep instrumentation outside the timing windows.
+
+The first timed control's launch timeout expired before the isolation witness was saved. The comparison uses a repeated control after extending the timeout to cover the monitor and trace handoff.
+
+| Submission policy | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original scene pass | 101.65 | 13.04 ms |
+| Early scene submission | 95.94 | 13.75 ms |
+
+The two pairs lost **6.35** and **5.07 FPS**, beyond the **0.77 FPS** spread between control repeats. Their p99 gaps grew by **0.75** and **0.68 ms**. The four windows verified **23,715** consecutive GPU completions across the respective launches and all 26 cast timing rows. Four 5K readbacks showed the same camera and spell effects at different animation phases. The deterministic GPU fixture supplies the bitwise color comparison.
+
+The post-window Metal traces matched **641** control and **592** candidate completions within **42 ns**. Median fragment activity per completion gap rose from **7.04 to 8.20 ms**, and vertex activity rose from **0.60 to 0.75 ms**. The timing includes the complete split pass with its attachment operations. Keep the original scene pass as the reference. Metal 4 can merge encoders recorded in parallel with suspend and resume, with the encoded segments submitted together in one queue commit. [Verified 5K A/B and phase traces](results/raid-native-5k-scene-split-ab.json) · [Apple's Metal 4 encoding guidance](https://developer.apple.com/videos/play/wwdc2025/254/)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-scene-split.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

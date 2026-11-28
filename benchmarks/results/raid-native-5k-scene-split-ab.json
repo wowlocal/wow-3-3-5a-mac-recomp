@@ -1,0 +1,517 @@
+{
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "3a67a1978bb1b79f9eb69bec724f2468098ecf939cff3cd42289a870da98deb2",
+    "runtime_signed_sha256": "93f255104258a4a90423a6c3cc353bf4d1a819c698f75f81a57c211adf4ecce1",
+    "renderer_sha256": "01e1ff70889d2147ecd8c9c5e33379694cf9d4666adfce6c73cb1ce95c09b679"
+  },
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "verified_graphics": {
+    "weatherDensity": "3",
+    "ffxGlow": "1",
+    "projectedTextures": "1",
+    "groundEffectDist": "140",
+    "extShadowQuality": "0",
+    "gxVSync": "0",
+    "baseMip": "0",
+    "shadowLevel": "0",
+    "maxFPSBk": "0",
+    "shadowLimit": 0,
+    "format": 3,
+    "farclip": "1277",
+    "caps": [
+      1,
+      1,
+      1,
+      1,
+      0,
+      16,
+      1
+    ],
+    "gxDepthBits": "24",
+    "gxColorBits": "24",
+    "maxFPS": "0",
+    "formats": [
+      24,
+      24,
+      1,
+      24,
+      24,
+      2,
+      24,
+      24,
+      4
+    ],
+    "gxResolution": "5120x2880",
+    "environmentDetail": "1.5",
+    "terrainDetail": 1,
+    "terrainDetailBefore": 1,
+    "gxMultisample": "4",
+    "ffxDeath": "1",
+    "particleDensity": "1",
+    "marker": "complete",
+    "specular": "1",
+    "componentTextureLevel": "9",
+    "textureFilteringMode": "5",
+    "groundEffectDensity": "64"
+  },
+  "correctness": {
+    "0": {
+      "i386_checks_passed": 812,
+      "gpu_tests_passed": 345,
+      "native_5k_complete_rgba_fnv1a": "51ec5c507e3ad325"
+    },
+    "1": {
+      "i386_checks_passed": 812,
+      "gpu_tests_passed": 345,
+      "native_5k_complete_rgba_fnv1a": "51ec5c507e3ad325"
+    }
+  },
+  "paired_diagnostics": {
+    "0": {
+      "mode": 0,
+      "window": {
+        "stream": 1,
+        "pid": 355,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2518,
+        "first_sequence": 3860,
+        "last_sequence": 6377,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24998358250,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 100.68,
+        "p99_gpu_completion_gap_ns": 13193250,
+        "min_draws": 883,
+        "max_draws": 1205
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "ae48b84f1dcd0fbc64e5abd471c350bd31ab6d429c922a2cbd9bd74eff9bc937",
+      "early_submit_draw_log": {
+        "rows_in_launch": 0,
+        "median_draws_in_early_submit": null
+      },
+      "phases": {
+        "phase_log": {
+          "arm_ns": 461694377519208,
+          "disarm_ns": 461702387170958,
+          "first_tick": 461694379453882,
+          "last_tick": 461702385124818,
+          "ring_rows": 8200,
+          "guest_cpu_count": 1,
+          "unmatched_entries": 0,
+          "unmatched_returns": {},
+          "call_counts": {
+            "scene": 820,
+            "dispatch0": 820,
+            "dispatch2": 820,
+            "dispatch1": 820,
+            "parent": 820
+          }
+        },
+        "counts": {
+          "complete_gpu_submission_windows_in_gate": 818,
+          "joined_output_intervals": 818,
+          "outputs_with_all_three_dispatch_modes": 818,
+          "outputs_with_a_shared_nonzero_dispatch_context": 818,
+          "outputs_with_render_submit_before_scene_return": 0,
+          "outputs_with_render_submit_before_last_dispatch_return": 0,
+          "outputs_with_own_gpu_envelope_before_last_dispatch_return": 0
+        },
+        "distributions": {
+          "parent_elapsed_ns": {
+            "mean": 7059933.233496333,
+            "median": 7080119.5,
+            "p99": 8351257
+          },
+          "scene_elapsed_ns": {
+            "mean": 3418705.437652812,
+            "median": 3407855.0,
+            "p99": 3947601
+          },
+          "dispatch_elapsed_ns": {
+            "mean": 3087407.1992665036,
+            "median": 3072017.0,
+            "p99": 4004279
+          },
+          "all_guest_selected_phases_elapsed_ns": {
+            "mean": 6506112.636919315,
+            "median": 6517586.0,
+            "p99": 7721323
+          },
+          "scene_overlapping_any_render_envelope_ns": {
+            "mean": 3400989.2200488998,
+            "median": 3403563.5,
+            "p99": 3946517
+          },
+          "dispatch_overlapping_any_render_envelope_ns": {
+            "mean": 1739471.935207824,
+            "median": 1614449.5,
+            "p99": 3600538
+          },
+          "after_scene_until_last_dispatch_return_ns": {
+            "mean": 3383359.5464547677,
+            "median": 3364754.5,
+            "p99": 4328705
+          },
+          "after_scene_to_last_dispatch_without_render_envelope_ns": {
+            "mean": 1403598.542787286,
+            "median": 1454919.0,
+            "p99": 3306511
+          },
+          "render_buffers_per_output": {
+            "mean": 2,
+            "median": 2.0,
+            "p99": 2
+          },
+          "frame_final_submit_interval_ns": {
+            "mean": 9765032.293398533,
+            "median": 9749437.5,
+            "p99": 11187666
+          }
+        }
+      }
+    },
+    "1": {
+      "mode": 1,
+      "window": {
+        "stream": 1,
+        "pid": 52632,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2390,
+        "first_sequence": 3790,
+        "last_sequence": 6179,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24994655250,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 95.56,
+        "p99_gpu_completion_gap_ns": 13558625,
+        "min_draws": 898,
+        "max_draws": 1201
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "d0f00a3f626578f7409bbf61596c43fa13219dcf51ac969622437c79d60f3ba1",
+      "early_submit_draw_log": {
+        "rows_in_launch": 7653,
+        "median_draws_in_early_submit": 287
+      },
+      "phases": {
+        "phase_log": {
+          "arm_ns": 461592051822333,
+          "disarm_ns": 461600061779458,
+          "first_tick": 461592051895757,
+          "last_tick": 461600059560669,
+          "ring_rows": 7657,
+          "guest_cpu_count": 1,
+          "unmatched_entries": 0,
+          "unmatched_returns": {
+            "0x6227ca": 1
+          },
+          "call_counts": {
+            "dispatch0": 766,
+            "dispatch2": 766,
+            "dispatch1": 766,
+            "scene": 765,
+            "parent": 765
+          }
+        },
+        "counts": {
+          "complete_gpu_submission_windows_in_gate": 764,
+          "joined_output_intervals": 764,
+          "outputs_with_all_three_dispatch_modes": 764,
+          "outputs_with_a_shared_nonzero_dispatch_context": 764,
+          "outputs_with_render_submit_before_last_dispatch_return": 764,
+          "outputs_with_own_gpu_envelope_before_last_dispatch_return": 756,
+          "outputs_with_render_submit_before_scene_return": 0
+        },
+        "distributions": {
+          "parent_elapsed_ns": {
+            "mean": 7564826.071989529,
+            "median": 7507678.0,
+            "p99": 9462199
+          },
+          "scene_elapsed_ns": {
+            "mean": 3656366.332460733,
+            "median": 3658713.5,
+            "p99": 4270044
+          },
+          "dispatch_elapsed_ns": {
+            "mean": 3261651.121727749,
+            "median": 3215283.5,
+            "p99": 4567886
+          },
+          "all_guest_selected_phases_elapsed_ns": {
+            "mean": 6918017.454188482,
+            "median": 6882152.5,
+            "p99": 8625207
+          },
+          "scene_overlapping_any_render_envelope_ns": {
+            "mean": 3449123.752617801,
+            "median": 3539101.5,
+            "p99": 4266169
+          },
+          "dispatch_overlapping_any_render_envelope_ns": {
+            "mean": 2622489.8560209423,
+            "median": 2501441.5,
+            "p99": 4567886
+          },
+          "after_scene_until_last_dispatch_return_ns": {
+            "mean": 3648092.704188482,
+            "median": 3576598.5,
+            "p99": 5197113
+          },
+          "after_scene_to_last_dispatch_without_render_envelope_ns": {
+            "mean": 670742.2670157069,
+            "median": 553961.5,
+            "p99": 2437257
+          },
+          "render_buffers_per_output": {
+            "mean": 3,
+            "median": 3.0,
+            "p99": 3
+          },
+          "frame_final_submit_interval_ns": {
+            "mean": 10461022.687172774,
+            "median": 10398604.5,
+            "p99": 12688583
+          }
+        }
+      }
+    }
+  },
+  "runs_in_capture_order": [
+    {
+      "mode": 0,
+      "window": {
+        "stream": 1,
+        "pid": 62161,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 6123,
+        "first_sequence": 3873,
+        "last_sequence": 9995,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59998115250,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 102.03333333333333,
+        "p99_gpu_completion_gap_ns": 12984875,
+        "min_draws": 880,
+        "max_draws": 1206
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "4a9320136a0abf73b04c7854d29013eb7ace2c0409520397ff0979cf1a2cfd01",
+      "completed_outputs_per_10s": [
+        1016,
+        1023,
+        1020,
+        1022,
+        1029,
+        1013
+      ]
+    },
+    {
+      "mode": 1,
+      "window": {
+        "stream": 1,
+        "pid": 24651,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5742,
+        "first_sequence": 3956,
+        "last_sequence": 9697,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59994573334,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 95.68333333333334,
+        "p99_gpu_completion_gap_ns": 13739000,
+        "min_draws": 880,
+        "max_draws": 1232
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "5bf3be499b92ec8035a90fe5c2da05d7432575af2e2478a914ab1d34e3b56cb5",
+      "completed_outputs_per_10s": [
+        968,
+        950,
+        964,
+        951,
+        953,
+        956
+      ]
+    },
+    {
+      "mode": 1,
+      "window": {
+        "stream": 1,
+        "pid": 86153,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5773,
+        "first_sequence": 3956,
+        "last_sequence": 9728,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59996243834,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 96.2,
+        "p99_gpu_completion_gap_ns": 13769459,
+        "min_draws": 898,
+        "max_draws": 1239
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "2ac0393484c2d90df59779edba2ad4bd8f25f26dfe3a0ebd4bb2153994ab9678",
+      "completed_outputs_per_10s": [
+        958,
+        965,
+        968,
+        958,
+        972,
+        952
+      ]
+    },
+    {
+      "mode": 0,
+      "window": {
+        "stream": 1,
+        "pid": 53897,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 6077,
+        "first_sequence": 3871,
+        "last_sequence": 9947,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995424541,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 101.26666666666667,
+        "p99_gpu_completion_gap_ns": 13092250,
+        "min_draws": 889,
+        "max_draws": 1180
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "ccd71ec37d58d622ec27cf830a90f66778068ed76db41fe841be2cb330ed14a9",
+      "completed_outputs_per_10s": [
+        1017,
+        1009,
+        1005,
+        1006,
+        1018,
+        1022
+      ]
+    }
+  ],
+  "medians_by_mode": {
+    "0": {
+      "average_completed_fps": 101.65,
+      "p99_gpu_completion_gap_ns": 13038562.5
+    },
+    "1": {
+      "average_completed_fps": 95.94166666666666,
+      "p99_gpu_completion_gap_ns": 13754229.5
+    }
+  },
+  "absolute_control_repeat_spread": {
+    "average_completed_fps": 0.7666666666666657,
+    "p99_gpu_completion_gap_ns": 107375
+  },
+  "paired_enabled_minus_disabled": [
+    {
+      "average_completed_fps": -6.349999999999994,
+      "p99_gpu_completion_gap_ns": 754125
+    },
+    {
+      "average_completed_fps": -5.066666666666663,
+      "p99_gpu_completion_gap_ns": 677209
+    }
+  ],
+  "post_window_gpu_profiles": {
+    "1": {
+      "trace_witness": {
+        "attach_pid": 86153,
+        "begin_uptime_ns": 462376174491041,
+        "end_uptime_ns": 462417980815333,
+        "last_verified_gpu_completion_ns": 462373381745625,
+        "requested_seconds": 6,
+        "returncode": 0,
+        "trace_exists": true
+      },
+      "stages": {
+        "matched_endpoints": 592,
+        "consecutive_matches": 592,
+        "maximum_alignment_error_ns": 42,
+        "active_time_ns_per_completion_gap": {
+          "client": {
+            "mean": 9428859.221658206,
+            "median": 9140625,
+            "p99": 13238001
+          },
+          "Vertex": {
+            "mean": 828863.5160744501,
+            "median": 752333,
+            "p99": 2117833
+          },
+          "Fragment": {
+            "mean": 8589538.021996615,
+            "median": 8201709,
+            "p99": 12785792
+          }
+        },
+        "matched_completion_span_ns": 6613081959
+      }
+    },
+    "0": {
+      "trace_witness": {
+        "attach_pid": 53897,
+        "begin_uptime_ns": 462523027125708,
+        "end_uptime_ns": 462562307012750,
+        "last_verified_gpu_completion_ns": 462519998433791,
+        "requested_seconds": 6,
+        "returncode": 0,
+        "trace_exists": true
+      },
+      "stages": {
+        "matched_endpoints": 641,
+        "consecutive_matches": 641,
+        "maximum_alignment_error_ns": 42,
+        "active_time_ns_per_completion_gap": {
+          "client": {
+            "mean": 8162383.246875,
+            "median": 7925332.5,
+            "p99": 12019750
+          },
+          "Vertex": {
+            "mean": 709521.215625,
+            "median": 596479.0,
+            "p99": 1842457
+          },
+          "Fragment": {
+            "mean": 7294639.1625,
+            "median": 7036022.0,
+            "p99": 11082042
+          }
+        },
+        "matched_completion_span_ns": 6694839875
+      }
+    }
+  }
+}

@@ -1,0 +1,149 @@
+diff --git a/src/jit.c b/src/jit.c
+index 193153d..8cd1264 100644
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -849,6 +849,7 @@
+ #include "ocerz/tcache.h"
+ #include "ocerz/x87.h"
+ #include "ocerz/m32.h"
++#include "ocerz/m32_wmgl.h"
+ 
+ #include <sys/mman.h>
+ #include <dispatch/dispatch.h>
+@@ -2321,6 +2322,41 @@ void ocerz_jit_thread_restore(uint64_t mark)
+     __atomic_store_n(&t->frames, (int)(mark >> 32), __ATOMIC_SEQ_CST);
+ }
+ 
++enum { SCENE_COMMIT_RETURN = 0x61c487 };
++static pthread_once_t scene_commit_once = PTHREAD_ONCE_INIT;
++static int scene_commit_mode = -1;
++
++static void scene_commit_init(void)
++{
++    const char *mode = getenv("OCERZ_M32_SCENE_COMMIT");
++    if (mode && (strcmp(mode, "0") == 0 || strcmp(mode, "1") == 0))
++        scene_commit_mode = mode[0] - '0';
++}
++
++static int scene_commit_snapshot(void *unused)
++{
++    /* The call into scene preparation and the original next guest call. */
++    static const uint8_t fingerprint[] = {0xe8, 0x29, 0x59, 0x10, 0x00,
++                                         0xe8, 0xe4, 0x59, 0x10, 0x00};
++    const uint64_t pc = SCENE_COMMIT_RETURN - 5;
++    return ocerz_addr_readable(pc) &&
++           memcmp(ocerz_g2h(pc), fingerprint, sizeof fingerprint) == 0;
++}
++
++static int scene_commit_selected(uint64_t pc, int mode32)
++{
++    if (!mode32 || pc != SCENE_COMMIT_RETURN || !m32_headless_trial) return 0;
++    pthread_once(&scene_commit_once, scene_commit_init);
++    return scene_commit_mode >= 0;
++}
++
++static void scene_commit_before_call(const X86Insn *insn)
++{
++    if (scene_commit_selected(insn->rip, insn->mode32) && scene_commit_mode == 1 &&
++        ocerz_mem_try_snapshot(scene_commit_snapshot, NULL) == 1)
++        m32_wmgl_commit_scene();
++}
++
+ __thread int ocerz_jit_exec_state;
+ static int raid_batch_instruction(const X86Insn *insn);
+ static void raid_batch_prepare(OcerzCPU *cpu);
+@@ -2377,6 +2413,7 @@ static int jit_exec_one(struct OcerzVM *vm, OcerzCPU *cpu, const X86Insn *insn)
+         form = (uint64_t)insn->op | (uint64_t)(uint32_t)cpu->gpr[OCERZ_RAX] << 32;
+     cpu->slow_op = form;
+     if (raid_batch_instruction(insn)) raid_batch_prepare(cpu);
++    scene_commit_before_call(insn);
+     int r = ocerz_interp_exec(vm, cpu, insn);
+     cpu->slow_op = prev_op;
+     cpu->rip &= cpu->mode32 ? 0xffffffffull : ~0ull;
+@@ -26645,6 +26682,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
+     const int frame_phase_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                                   frame_phase_probe_path() != NULL;
++    const int scene_commit = !g_trap_block && tcm == OCERZ_TC_OFF &&
++                             scene_commit_selected(rip, mode32);
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -27599,6 +27638,15 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+             emit_quad_packet(&b, rip);
+         if (i == 0 && frame_phase_trace && frame_phase_probe_site(rip))
+             emit_frame_phase_probe(&b, rip);
++        if (i == 0 && scene_commit && n == 1 && insn->op == OCERZ_OP_CALL &&
++            insn->len == 5 && insn->ops[0].kind == OCERZ_OPK_IMM && insn->ops[0].imm == 0x721e70) {
++            // Both A/B modes execute this one guest call through the same
++            // state-preserving native slow path. Its guest target is kept.
++            emit_slowcall(&b, insn, exit_sites, &n_exits);
++            blk->n_slow++;
++            g_dep_slow[i] = 1;
++            continue;
++        }
+         if (i == 0 && fps_watch(rip)) {
+             g_tc_bad = 1;
+             a64_mov_imm64(&b, JT0, (uint64_t)(uintptr_t)&g_fps_frames);
+diff --git a/src/m32_wmgl.m b/src/m32_wmgl.m
+index bc3bfbc..850eb2a 100644
+--- a/src/m32_wmgl.m
++++ b/src/m32_wmgl.m
+@@ -34,6 +34,7 @@
+     void (*flush)(wmgl_surface *, unsigned, int, int, int);
+     void *(*proc)(const char *);
+     int (*array_buffer_binding)(unsigned *);
++    unsigned (*commit_scene)(void);
+     void (*set_guest_pool_active)(int);
+ } driver;
+ static int format;
+@@ -152,6 +153,19 @@ int m32_wmgl_array_buffer_binding(uint32_t *name)
+     return current && driver.array_buffer_binding && driver.array_buffer_binding(name);
+ }
+ 
++void m32_wmgl_commit_scene(void)
++{
++    if (!m32_headless_trial || !current || current->layer || current->width != 5120 ||
++        current->height != 2880 || !driver.commit_scene)
++        return;
++    @autoreleasepool {
++        const unsigned draws = driver.commit_scene();
++        const char *log = getenv("OCERZ_M32_SCENE_COMMIT_LOG");
++        if (draws && log && strcmp(log, "1") == 0)
++            fprintf(stderr, "ocerz: early scene commit draws=%u\n", draws);
++    }
++}
++
+ static void initialize(void)
+ {
+     const char *name = getenv("OCERZ_WMGL_LIBRARY");
+@@ -179,6 +193,9 @@ static void initialize(void)
+     LOAD(proc, "wmgl_get_proc_address");
+ #undef LOAD
+     driver.set_guest_pool_active = (__typeof__(driver.set_guest_pool_active))dlsym(handle, "wmgl_set_guest_pool_active");
++    const char *scene_commit = getenv("OCERZ_M32_SCENE_COMMIT");
++    if (scene_commit && strcmp(scene_commit, "1") == 0)
++        driver.commit_scene = (__typeof__(driver.commit_scene))dlsym(handle, "wmgl_trial_commit_scene");
+     const char *directBinding = getenv("OCERZ_WMGL_ARRAY_BINDING");
+     if (directBinding && !strcmp(directBinding, "1"))
+         driver.array_buffer_binding = (__typeof__(driver.array_buffer_binding))dlsym(handle, "wmgl_array_buffer_binding");
+diff --git a/include/ocerz/m32_wmgl.h b/include/ocerz/m32_wmgl.h
+index 2373a5a..6183dad 100644
+--- a/include/ocerz/m32_wmgl.h
++++ b/include/ocerz/m32_wmgl.h
+@@ -21,6 +21,7 @@ void m32_wmgl_guest_pool_open(void *pool);
+ uint32_t m32_wmgl_guest_buffer(const void *host, size_t size);
+ int m32_wmgl_guest_storage_enabled(void);
+ int m32_wmgl_array_buffer_binding(uint32_t *name);
++void m32_wmgl_commit_scene(void);
+ #else
+ static inline int m32_wmgl_symbol(const char *name, void **address) { return 0; }
+ static inline int m32_wmgl_create(void *agl, void *share) { return 1; }
+@@ -35,6 +36,7 @@ static inline void m32_wmgl_guest_pool_open(void *pool) {}
+ static inline uint32_t m32_wmgl_guest_buffer(const void *host, size_t size) { return 0; }
+ static inline int m32_wmgl_guest_storage_enabled(void) { return 0; }
+ static inline int m32_wmgl_array_buffer_binding(uint32_t *name) { return 0; }
++static inline void m32_wmgl_commit_scene(void) {}
+ #endif
+ 
+ #endif

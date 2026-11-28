@@ -1,0 +1,127 @@
+diff --git a/src/core/driver.mm b/src/core/driver.mm
+index a56c675..f7fc1b5 100644
+--- a/src/core/driver.mm
++++ b/src/core/driver.mm
+@@ -380,6 +380,28 @@ WMGL_EXPORT int wmgl_make_current(wmgl_context* handle, wmgl_surface* draw, wmgl
+ 
+ WMGL_EXPORT void* wmgl_get_proc_address(const char* name) { return lookupProc(name); }
+ 
++// Private benchmark entry point called on the guest's OpenGL thread at
++// the original scene return. Submit once using the ordinary store policy.
++WMGL_EXPORT unsigned wmgl_trial_commit_scene() {
++    Context* ctx = currentContext();
++    if (!ctx) return 0;
++    ShareLock lock(*ctx);
++    Surface* surface = ctx->drawSurface();
++    if (!surface || surface->isWindow() || ctx->state.drawFramebuffer ||
++        (ctx->immediate && ctx->immediate->active))
++        return 0;
++    auto& stream = ctx->stream();
++    const auto& target = stream.currentTarget();
++    if (!stream.currentRender() || !stream.hasDraws() || stream.hasDrawSubmissionThisFrame() ||
++        stream.visibilityWanted() || target.width != 5120 || target.height != 2880 ||
++        target.samples != 4 || !target.colorResolve || !target.depth.texture || !target.stencil.texture)
++        return 0;
++    const unsigned draws = stream.drawsSinceCommit();
++    if (draws < 64) return 0;
++    stream.flush(true);
++    return draws;
++}
++
+ WMGL_EXPORT int wmgl_array_buffer_binding(unsigned int* name) {
+     Context* ctx = currentContext();
+     if (!ctx || !name || g_traceCalls || g_captureCalls || stats::g_enabled) return 0;
+diff --git a/include/winemetalgl/driver.h b/include/winemetalgl/driver.h
+index 64860b0..ac091ee 100644
+--- a/include/winemetalgl/driver.h
++++ b/include/winemetalgl/driver.h
+@@ -85,6 +85,7 @@ void *wmgl_get_proc_address(const char *name);
+ /* Try to read the current GL_ARRAY_BUFFER binding, including a zero name.
+  * On failure the caller must use the normal GL query. */
+ int wmgl_array_buffer_binding(unsigned int *name);
++unsigned int wmgl_trial_commit_scene(void);
+ 
+ /* Renderer information for WGL_WINE_query_renderer. */
+ const char *wmgl_renderer_string(void);
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+index fbc774d..0cae4a0 100644
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -2,6 +2,7 @@
+ // issue #25): drawn through their GLSL translation, alone and with
+ // fixed-function code for the other stage.
+ 
++#include <cstdlib>
+ #include <cstring>
+ #include <limits>
+ #include <string>
+@@ -121,6 +122,69 @@ const char kVp[] =
+     }                                                 \
+     static void name##_body()
+ 
++TEST(arb_native_5k_scene_commit_preserves_color_depth_stencil) {
++    constexpr int width = 5120, height = 2880;
++    gpu::Fixture fixture(width, height, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    identity();
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK_EQ(samples, 4);
++
++    const auto rectangle = [](float left, float right, float bottom, float top, float depth) {
++        glBegin(GL_QUADS);
++        glVertex3f(left, bottom, depth);
++        glVertex3f(right, bottom, depth);
++        glVertex3f(right, top, depth);
++        glVertex3f(left, top, depth);
++        glEnd();
++    };
++    const char* mode = std::getenv("WMGL_TEST_SCENE_COMMIT");
++    const bool split = mode && std::strcmp(mode, "1") == 0;
++    CHECK_EQ(wmgl_trial_commit_scene(), 0u);
++    glClearColor(0, 0, 0, 1);
++    glClearStencil(0);
++    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
++    glEnable(GL_DEPTH_TEST);
++    glDepthFunc(GL_LEQUAL);
++    glEnable(GL_STENCIL_TEST);
++    glStencilMask(0xff);
++    glStencilFunc(GL_ALWAYS, 7, 0xff);
++    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
++    glColor4f(0, 0, 1, 1);
++    rectangle(-1.0f, 0.00018f, -1.0f, 1.0f, 0.0f);
++    for (int i = 0; i < 63; ++i)
++        rectangle(-0.99f, -0.985f, -0.99f, -0.985f, 0.0f);
++
++    if (split) {
++        CHECK_EQ(wmgl_trial_commit_scene(), 64u);
++        CHECK_EQ(wmgl_trial_commit_scene(), 0u);
++    }
++
++    glDepthFunc(GL_LESS);
++    glDepthMask(GL_FALSE);
++    glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
++    glColor4f(1, 0, 0, 1);
++    rectangle(-1.0f, 1.0f, -1.0f, 1.0f, 0.5f);
++    glStencilFunc(GL_EQUAL, 7, 0xff);
++    glEnable(GL_BLEND);
++    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    glColor4f(0, 1, 0, 0.5f);
++    rectangle(-1.0f, 1.0f, -1.0f, 1.0f, -0.5f);
++
++    const uint8_t mixed[] = {0, 128, 127, 191};
++    CHECK(pixel(100, 100, mixed, 1));
++    CHECK(pixel(4000, 100, kRed, 0));
++    const auto rgba = gpu::readRGBA8(0, 0, width, height);
++    CHECK_EQ(rgba.size(), size_t(width) * height * 4);
++    uint64_t hash = UINT64_C(0xcbf29ce484222325);
++    for (uint8_t value : rgba) hash = (hash ^ value) * UINT64_C(0x100000001b3);
++    std::printf("Scene split 5K RGBA FNV-1a %016llx\n", static_cast<unsigned long long>(hash));
++    CHECK_GL();
++}
++
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {
+     gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
+     CHECK(fixture.ok);
