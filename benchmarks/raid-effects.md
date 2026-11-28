@@ -3640,6 +3640,33 @@ Throughput changed by **−0.28** and **−0.08 FPS**, within the **1.00 FPS** c
 
 The paired post-window traces matched **617** control and **628** candidate outputs within **42 ns**. Median fragment activity per completion gap was **6.86 ms** at reference and **7.02 ms** with the candidate. Median total client GPU activity was **7.83** and **8.03 ms**. Keep the original renderer as the performance reference. The next experiment should address overdraw at pass scale. [Exact fixture checks, paired timings and GPU stages](results/raid-native-5k-alpha-zero-tap-ab.json)
 
+### Replay opaque depth across compatible blended draws
+
+Apply `patches/winemetalgl-pass-visibility-trial.patch` after the earlier contiguous opaque prepass patch. Build one ARM64 PGO library for modes 0 and 1 of `WINEMETALGL_PASS_VISIBILITY`. Keep queued encoding, deferred pass finalization, position invariance and the selected color-only MSAA policy. The renderer starts a bounded replay group at a read-only blended draw. It can write the depth of later compatible opaque draws before issuing all original color draws in order.
+
+A later opaque draw can hide an earlier fragment in a sample. If a nearer intervening depth writer stops the later draw, that writer must replace the sample's full RGBA independently of its previous value. Read-only blending and depth writers with a verified zero destination blend term can stay in the group. A color-dependent or partial depth writer, a query, writable shader resources, an unknown encoder command or incompatible sample or depth state ends the group. The earlier path also handles unverifiable state and groups below either replay threshold. The depth pass reuses each selected draw's vertex function and geometry. [Apple tile-based rendering guidance](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering)
+
+Take the effective Metal states from the verified ARB texture audit archive. The **905** draws in the main encoder contain **428** potential occluders, **292** read-only blended draws and **109** color-dependent depth writers. The largest compatible span covers draws **198–569**. Starting at its first read-only blended draw gives up to **57** blended draws crossed and **236** later occluders to replay before runtime checks. After the last possible occluder, **235** read-only blended draws and **99** color-dependent depth writers remain outside this opportunity.
+
+Run the full GPU suite in both modes. Run the focused `arb_pass_visibility_preserves_blended_depth_and_msaa_color` test with `WINEMETALGL_PASS_VISIBILITY_LOG=1`. Its complete RGBA comparisons cover an exact 4× MSAA edge, equal-depth geometry, alpha rejection, a destination-independent depth writer and the fallback at a nearer color-dependent depth writer. Both modes passed **346** tests. The enabled test replayed **13** depth draws across **54** read-only blended draws and matched both control readbacks.
+
+Save a 25-second native 5K diagnostic under `native-5k-pass-visibility-5k-diagnostic` with logging enabled. After the verified raid viewport marker, the diagnostic logged **6,662** encoder replays with medians of **244** replayed depth draws and **56** crossed blended draws. Run four warmed 60-second captures under `native-5k-pass-visibility-5k-ORDER-MODE` in modes 0, 1, 1, 0. Keep diagnostic logging off for the timing windows and save the process mode in `pass-visibility-mode.txt`. Retain the same signed runtime, 2048-draw budget, native 5120 × 2880, 4× MSAA, maximum supported quality, VSync off and all 26 cast timing rows. Attach a six-second Metal System Trace after the third and fourth timing windows.
+
+| Pass order | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original draw sequence | 99.93 | 13.15 ms |
+| Replay opaque depth across blends | 99.87 | 13.25 ms |
+
+The paired throughput changes were **+0.12** and **−0.23 FPS**, within the **0.45 FPS** control repeat spread. P99 increased by **0.060** and **0.136 ms**. The timed windows verified **23,979** consecutive GPU completions across their respective launches. All four full-size game readbacks show the saved camera and overlapping spell effects. They catch different animation phases, so the byte comparison comes from the controlled 4× MSAA tests.
+
+The paired post-window traces matched **624** control and **619** candidate completions within **42 ns**. Median fragment activity per gap changed from **6.81 to 6.90 ms**, while vertex activity rose from **0.58 to 0.71 ms**. Keep the original renderer as the performance reference. The **235** read-only blended draws after the last potential occluder include **104** using the single-texture ARB shader and **131** using the two-texture shader. A future visibility experiment should establish how much of that coverage can be eliminated before fragment shading while preserving filtering and 4× MSAA. [Capture coverage, renderer checks and paired measurements](results/raid-native-5k-pass-visibility-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-pass-visibility.py CAPTURE_ROOT --snapshot-session SESSION_ID \
+  > CAPTURE_ROOT/pass-visibility-5k/draw-states.json
+python3 benchmarks/summarize-raid-native-5k-pass-visibility.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

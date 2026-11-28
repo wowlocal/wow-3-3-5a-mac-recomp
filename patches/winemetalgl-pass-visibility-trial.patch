@@ -1,0 +1,434 @@
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+index c56dcbe..38b5e14 100644
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -2277,20 +2277,43 @@ uint64_t triangleSubmissionBudget() {
+     return budget;
+ }
+ 
+-bool opaqueDepthProgram(Context& ctx, LinkedProgram& program, const PipelineKey& key) {
++bool replacesColor(const PipelineKey::Blend& blend) {
++    if (blend.writeMask != MTLColorWriteMaskAll) return false;
++    if (!blend.enabled) return true;
++    // These factors and a zero destination term make normalized RGBA output
++    // independent of color already in the attachment.
++    const auto independent = [](uint8_t factor) {
++        return factor == MTLBlendFactorZero || factor == MTLBlendFactorOne ||
++               factor == MTLBlendFactorSourceAlpha || factor == MTLBlendFactorOneMinusSourceAlpha;
++    };
++    return blend.dstRGB == MTLBlendFactorZero && blend.dstAlpha == MTLBlendFactorZero &&
++           blend.opRGB == MTLBlendOperationAdd && blend.opAlpha == MTLBlendOperationAdd &&
++           independent(blend.srcRGB) && independent(blend.srcAlpha);
++}
++
++DepthReplayRole depthReplayRole(Context& ctx, LinkedProgram& program, const PipelineKey& key,
++                                GLenum mode) {
+     const auto& st = ctx.state;
+-    if (st.drawFramebuffer || !st.depthTest || !st.depthMask || st.depthFunc != GL_LEQUAL ||
+-        st.stencilTest || st.blendEnable || (st.fixed.alphaTest && st.fixed.alphaFunc != GL_ALWAYS) ||
+-        !st.fixed.fragmentProgram || !compat::arbProgramsEnabled(ctx) ||
+-        !key.depthFormat || !key.colorFormats[0] || key.blend[0].writeMask != MTLColorWriteMaskAll ||
++    if (st.drawFramebuffer || !st.depthTest || st.depthFunc != GL_LEQUAL || st.stencilTest ||
++        !key.depthFormat || key.colorFormats[0] != MTLPixelFormatRGBA8Unorm ||
+         key.sampleMask || key.sampleShading || key.ignoreSampleMask || key.alphaToCoverage || key.alphaToOne ||
+-        key.logicOp || key.countFragments || key.cull || key.borders[1] || key.geometryPass ||
+-        key.tessellation || !key.rasterization || program.link.xfbVertexCapture ||
+-        std::any_of(std::begin(st.activeQueries), std::end(st.activeQueries), [](const auto& q) { return bool(q); }))
+-        return false;
++        key.logicOp || key.countFragments || key.geometryPass || key.tessellation ||
++        !key.rasterization || program.link.xfbVertexCapture ||
++        std::any_of(std::begin(st.activeQueries), std::end(st.activeQueries), [](const auto& q) { return bool(q); }) ||
++        !program.canReplayOpaqueDepth())
++        return DepthReplayRole::Barrier;
++    // A closer color-dependent depth writer could stop a future occluder
++    // from replacing the color of fragments that the early depth suppressed.
++    if (!st.depthMask)
++        return key.blend[0].enabled ? DepthReplayRole::ReadOnlyBlend : DepthReplayRole::Compatible;
++    if (!replacesColor(key.blend[0])) return DepthReplayRole::Barrier;
++    if (mode != GL_TRIANGLES || key.blend[0].enabled || key.cull || key.borders[1] ||
++        (st.fixed.alphaTest && st.fixed.alphaFunc != GL_ALWAYS) ||
++        !st.fixed.fragmentProgram || !compat::arbProgramsEnabled(ctx))
++        return DepthReplayRole::Compatible;
+     const auto& arb = compat::arbBound(ctx, 1).parsed;
+-    return arb && !arb->kills && !arb->depthWritten && arb->colorOutputs == 1 &&
+-           program.canReplayOpaqueDepth();
++    return arb && !arb->kills && !arb->depthWritten && arb->colorOutputs == 1
++               ? DepthReplayRole::Occluder : DepthReplayRole::Compatible;
+ }
+ }  // namespace
+ 
+@@ -2354,8 +2377,10 @@ bool opaqueDepthProgram(Context& ctx, LinkedProgram& program, const PipelineKey&
+     }
+     if (!pipeline) return false;
+     id<MTLRenderPipelineState> depthPipeline = nil;
+-    if (opaqueDepthPrepassEnabled() && !indirect && mode == GL_TRIANGLES &&
+-        ffProgram_ && ffProgram_->linked.get() == &program && opaqueDepthProgram(ctx_, program, key)) {
++    DepthReplayRole depthRole = DepthReplayRole::Barrier;
++    if (opaqueDepthPrepassEnabled() && !indirect && ffProgram_ && ffProgram_->linked.get() == &program)
++        depthRole = depthReplayRole(ctx_, program, key, mode);
++    if (depthRole == DepthReplayRole::Occluder) {
+         PipelineKey depthKey = key;
+         depthKey.opaqueDepthOnly = 1;
+         if (std::memcmp(&depthKey, &lastOpaqueDepthKey_, sizeof(depthKey)) != 0) {
+@@ -2365,6 +2390,7 @@ bool opaqueDepthProgram(Context& ctx, LinkedProgram& program, const PipelineKey&
+                 std::fputs("winemetalgl: opaque depth pipeline unavailable\n", stderr);
+         }
+         depthPipeline = lastOpaqueDepthPipeline_;
++        if (!depthPipeline) depthRole = DepthReplayRole::Compatible;
+     }
+     {
+         // The pipeline the encoder has (encoderState_ is valid while only
+@@ -2447,7 +2473,7 @@ bool opaqueDepthProgram(Context& ctx, LinkedProgram& program, const PipelineKey&
+         // from the draw's first vertex.
+         if (const IndexPattern* pattern = indexPattern(mode, rotate, count)) {
+             if (pattern->count) {
+-                if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
++                if (depthRole != DepthReplayRole::Barrier) armDepthReplayDraw(encoder, depthRole, depthPipeline);
+                 [encoder drawIndexedPrimitives:native indexCount:pattern->count indexType:MTLIndexTypeUInt32
+                                    indexBuffer:pattern->buffer indexBufferOffset:0
+                                  instanceCount:std::max(1, instances) baseVertex:first - rebase
+@@ -2471,17 +2497,17 @@ bool opaqueDepthProgram(Context& ctx, LinkedProgram& program, const PipelineKey&
+         if (out.empty()) return true;
+         TransientAllocation alloc = transient_.allocate(out.size() * 4, serial, 4);
+         std::memcpy(alloc.data, out.data(), out.size() * 4);
+-        if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
++        if (depthRole != DepthReplayRole::Barrier) armDepthReplayDraw(encoder, depthRole, depthPipeline);
+         [encoder drawIndexedPrimitives:native indexCount:out.size() indexType:MTLIndexTypeUInt32
+                            indexBuffer:alloc.buffer indexBufferOffset:alloc.offset instanceCount:std::max(1, instances)
+                             baseVertex:indexData && !offsetIndices ? baseVertex - rebase : 0 baseInstance:baseInstance_];
+     } else if (indexBuffer) {
+-        if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
++        if (depthRole != DepthReplayRole::Barrier) armDepthReplayDraw(encoder, depthRole, depthPipeline);
+         [encoder drawIndexedPrimitives:native indexCount:static_cast<NSUInteger>(count) indexType:indexType
+                            indexBuffer:indexBuffer indexBufferOffset:indexOffset instanceCount:std::max(1, instances)
+                             baseVertex:baseVertex - rebase baseInstance:baseInstance_];
+     } else {
+-        if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
++        if (depthRole != DepthReplayRole::Barrier) armDepthReplayDraw(encoder, depthRole, depthPipeline);
+         [encoder drawPrimitives:native vertexStart:static_cast<NSUInteger>(first - rebase)
+                     vertexCount:static_cast<NSUInteger>(count) instanceCount:std::max(1, instances)
+                    baseInstance:baseInstance_];
+diff --git a/src/core/metal/queued_render_encoder.h b/src/core/metal/queued_render_encoder.h
+index d85a8b6..38d7da6 100644
+--- a/src/core/metal/queued_render_encoder.h
++++ b/src/core/metal/queued_render_encoder.h
+@@ -2,13 +2,16 @@
+ 
+ #import <Metal/Metal.h>
+ #include <dispatch/dispatch.h>
++#include <cstdint>
+ 
+ namespace wmgl {
+ 
+ bool queuedRenderEnabled();
+ bool deferredRenderEndEnabled();
+ bool opaqueDepthPrepassEnabled();
+-void armOpaqueDepthDraw(id<MTLRenderCommandEncoder> encoder, id<MTLRenderPipelineState> pipeline);
++enum class DepthReplayRole : uint8_t { Barrier, Compatible, ReadOnlyBlend, Occluder };
++void armDepthReplayDraw(id<MTLRenderCommandEncoder> encoder, DepthReplayRole role,
++                        id<MTLRenderPipelineState> pipeline);
+ id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder,
+                                                      dispatch_queue_t queue, bool depthPrepassTarget);
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder);
+diff --git a/src/core/metal/queued_render_encoder.mm b/src/core/metal/queued_render_encoder.mm
+index 8fa2a73..7b7eec4 100644
+--- a/src/core/metal/queued_render_encoder.mm
++++ b/src/core/metal/queued_render_encoder.mm
+@@ -17,6 +17,8 @@
+ 
+ namespace {
+ 
++using wmgl::DepthReplayRole;
++
+ constexpr size_t kCommandsPerBatch = 96;
+ constexpr size_t kInitialPayloadWords = 1024;
+ constexpr size_t kReusableBatches = 16;
+@@ -42,12 +44,15 @@
+ constexpr size_t kSamplerSlot = kTextureSlot + kVertexTextureSlots;
+ constexpr size_t kPipelineSlot = kSamplerSlot + kVertexSamplerSlots;
+ constexpr size_t kRestoreSlots = kPipelineSlot + 9;
+-constexpr size_t kDepthBatchCommands = 3072;
+-constexpr size_t kDepthBatchDraws = 256;
++constexpr size_t kDepthBatchCommands = 16384;
++constexpr size_t kDepthBatchDraws = 512;
++constexpr size_t kDepthPayloadWords = (2 * 1024 * 1024) / sizeof(uint64_t);
+ constexpr size_t kDepthMinDraws = 8;
++constexpr size_t kDepthMinBlendedDraws = 8;
+ 
+ struct DepthDraw {
+     size_t command;
++    DepthReplayRole role;
+     id<MTLRenderPipelineState> pipeline;
+ };
+ 
+@@ -240,7 +245,7 @@ bool replayBarrier(const Command& c) {
+ 
+ struct ReplayBindings {
+     std::array<std::optional<SavedBinding>, kRestoreSlots> state;
+-    uint64_t groups = 0, draws = 0;
++    uint64_t groups = 0, draws = 0, blended = 0, unrestorable = 0;
+ 
+     void remember(const Batch& batch, const Command& c) {
+         const int slot = replaySlot(c);
+@@ -271,7 +276,7 @@ void remember(const Batch& batch, const Command& c) {
+ 
+ bool depthReplayLog() {
+     static const bool enabled = [] {
+-        const char* value = std::getenv("WINEMETALGL_OPAQUE_PREPASS_LOG");
++        const char* value = std::getenv("WINEMETALGL_PASS_VISIBILITY_LOG");
+         return value && std::strcmp(value, "1") == 0;
+     }();
+     return enabled;
+@@ -292,7 +297,16 @@ void issueOriginal(Batch& batch, size_t first, size_t end) {
+ }
+ 
+ void issueDepthGroup(Batch& batch, size_t first, size_t firstDraw, size_t endDraw) {
+-    if (endDraw - firstDraw < kDepthMinDraws) return;
++    // Ignore the trailing read-only effects. No later eligible geometry
++    // can hide work there, and each replay draw adds vertex work.
++    while (endDraw > firstDraw && batch.depthDraws[endDraw - 1].role != DepthReplayRole::Occluder)
++        --endDraw;
++    size_t occluders = 0, blendDraws = 0;
++    for (size_t i = firstDraw; i < endDraw; ++i) {
++        occluders += batch.depthDraws[i].role == DepthReplayRole::Occluder;
++        blendDraws += batch.depthDraws[i].role == DepthReplayRole::ReadOnlyBlend;
++    }
++    if (occluders < kDepthMinDraws || blendDraws < kDepthMinBlendedDraws) return;
+     const size_t firstRaster = batch.depthDraws[firstDraw].command;
+     const size_t afterLast = batch.depthDraws[endDraw - 1].command + 1;
+     auto& replay = *batch.replay;
+@@ -307,8 +321,12 @@ void issueDepthGroup(Batch& batch, size_t first, size_t firstDraw, size_t endDra
+         touched.set(slot);
+     }
+     touched.set(kPipelineSlot);
+-    for (size_t slot = 0; slot < touched.size(); ++slot)
+-        if (touched[slot] && !setBeforeFirst[slot] && !replay.state[slot]) return;
++    for (size_t slot = kPipelineSlot; slot < touched.size(); ++slot) {
++        if (touched[slot] && !setBeforeFirst[slot] && !replay.state[slot]) {
++            if (depthReplayLog()) ++replay.unrestorable;
++            return;
++        }
++    }
+ 
+     // The color pass keeps its original shaders and state. Skip fragment
+     // bindings here so their prior values are still intact on that pass.
+@@ -318,6 +336,7 @@ void issueDepthGroup(Batch& batch, size_t first, size_t firstDraw, size_t endDra
+         const auto& c = batch.commands[i];
+         if (isDraw(c)) {
+             id<MTLRenderPipelineState> next = batch.depthDraws[draw++].pipeline;
++            if (!next) continue;
+             if (next != depthPipeline) {
+                 [batch.encoder setRenderPipelineState:next];
+                 depthPipeline = next;
+@@ -330,14 +349,22 @@ void issueDepthGroup(Batch& batch, size_t first, size_t firstDraw, size_t endDra
+         issueCommand(batch.encoder, c, batch.payload.data(), batch.viewports.data(), batch.scissors.data());
+     }
+     for (size_t slot = 0; slot < touched.size(); ++slot) {
+-        if (touched[slot] && !setBeforeFirst[slot]) {
+-            const auto& saved = *replay.state[slot];
+-            issueCommand(batch.encoder, saved.command, saved.words.data(), saved.views.data(), saved.scissors.data());
++        if (!touched[slot] || setBeforeFirst[slot]) continue;
++        const auto& saved = replay.state[slot];
++        if (saved) {
++            issueCommand(batch.encoder, saved->command, saved->words.data(), saved->views.data(), saved->scissors.data());
++        } else if (slot < kTextureSlot) {
++            [batch.encoder setVertexBuffer:nil offset:0 atIndex:slot];
++        } else if (slot < kSamplerSlot) {
++            [batch.encoder setVertexTexture:nil atIndex:slot - kTextureSlot];
++        } else {
++            [batch.encoder setVertexSamplerState:nil atIndex:slot - kSamplerSlot];
+         }
+     }
+     if (depthReplayLog()) {
+         ++replay.groups;
+-        replay.draws += endDraw - firstDraw;
++        replay.draws += occluders;
++        replay.blended += blendDraws;
+     }
+ }
+ 
+@@ -387,7 +414,7 @@ @interface WMGLQueuedRenderEncoder : NSProxy
+ - (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue
+                     depthPrepass:(BOOL)depthPrepass;
+ - (dispatch_block_t)deferredEndEncoding;
+-- (void)armOpaqueDepth:(id<MTLRenderPipelineState>)pipeline;
++- (void)armDepthReplay:(DepthReplayRole)role pipeline:(id<MTLRenderPipelineState>)pipeline;
+ @end
+ 
+ @implementation WMGLQueuedRenderEncoder {
+@@ -397,6 +424,7 @@ @implementation WMGLQueuedRenderEncoder {
+     BatchPtr pending_;
+     std::shared_ptr<ReplayBindings> replay_;
+     id<MTLRenderPipelineState> armedDepth_;
++    DepthReplayRole armedRole_;
+     bool canReplay_;
+     FILE* log_;
+     size_t batches_, commands_, bytes_, synchronous_, reused_, unpooled_;
+@@ -413,8 +441,10 @@ - (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(disp
+     return self;
+ }
+ 
+-- (void)armOpaqueDepth:(id<MTLRenderPipelineState>)pipeline {
+-    if (canReplay_) armedDepth_ = pipeline;
++- (void)armDepthReplay:(DepthReplayRole)role pipeline:(id<MTLRenderPipelineState>)pipeline {
++    if (!canReplay_) return;
++    armedRole_ = role;
++    armedDepth_ = pipeline;
+ }
+ 
+ - (void)accountPending {
+@@ -446,14 +476,20 @@ - (void)flushPending {
+ - (void)record:(Command)command {
+     auto& batch = [self batch];
+     const bool draws = canReplay_ && isDraw(command);
+-    const bool marked = draws && armedDepth_;
+-    if (marked) batch.depthDraws.push_back({batch.commands.size(), armedDepth_});
+-    if (draws) armedDepth_ = nil;
++    const bool active = !batch.depthDraws.empty();
++    const bool marked = draws && armedRole_ != DepthReplayRole::Barrier &&
++                        (active || armedRole_ == DepthReplayRole::ReadOnlyBlend);
++    if (marked) batch.depthDraws.push_back({batch.commands.size(), armedRole_, armedDepth_});
++    if (draws) {
++        armedRole_ = DepthReplayRole::Barrier;
++        armedDepth_ = nil;
++    }
++    const bool barrier = active && ((draws && !marked) || replayBarrier(command));
+     batch.commands.push_back(std::move(command));
+     if (batch.depthDraws.empty()) {
+-        if (batch.commands.size() == kCommandsPerBatch) [self flushPending];
+-    } else if ((draws && !marked) || batch.commands.size() >= kDepthBatchCommands ||
+-               batch.depthDraws.size() >= kDepthBatchDraws) {
++        if (batch.commands.size() >= kCommandsPerBatch) [self flushPending];
++    } else if (barrier || batch.commands.size() >= kDepthBatchCommands ||
++               batch.depthDraws.size() >= kDepthBatchDraws || batch.payload.size() >= kDepthPayloadWords) {
+         [self flushPending];
+     }
+ }
+@@ -483,9 +519,10 @@ - (void)endEncoding {
+ }
+ 
+ - (void)reportDepthReplay {
+-    if (replay_ && replay_->groups)
+-        std::fprintf(stderr, "winemetalgl: opaque depth prepass groups=%llu draws=%llu\n",
+-                     static_cast<unsigned long long>(replay_->groups), static_cast<unsigned long long>(replay_->draws));
++    if (replay_ && (replay_->groups || replay_->unrestorable))
++        std::fprintf(stderr, "winemetalgl: pass visibility groups=%llu occluders=%llu blended=%llu unrestorable=%llu\n",
++                     static_cast<unsigned long long>(replay_->groups), static_cast<unsigned long long>(replay_->draws),
++                     static_cast<unsigned long long>(replay_->blended), static_cast<unsigned long long>(replay_->unrestorable));
+ }
+ 
+ - (void)reportEncoding {
+@@ -631,7 +668,7 @@ bool deferredRenderEndEnabled() {
+ 
+ bool opaqueDepthPrepassEnabled() {
+     static const bool enabled = [] {
+-        const char* value = std::getenv("WINEMETALGL_OPAQUE_PREPASS");
++        const char* value = std::getenv("WINEMETALGL_PASS_VISIBILITY");
+         return value && std::strcmp(value, "1") == 0 && queuedRenderEnabled();
+     }();
+     return enabled;
+@@ -643,9 +680,10 @@ bool opaqueDepthPrepassEnabled() {
+                                                         depthPrepass:(depthPrepassTarget && opaqueDepthPrepassEnabled())];
+ }
+ 
+-void armOpaqueDepthDraw(id<MTLRenderCommandEncoder> encoder, id<MTLRenderPipelineState> pipeline) {
++void armDepthReplayDraw(id<MTLRenderCommandEncoder> encoder, DepthReplayRole role,
++                        id<MTLRenderPipelineState> pipeline) {
+     if (object_getClass(encoder) == [WMGLQueuedRenderEncoder class])
+-        [(WMGLQueuedRenderEncoder*)encoder armOpaqueDepth:pipeline];
++        [(WMGLQueuedRenderEncoder*)encoder armDepthReplay:role pipeline:pipeline];
+ }
+ 
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder) {
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+index 20a01eb..4f172f9 100644
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -195,6 +195,87 @@ TEST(arb_opaque_prepass_keeps_color_order_and_depth) {
+     CHECK_GL();
+ }
+ 
++TEST(arb_pass_visibility_preserves_blended_depth_and_msaa_color) {
++    gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    identity();
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK_EQ(samples, 4);
++    load(GL_FRAGMENT_PROGRAM_ARB, "!!ARBfp1.0\nMOV result.color, fragment.color;\nEND\n");
++    glEnable(GL_FRAGMENT_PROGRAM_ARB);
++    glEnableClientState(GL_VERTEX_ARRAY);
++    glEnable(GL_DEPTH_TEST);
++    glDepthFunc(GL_LEQUAL);
++    const auto draw = [](float z, float r, float g, float b, float a, float right = 1) {
++        const GLfloat vertices[] = {-1, -1, z, right, -1, z, -1, 1, z,
++                                    -1, 1, z, right, -1, z, right, 1, z};
++        glVertexPointer(3, GL_FLOAT, 0, vertices);
++        glColor4f(r, g, b, a);
++        glDrawArrays(GL_TRIANGLES, 0, 6);
++    };
++    const auto readOnlyEffects = [&](float z) {
++        glDepthMask(GL_FALSE);
++        glEnable(GL_BLEND);
++        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++        draw(z, 1, 0, 0, 1);
++        for (int i = 0; i < 53; ++i) draw(z, 1, 1, 1, 0);
++        glDisable(GL_BLEND);
++        glDepthMask(GL_TRUE);
++    };
++    clear();
++    draw(0.6f, 0, 0, 1, 1);
++    readOnlyEffects(0.4f);
++
++    // With a zero destination term this depth writer erases all the earlier
++    // effects in the samples where it can prevent the later occluders.
++    glEnable(GL_SCISSOR_TEST);
++    glScissor(12, 0, 10, 64);
++    glEnable(GL_BLEND);
++    glBlendFunc(GL_SRC_ALPHA, GL_ZERO);
++    draw(-0.3f, 0, 0, 1, 1);
++    glDisable(GL_BLEND);
++    glDisable(GL_SCISSOR_TEST);
++
++    // A rejected full-replacement draw must not become an occluder.
++    glEnable(GL_ALPHA_TEST);
++    glAlphaFunc(GL_GREATER, 0.5f);
++    draw(-0.7f, 1, 1, 1, 0);
++    glDisable(GL_ALPHA_TEST);
++    for (int i = 0; i < 12; ++i) draw(0.1f, 0, 1, 0, 1, 0.013f);
++    draw(0.1f, 0, 1, 0, 1, 0.013f);  // equal depth on the partial-coverage edge
++    CHECK(pixel(4, 8, kGreen, 0));
++    CHECK(pixel(16, 8, kBlue, 0));
++    CHECK(pixel(56, 8, kRed, 0));
++
++    const auto hash = [] {
++        uint8_t rgba[64 * 64 * 4];
++        glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
++        uint64_t hash = 14695981039346656037ull;
++        for (uint8_t byte : rgba) hash = (hash ^ byte) * 1099511628211ull;
++        return hash;
++    };
++    const uint64_t compatible = hash();
++    clear();
++    draw(0.6f, 0, 0, 1, 1);
++    readOnlyEffects(0.4f);
++
++    // A color-dependent depth writer must split the group. It hides the
++    // would-be occluder but uses the red backdrop that came before it.
++    glEnable(GL_BLEND);
++    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    draw(-0.3f, 0, 0, 1, 0.5f);
++    glDisable(GL_BLEND);
++    for (int i = 0; i < 12; ++i) draw(0.1f, 0, 1, 0, 1);
++    const uint8_t purple[] = {127, 0, 128, 191};
++    CHECK(pixel(4, 8, purple, 1));
++    std::printf("Pass visibility RGBA FNV-1a %016llx %016llx\n",
++                static_cast<unsigned long long>(compatible), static_cast<unsigned long long>(hash()));
++    CHECK_GL();
++}
++
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {
+     gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
+     CHECK(fixture.ok);

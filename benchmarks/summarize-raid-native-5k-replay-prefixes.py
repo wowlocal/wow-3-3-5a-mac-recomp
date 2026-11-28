@@ -38,16 +38,17 @@ def json_records(text):
         text = text[end:]
 
 
-def snapshot_draw_states(case, session):
+def snapshot_draw_states(case, session, main_draws=939):
     """Save the pipeline and depth state for every draw in the measured encoder."""
     base = ["gpudebug", "--json", "-s", str(session)]
     status = subprocess.check_output(["gpudebug", "-s", str(session), "-c", "status"], text=True)
-    if str((case / "raid-frame.gputrace").resolve()) not in status or "1037 draw calls" not in status:
-        raise ValueError("The Metal debugger session is not inspecting the verified raid frame")
     _, _, _, labels = CAPTURE["read_capture_log"](case / "client.log")
+    if (str((case / "raid-frame.gputrace").resolve()) not in status
+            or f"{len(labels)} draw calls" not in status or len(labels) < main_draws):
+        raise ValueError("The Metal debugger session is not inspecting the verified raid frame")
     draws, pipelines, depths = [], {}, {}
-    for first in range(0, 939, 32):
-        indexes = range(first, min(first + 32, 939))
+    for first in range(0, main_draws, 32):
+        indexes = range(first, min(first + 32, main_draws))
         commands = base + [argument for index in indexes for argument in (
             "-c", f"go /commands/cb1/re0/draw{index}", "-c", "info", "-c", "info pipeline",
         )]
@@ -62,7 +63,8 @@ def snapshot_draw_states(case, session):
                 raise ValueError("A pipeline descriptor differs between archived draws")
             depth = re.match(r"@dss\d+", state["Depth stencil state"])[0]
             depths.setdefault(depth, None)
-            draws.append({"draw": index, "shader_label": labels[index], "pipeline": name, "depth_state": depth})
+            draws.append({"draw": index, "shader_label": labels[index], "pipeline": name, "depth_state": depth,
+                          "geometry": state.get("indexCount", state.get("vertexCount"))})
     for depth in depths:
         records = json_records(subprocess.check_output(base + ["-c", f"info {depth}"], text=True))
         depths[depth] = next(row for row in records if "depthCompareFunction" in row)
