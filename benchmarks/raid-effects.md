@@ -3507,3 +3507,30 @@ xcrun xctrace export --input CAPTURE/cpu.trace --output CAPTURE/time-profile.xml
   --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]'
 python3 benchmarks/summarize-raid-native-5k-bounds-stage.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```
+
+### Emit the bounds loop directly in AArchX
+
+Apply `patches/aarchx-m32-raid-bounds-inline-trial.patch` to the original native 5K reference runtime. Keep the selected renderer and the translation cache off. Save the general i386 test results in `bounds-inline-5k/general.log`. The trial identifies the original 168-byte routine at `0x740d50` and lowers the loop beginning at `0x740d73` for the verified caller at `0x702cbf`.
+
+The emitted guards require the active game stack layout, a single guest page containing all the inputs and outputs, zeroed accumulators, the tested floating-point controls and ordinary finite inputs. The vector lanes preserve each coordinate's addition order. The generated code restores the original loop's live outputs and branches to its epilogue. Its arithmetic uses the same host floating-point registers as the translated routine. The original loop handles inputs outside the guards.
+
+Set `OCERZ_M32_BOUNDS_INLINE=2` for `native-5k-bounds-inline-compare`. The diagnostic samples one eligible entry in 64, executes the emitted instructions, records the result and restores the original inputs and registers before running the original loop. It compares the six bounds, the modified stack word, all captured integer and XMM registers, MXCSR and FPSR. The first trial lost the comparison function's return register when reloading the guest base. The corrected diagnostic preserves that return value before reloading the base. Save the two raw-uptime-bracketed counter observations in `comparison-gate.json` inside a verified 25-second native 5K window.
+
+For timing, record four warmed 60-second windows in modes 0, 1, 1, 0 under `native-5k-bounds-inline-ORDER-MODE`. Mode 1 enables the generated in-line loop and mode 0 uses the original translation. Save the process mode and cache setting in `bounds-inline-mode.txt`. Use the same signed candidate binary in both modes, with the selected color-only 4× MSAA renderer, budget 2048, native 5120 × 2880, maximum supported quality, VSync off and all 26 cast timing rows. Record the restored original runtime hashes in `bounds-inline-5k/restored-runtime.json`.
+
+The diagnostic verified **2,412** consecutive 5K outputs. The counter readings bracketed **381** outputs and advanced by **45,056** exact matches and **2,883,584** eligible entries. The final periodic row reported **856,064** comparisons with zero mismatches. The build passed **812** general i386 checks.
+
+| Bounds loop | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original translation | 100.01 | 13.12 ms |
+| Generated vector loop | 98.75 | 13.35 ms |
+
+The two pairs lost **0.87** and **1.65 FPS** and p99 increased **0.299** and **0.173 ms**. The four windows verified **23,855** consecutive completions across their launches. Keep the trial opt-in and restore the original signed runtime.
+
+For `native-5k-bounds-inline-emission`, use mode 1 and dump the single guest block with `OCERZ_JITDIS`, `OCERZ_JITDIS_LO=0x740d73` and `OCERZ_JITDIS_HI=0x740d74`. Record the verified 25-second 5K window, then attach Time Profiler for six seconds to the same PID. Export `time-profile.xml` and save the trace's uptime bounds and the last verified GPU output to `after-window-cpu-witness.json`. The analyzer matches sampled main-thread addresses to the emitted arithmetic and its state writes. The timed 60-second windows run with the dump and profiler disabled.
+
+The execution check verified **2,447** consecutive 5K outputs before profiling. The generated block contained **101** ARM64 words for guards and setup followed by **57** for arithmetic and state updates. The arithmetic includes six vector multiplications, six vector additions and three vector comparisons, followed by the direct branch to the original epilogue. Across **6.395 seconds** of running main-thread sample weight, **10 ms** landed in the guard and setup span and **6 ms** landed on four addresses in the arithmetic and state-update span. This confirms execution of the new body. [Native 5K inline bounds verification and timing](results/raid-native-5k-bounds-inline-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```

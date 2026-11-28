@@ -1,0 +1,423 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -19594,6 +19594,221 @@
+     QUAD_PACKET_BITS = 20, QUAD_PACKET_STRIDE = 256,
+ };
+
++enum {
++    INLINE_BOUNDS_BEGIN = 0x740d73, INLINE_BOUNDS_END = 0x740df0,
++    INLINE_MATRIX = 128, INLINE_INPUT = 164, INLINE_OUTPUT = 188,
++    INLINE_STACK_BYTES = 212,
++};
++
++extern int m32_bounds_inline_code(void);
++extern int m32_bounds_inline_witness(OcerzCPU *cpu, unsigned action);
++
++static int inline_bounds_mode(void)
++{
++    const char *value = getenv("OCERZ_M32_BOUNDS_INLINE");
++    return value && (value[0] == '1' || value[0] == '2') && !value[1] ? value[0] - '0' : 0;
++}
++
++static int inline_bounds_site(uint64_t pc, int mode)
++{
++    return pc == INLINE_BOUNDS_BEGIN || (mode == 2 && pc == INLINE_BOUNDS_END);
++}
++
++static int inline_bounds_code_ready(void)
++{
++    sigjmp_buf guard, *previous = ocerz_jit_decode_recover;
++    volatile int matches = 0;
++    if (sigsetjmp(guard, 0) == 0) {
++        ocerz_jit_decode_recover = &guard;
++        matches = m32_bounds_inline_code();
++    }
++    ocerz_jit_decode_recover = previous;
++    return matches;
++}
++
++static void emit_inline_bounds_witness(A64Buf *b, unsigned action)
++{
++    l0_flush_all(b);
++    emit_materialize(b);
++    g_ymmh_zero = 0;
++    emit_xmm_pin_spill_all(b);
++    emit_spill_pinned(b);
++    a64_mov_reg(b, 1, 0, 20);
++    a64_movz(b, 1, action, 0);
++    a64_mov_imm64(b, 16, (uintptr_t)&m32_bounds_inline_witness);
++    a64_blr(b, 16);
++    g_callout_seq++;
++    if (action == 1)
++        a64_stp_pre(b, 0, A64_ZR, 31, -16);
++    emit_fill_pinned(b);
++    emit_xmm_pin_load_all(b);
++    yc_reload_all(b);
++    emit_reload_jgb(b);
++    emit_reload_mem_base(b);
++    if (action == 1)
++        a64_ldp_post(b, JTU, A64_ZR, 31, 16);
++}
++
++static void emit_inline_bounds_inputs(A64Buf *b, int sp)
++{
++    a64_mov_reg(b, 0, JT0, sp);
++    a64_add_reg(b, 1, JTA, JGB, JT0, 0);
++    const int offsets[] = {INLINE_MATRIX, INLINE_MATRIX + 12, INLINE_MATRIX + 24,
++                           INLINE_INPUT, INLINE_INPUT + 12};
++    for (int v = 0; v < 5; v++) {
++        a64_ldur_v(b, 16, v, JTA, offsets[v]);
++        /* The fourth lane repeats the third and introduces no new FP status. */
++        a64_ins_s_s(b, v, 3, v, 2);
++    }
++}
++
++static void emit_inline_bounds_xyz(A64Buf *b, int v, int offset)
++{
++    a64_stur_v(b, 8, v, JTA, offset);
++    a64_umov_gpr(b, 4, JT0, v, 2);
++    a64_str(b, 4, JT0, JTA, offset + 8);
++}
++
++static uint32_t *emit_inline_bounds(A64Buf *b, int mode, uint32_t **epi_sites, int *n_epi)
++{
++    const int sp = pin_hreg(pin_slot(OCERZ_RSP));
++    const int bp = pin_hreg(pin_slot(OCERZ_RBP));
++    const int ax = pin_hreg(pin_slot(OCERZ_RAX)), cx = pin_hreg(pin_slot(OCERZ_RCX));
++    const int dx = pin_hreg(pin_slot(OCERZ_RDX)), bx = pin_hreg(pin_slot(OCERZ_RBX));
++    const int si = pin_hreg(pin_slot(OCERZ_RSI)), di = pin_hreg(pin_slot(OCERZ_RDI));
++    uint32_t *bail[12];
++    unsigned nbail = 0;
++
++    /* The other iterations jump here with ESI nonzero. */
++    bail[nbail++] = a64_label(b); a64_cbnz(b, 0, si, 0);
++    a64_ldr(b, 4, JT0, 20, INT_OFF);
++    bail[nbail++] = a64_label(b); a64_cbnz(b, 0, JT0, 0);
++    a64_ubfx(b, 0, JT0, sp, 0, 12);
++    a64_add_imm(b, 0, JT0, JT0, INLINE_STACK_BYTES - 1);
++    uint32_t *crosses_page = a64_label(b); a64_tbnz(b, JT0, 12, 0);
++
++    a64_mov_reg(b, 0, JT0, sp);
++    a64_add_reg(b, 1, JTA, JGB, JT0, 0);
++    a64_ldr(b, 4, JT0, JTA, 40);
++    a64_mov_imm64(b, JT1, 0x702cbf);
++    a64_eor_reg(b, 0, JT0, JT0, JT1, 0);
++    bail[nbail++] = a64_label(b); a64_cbnz(b, 0, JT0, 0);
++
++    const int reg[] = {bp, di, ax, bx};
++    const int displacement[] = {36, INLINE_INPUT, INLINE_OUTPUT, INLINE_OUTPUT + 12};
++    for (unsigned n = 0; n < sizeof reg / sizeof *reg; n++) {
++        a64_add_imm(b, 0, JT0, sp, displacement[n]);
++        a64_eor_reg(b, 0, JT0, JT0, reg[n], 0);
++        bail[nbail++] = a64_label(b); a64_cbnz(b, 0, JT0, 0);
++    }
++    a64_add_imm(b, 0, JT1, sp, 12);
++    a64_ldr(b, 4, JT0, JTA, 4);
++    a64_eor_reg(b, 0, JT0, JT0, JT1, 0);
++    for (unsigned n = 0; n < 3; n++) {
++        a64_add_imm(b, 0, JT1, sp, INLINE_MATRIX + 12 * n);
++        a64_ldr(b, 4, JT2, JTA, 12 + 4 * n);
++        a64_eor_reg(b, 0, JT2, JT2, JT1, 0);
++        a64_orr_reg(b, 0, JT0, JT0, JT2, 0);
++    }
++    bail[nbail++] = a64_label(b); a64_cbnz(b, 0, JT0, 0);
++
++    a64_ldr(b, 4, JT0, 20, (uint32_t)offsetof(OcerzCPU, mxcsr));
++    a64_ubfx(b, 0, JT0, JT0, 6, 10);
++    a64_movz(b, JT1, 0x1f80 >> 6, 0);
++    a64_eor_reg(b, 0, JT0, JT0, JT1, 0);
++    bail[nbail++] = a64_label(b); a64_cbnz(b, 0, JT0, 0);
++
++    a64_ldur_v(b, 16, 0, JTA, INLINE_OUTPUT);
++    a64_ldur_v(b, 16, 1, JTA, INLINE_OUTPUT + 8);
++    a64_v_orr(b, 0, 0, 1);
++    a64_v_umaxv_4s(b, 0, 0);
++    a64_fmov_x_from_v(b, 0, JT0, 0);
++    bail[nbail++] = a64_label(b); a64_cbnz(b, 0, JT0, 0);
++
++    emit_inline_bounds_inputs(b, sp);
++    /* Accept signed zero and ordinary exponents 80 through 175. */
++    a64_v_movi_s_lsl24(b, 5, 0x80);
++    a64_v_movi_s_lsl24(b, 6, 0x28);
++    a64_v_zero(b, 7);
++    for (int v = 0; v < 5; v++) {
++        a64_v_bic(b, 8, v, 5);
++        a64_v_cmeq0(b, 4, 9, 8);
++        a64_v_bit(b, 8, 6, 9);
++        a64_v_sub(b, 4, 8, 8, 6);
++        a64_v_umax(b, 4, 7, 7, 8);
++    }
++    a64_v_umaxv_4s(b, 7, 7);
++    a64_fmov_x_from_v(b, 0, JT0, 7);
++    a64_lsr_imm(b, 0, JT0, JT0, 28);
++    a64_sub_imm(b, 0, JT0, JT0, 3);
++    uint32_t *unusual = a64_label(b); a64_tbz(b, JT0, 31, 0);
++
++    uint32_t *skip_sample = NULL;
++    if (mode == 2) {
++        emit_inline_bounds_witness(b, 1);
++        skip_sample = a64_label(b); a64_cbz(b, 0, JTU, 0);
++        emit_inline_bounds_inputs(b, sp);
++    }
++
++    a64_v_zero(b, 5);
++    a64_v_zero(b, 6);
++    for (int axis = 0; axis < 3; axis++) {
++        a64_v_dup_s(b, 7, 3, axis);
++        a64_v_dup_s(b, 8, 4, axis);
++        a64_v_fmul(b, 0, 7, axis, 7);
++        a64_v_fmul(b, 0, 8, axis, 8);
++        a64_v_fcmgt(b, 0, 9, 8, 7);
++        a64_v_mov(b, 10, 9);
++        if (axis == 2)
++            a64_v_mov(b, 11, 9);
++        a64_v_bsl(b, 9, 7, 8);
++        a64_v_bsl(b, 10, 8, 7);
++        a64_v_fadd(b, 0, 5, 9, 5);
++        a64_v_fadd(b, 0, 6, 10, 6);
++    }
++    emit_inline_bounds_xyz(b, 5, INLINE_OUTPUT);
++    emit_inline_bounds_xyz(b, 6, INLINE_OUTPUT + 12);
++
++    a64_v_mov(b, 12, 11);
++    a64_v_bsl(b, 11, 6, 5);
++    a64_v_bsl(b, 12, 5, 6);
++    a64_umov_gpr(b, 4, JT0, 11, 2);
++    a64_fmov_v_from_x(b, 0, 0, JT0);
++    emit_xmm_st(b, 0, 0);
++    a64_umov_gpr(b, 4, JT0, 12, 2);
++    a64_fmov_v_from_x(b, 0, 1, JT0);
++    emit_xmm_st(b, 1, 1);
++
++    a64_add_imm(b, 0, ax, sp, INLINE_MATRIX + 24);
++    a64_str(b, 4, ax, JTA, 0);
++    a64_add_imm(b, 0, cx, sp, INLINE_OUTPUT + 8);
++    a64_add_imm(b, 0, bx, sp, INLINE_OUTPUT + 24);
++    a64_movz(b, dx, 12, 0);
++    a64_movz(b, si, 12, 0);
++    a64_ldr(b, 8, JT0, 20, RF_OFF);
++    a64_movz(b, JT1, OCERZ_CF | OCERZ_AF | OCERZ_SF | OCERZ_OF, 0);
++    a64_bic_reg(b, 1, JT0, JT0, JT1, 0);
++    a64_movz(b, JT1, OCERZ_PF | OCERZ_ZF, 0);
++    a64_orr_reg(b, 1, JT0, JT0, JT1, 0);
++    a64_str(b, 8, JT0, 20, RF_OFF);
++    a64_str(b, 4, A64_ZR, 20, CC_OP_OFF);
++
++    uint32_t *chain = NULL;
++    if (mode == 2)
++        emit_inline_bounds_witness(b, 2);
++    else
++        chain = emit_body_chain_tail(b, INLINE_BOUNDS_END, 1, epi_sites, n_epi);
++
++    uint32_t *original = a64_label(b);
++    for (unsigned n = 0; n < nbail; n++)
++        a64_patch_cbz(bail[n], original);
++    a64_patch_tbz(crosses_page, original);
++    a64_patch_tbz(unusual, original);
++    if (skip_sample)
++        a64_patch_cbz(skip_sample, original);
++    return chain;
++}
++
+ static int quad_packet_site(uint64_t pc)
+ {
+     return pc == QUAD_PACKET_BEGIN || pc == QUAD_PACKET_END;
+@@ -26557,6 +26772,7 @@
+     const int prep_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                            raid_desc_enabled();
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
++    const int bounds_inline = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF ? inline_bounds_mode() : 0;
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -26573,7 +26789,7 @@
+             ocerz_jit_decode_recover = &db;
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+-                           (quad_trace && quad_packet_site(vpc))))
++                           (quad_trace && quad_packet_site(vpc)) || (bounds_inline && inline_bounds_site(vpc, bounds_inline))))
+                     break;
+                 int rc = jit_decode(vpc, &scratch[vn], mode32);
+                 if (rc != OCERZ_OK)
+@@ -27434,6 +27650,7 @@
+     uint32_t *epi_sites[2 * JIT_MAX_BLOCK_INSNS + 64];
+     int n_exits = 0;
+     int n_epi = 0;
++    uint32_t *bounds_inline_chain = NULL;
+     int8_t fpb_of[JIT_MAX_BLOCK_INSNS];
+     fpb_scan(blk->insns, n, fpb_of);
+     mov_sink_scan(blk->insns, n, fl_need);
+@@ -27508,6 +27725,19 @@
+             emit_raid_desc_marker(&b, insn);
+         if (i == 0 && quad_trace && quad_packet_site(rip))
+             emit_quad_packet(&b, rip);
++        if (i == 0 && bounds_inline && inline_bounds_site(rip, bounds_inline) &&
++            g_pin_class == 3 && !g_lowptr && !g_l0_fixed && jgb_usable() && ocerz_guest_base &&
++            inline_bounds_code_ready()) {
++            if (rip == INLINE_BOUNDS_BEGIN) {
++                bounds_inline_chain = emit_inline_bounds(&b, bounds_inline, epi_sites, &n_epi);
++                if (bounds_inline == 1)
++                    fprintf(stderr, "ocerz: inline bounds body emitted\n");
++                else
++                    fprintf(stderr, "ocerz: inline bounds witness body emitted\n");
++            } else {
++                emit_inline_bounds_witness(&b, 3);
++            }
++        }
+         if (i == 0 && fps_watch(rip)) {
+             g_tc_bad = 1;
+             a64_mov_imm64(&b, JT0, (uint64_t)(uintptr_t)&g_fps_frames);
+@@ -28529,6 +28759,14 @@
+         blk->edges[e].jcc_rip = g_side[k].jcc_rip;
+         blk->edges[e].probing = (uint8_t)(g_side[k].probe && blk->prof != NULL);
+     }
++    if (bounds_inline_chain && blk->n_edges < 8) {
++        int e = blk->n_edges++;
++        blk->edges[e].target_rip = INLINE_BOUNDS_END;
++        blk->edges[e].patch_b = bounds_inline_chain;
++        blk->edges[e].cond_site = NULL;
++        blk->edges[e].kind = EDGE_BODY;
++        blk->edges[e].pin_class = 3;
++    }
+     for (int i = 0; i < blk->n_edges; i++) {
+         blk->edges[i].fallback_insn = *blk->edges[i].patch_b;
+         blk->edges[i].cond_orig = blk->edges[i].cond_site ? *blk->edges[i].cond_site : 0;
+diff --git a/src/m32_bounds_inline.c b/src/m32_bounds_inline.c
+new file mode 100644
+--- /dev/null
++++ b/src/m32_bounds_inline.c
+@@ -0,0 +1,133 @@
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/mman.h>
++
++#include "ocerz/cpu.h"
++#include "ocerz/mem.h"
++
++enum {
++    BOUNDS_ARGUMENTS = 188,
++    BOUNDS_FIRST = 0x740d50,
++    BOUNDS_LAST = 0x740df8,
++};
++
++typedef struct {
++    uint64_t gpr[16], flags, fpsr, cc_src, cc_dst;
++    Ocerz128 xmm[16];
++    uint32_t word, output[6], mxcsr, cc_op;
++} BoundsState;
++
++static _Thread_local OcerzCPU *owner;
++static _Thread_local BoundsState original, predicted;
++static _Thread_local unsigned long long visited, matched, mismatched;
++static _Thread_local unsigned pending;
++
++int m32_bounds_inline_code(void)
++{
++    int prot = ocerz_addr_prot(BOUNDS_FIRST);
++    if (prot < 0 || !(prot & PROT_READ) || (prot & PROT_WRITE))
++        return 0;
++    const volatile uint8_t *code = ocerz_g2h(BOUNDS_FIRST);
++    uint64_t hash = UINT64_C(14695981039346656037);
++    for (unsigned n = 0; n < BOUNDS_LAST - BOUNDS_FIRST; n++)
++        hash = (hash ^ code[n]) * UINT64_C(1099511628211);
++    return hash == UINT64_C(0xe4893ebfd993282a);
++}
++
++static uint64_t fpsr(void)
++{
++    uint64_t value;
++    __asm__ volatile("mrs %0, fpsr" : "=r"(value));
++    return value;
++}
++
++static void restore_fpsr(uint64_t value)
++{
++    __asm__ volatile("msr fpsr, %0" :: "r"(value) : "memory");
++}
++
++static void capture(BoundsState *state, const OcerzCPU *cpu, uint64_t status)
++{
++    uint32_t sp = (uint32_t)cpu->gpr[OCERZ_RSP];
++    memcpy(state->gpr, cpu->gpr, sizeof state->gpr);
++    memcpy(state->xmm, cpu->xmm, sizeof state->xmm);
++    memcpy(&state->word, ocerz_g2h(sp), sizeof state->word);
++    memcpy(state->output, ocerz_g2h(sp + BOUNDS_ARGUMENTS), sizeof state->output);
++    state->flags = cpu->rflags;
++    state->fpsr = status;
++    state->mxcsr = cpu->mxcsr;
++    state->cc_src = cpu->cc_src;
++    state->cc_dst = cpu->cc_dst;
++    state->cc_op = cpu->cc_op;
++}
++
++static void restore(OcerzCPU *cpu, const BoundsState *state)
++{
++    uint32_t sp = (uint32_t)state->gpr[OCERZ_RSP];
++    memcpy(cpu->gpr, state->gpr, sizeof state->gpr);
++    memcpy(cpu->xmm, state->xmm, sizeof state->xmm);
++    memcpy(ocerz_g2h(sp), &state->word, sizeof state->word);
++    memcpy(ocerz_g2h(sp + BOUNDS_ARGUMENTS), state->output, sizeof state->output);
++    cpu->rflags = state->flags;
++    cpu->cc_src = state->cc_src;
++    cpu->cc_dst = state->cc_dst;
++    cpu->cc_op = state->cc_op;
++    cpu->mxcsr = state->mxcsr;
++    restore_fpsr(state->fpsr);
++}
++
++int m32_bounds_inline_witness(OcerzCPU *cpu, unsigned action)
++{
++    if (action == 1) {
++        pending = 0;
++        if (++visited % 64)
++            return 0;
++        owner = cpu;
++        capture(&original, cpu, fpsr());
++        pending = 1;
++        return 1;
++    }
++    if (action == 2 && pending == 1 && cpu == owner) {
++        capture(&predicted, cpu, fpsr());
++        restore(cpu, &original);
++        pending = 2;
++        return 0;
++    }
++    if (action != 3 || pending != 2 || cpu != owner ||
++        cpu->gpr[OCERZ_RSP] != original.gpr[OCERZ_RSP])
++        return 0;
++    pending = 0;
++
++    BoundsState current;
++    uint64_t status = fpsr();
++    capture(&current, cpu, status);
++    const char *reason = NULL;
++    if (memcmp(current.output, predicted.output, sizeof current.output))
++        reason = "bounds";
++    else if (current.word != predicted.word)
++        reason = "stack";
++    else if (memcmp(current.gpr, predicted.gpr, sizeof current.gpr))
++        reason = "gpr";
++    else if (memcmp(current.xmm, predicted.xmm, sizeof current.xmm))
++        reason = "xmm";
++    else if (current.fpsr != predicted.fpsr || current.mxcsr != predicted.mxcsr)
++        reason = "fp-status";
++    if (reason) {
++        if (++mismatched <= 8) {
++            fprintf(stderr, "ocerz: inline bounds mismatch %s fpsr=%#llx/%#llx\n",
++                    reason, predicted.fpsr, current.fpsr);
++            if (!strcmp(reason, "gpr")) {
++                for (unsigned n = 0; n < 16; n++)
++                    if (current.gpr[n] != predicted.gpr[n])
++                        fprintf(stderr, "ocerz: inline bounds gpr %u expected %#llx actual %#llx\n",
++                                n, predicted.gpr[n], current.gpr[n]);
++            }
++        }
++    } else if (++matched == 1 || (matched & 4095u) == 0) {
++        fprintf(stderr, "ocerz: inline bounds compare matched=%llu mismatched=%llu eligible=%llu\n",
++                matched, mismatched, visited);
++    }
++    restore_fpsr(status);
++    return 0;
++}
