@@ -1,0 +1,152 @@
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+index aef1407..0f3d90b 100644
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -2275,6 +2275,132 @@ uint64_t triangleSubmissionBudget() {
+     }();
+     return budget;
+ }
++struct AlphaSupportLevel {
++    size_t width, height, rowBytes, offset;
++};
++struct AlphaSupportRead {
++    id<MTLTexture> view;
++    uint64_t version;
++    int program, slot;
++};
++
++void recordAlphaSupport(Context& ctx, int program, int slot, Texture& owner, id<MTLTexture> view) {
++    const auto format = view.pixelFormat;
++    if ((format != MTLPixelFormatRGBA8Unorm && format != MTLPixelFormatBC1_RGBA &&
++         format != MTLPixelFormatBC3_RGBA) || view.textureType != MTLTextureType2D ||
++        view.width == 0 || view.height == 0 || view.width > 512 || view.height > 512 ||
++        view.mipmapLevelCount == 0 || view.mipmapLevelCount > 10 || owner.swizzle[3] != GL_ALPHA)
++        return;
++
++    static thread_local std::vector<AlphaSupportRead> readbacks;
++    const uint64_t version = owner.root().version;
++    if (readbacks.size() >= 128 ||
++        std::any_of(readbacks.begin(), readbacks.end(), [&](const auto& r) { return r.view == view && r.version == version && r.program == program && r.slot == slot; }))
++        return;
++
++    const size_t blockBytes = format == MTLPixelFormatBC1_RGBA ? 8 : 16;
++    const bool compressed = format != MTLPixelFormatRGBA8Unorm;
++    std::vector<AlphaSupportLevel> levels;
++    size_t bytes = 0;
++    for (size_t m = 0; m < view.mipmapLevelCount; ++m) {
++        const auto width = std::max<size_t>(1, view.width >> m);
++        const auto height = std::max<size_t>(1, view.height >> m);
++        const size_t tightRow = compressed ? ((width + 3) / 4) * blockBytes : width * 4;
++        const size_t row = (tightRow + 255) & ~size_t{255};
++        levels.push_back({width, height, row, bytes});
++        bytes += row * (compressed ? (height + 3) / 4 : height);
++    }
++
++    id<MTLBuffer> output = [Device::get().mtl() newBufferWithLength:bytes options:MTLResourceStorageModeShared];
++    if (!output) return;
++    id<MTLBlitCommandEncoder> blit = ctx.stream().blit();
++    if (!blit) return;
++    for (size_t level = 0; level < levels.size(); ++level) {
++        const auto& m = levels[level];
++        [blit copyFromTexture:view sourceSlice:0 sourceLevel:level sourceOrigin:MTLOriginMake(0, 0, 0)
++                   sourceSize:MTLSizeMake(m.width, m.height, 1) toBuffer:output
++            destinationOffset:m.offset destinationBytesPerRow:m.rowBytes
++      destinationBytesPerImage:m.rowBytes * (compressed ? (m.height + 3) / 4 : m.height)];
++    }
++    const auto readback = readbacks.size();
++    readbacks.push_back({view, version, program, slot});
++    const auto name = owner.name;
++    [ctx.stream().commandBuffer() addCompletedHandler:^(id<MTLCommandBuffer> completed) {
++        if (completed.status != MTLCommandBufferStatusCompleted) {
++            std::fprintf(stderr, "WMGL_ALPHA_SUPPORT_ERROR %zu\n", readback);
++            return;
++        }
++        const auto* data = static_cast<const uint8_t*>(output.contents);
++        for (size_t level = 0; level < levels.size(); ++level) {
++            const auto& m = levels[level];
++            size_t minX = m.width, minY = m.height, maxX = 0, maxY = 0, nonzero = 0;
++            uint64_t hash = UINT64_C(0xcbf29ce484222325);
++            const size_t tightRow = compressed ? ((m.width + 3) / 4) * blockBytes : m.width * 4;
++            for (size_t y = 0; y < (compressed ? (m.height + 3) / 4 : m.height); ++y)
++                for (size_t x = 0; x < tightRow; ++x)
++                    hash = (hash ^ data[m.offset + y * m.rowBytes + x]) * UINT64_C(0x100000001b3);
++            for (size_t y = 0; y < m.height; ++y) {
++                for (size_t x = 0; x < m.width; ++x) {
++                    bool mayContribute = false;
++                    const uint8_t* block = data + m.offset + (y / 4) * m.rowBytes + (x / 4) * blockBytes;
++                    const unsigned pixel = (y % 4) * 4 + (x % 4);
++                    if (!compressed) {
++                        mayContribute = data[m.offset + y * m.rowBytes + x * 4 + 3] != 0;
++                    } else if (format == MTLPixelFormatBC1_RGBA) {
++                        const unsigned a = block[0] | (block[1] << 8);
++                        const unsigned b = block[2] | (block[3] << 8);
++                        const unsigned index = (block[4 + y % 4] >> ((x % 4) * 2)) & 3u;
++                        mayContribute = a > b || index != 3;
++                    } else {
++                        uint64_t indices = 0;
++                        for (unsigned i = 0; i < 6; ++i) indices |= uint64_t{block[2 + i]} << (i * 8);
++                        const unsigned index = (indices >> (pixel * 3)) & 7u;
++                        // For interpolation entries, round the bound outward.
++                        // Positive fractional palette values may round down on a sampler.
++                        if (index < 2) mayContribute = block[index] != 0;
++                        else if (block[0] <= block[1] && index >= 6) mayContribute = index == 7;
++                        else mayContribute = block[0] || block[1];
++                    }
++                    if (!mayContribute) continue;
++                    ++nonzero;
++                    minX = std::min(minX, x);
++                    minY = std::min(minY, y);
++                    maxX = std::max(maxX, x + 1);
++                    maxY = std::max(maxY, y + 1);
++                }
++            }
++            std::fprintf(stderr,
++                         "WMGL_ALPHA_SUPPORT %zu %u %d %d %lu %zu %zu %zu %zu %zu %zu %zu %zu %016llx\n",
++                         readback, name, program, slot, static_cast<unsigned long>(format), level, m.width, m.height,
++                         nonzero, minX, minY, maxX, maxY, static_cast<unsigned long long>(hash));
++        }
++    }];
++}
++
++int alphaSupportProgram(Context& ctx) {
++    static const bool enabled = [] {
++        const char* value = std::getenv("OCERZ_WMGL_ALPHA_SUPPORT");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    if (!enabled) return 0;
++    const auto& state = ctx.state;
++    if (state.drawFramebuffer || state.viewports[0][2] != 5120 || state.viewports[0][3] != 2880 ||
++        !state.depthTest || state.depthMask || state.stencilTest || !(state.blendEnable & 1) ||
++        !state.fixed.alphaTest || state.fixed.alphaFunc != GL_GEQUAL || state.fixed.alphaRef <= 0 ||
++        !state.fixed.fragmentProgram || !compat::arbProgramsEnabled(ctx))
++        return 0;
++    const auto& source = compat::arbBound(ctx, 1);
++    static thread_local std::unordered_map<uint64_t, int> found;
++    auto [it, newSource] = found.try_emplace(source.serial, 0);
++    if (newSource) {
++        uint64_t hash = UINT64_C(0xcbf29ce484222325);
++        for (unsigned char c : source.source) hash = (hash ^ c) * UINT64_C(0x100000001b3);
++        if (hash == UINT64_C(0x4f959945d181f7cc)) it->second = 14;
++        if (hash == UINT64_C(0xceea03a5e89e56c)) it->second = 20;
++    }
++    return it->second;
++}
++
+ }  // namespace
+ 
+ bool DrawState::issue(GLenum mode, GLint first, GLsizei count, GLsizei instances, const uint32_t* indexData,
+@@ -2293,6 +2419,14 @@ uint64_t triangleSubmissionBudget() {
+         stats::Timer timer(&stats::Frame::drawSamplersNanos);
+         prepareSamplerStorage(*current);
+     }
++    if (const int program = alphaSupportProgram(ctx_)) {
++        for (size_t i = 0; i < preparedSamplers_.size(); ++i) {
++            const auto& binding = preparedSamplers_[i];
++            const int slot = current->link.samplers[i].stageTexture[static_cast<int>(Stage::Fragment)];
++            if (!binding.texture || !binding.view || slot < 0 || slot >= (program == 14 ? 1 : 2)) continue;
++            recordAlphaSupport(ctx_, program, slot, *binding.texture, binding.view);
++        }
++    }
+     // GL_POINT polygon mode: Metal only fills or outlines triangles, so the
+     // vertices of every triangle are drawn as points. Face culling is not
+     // applied to them (FRONT_AND_BACK still draws nothing).

@@ -3667,6 +3667,24 @@ python3 benchmarks/summarize-raid-native-5k-pass-visibility.py CAPTURE_ROOT --sn
 python3 benchmarks/summarize-raid-native-5k-pass-visibility.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
 
+### Bound the value of cropping transparent spell geometry
+
+Inspect the same 905-draw main-pass archive after draw 569. The 235 blended, read-only depth draws use the single-texture shader in 104 draws and the dual-texture shader in 131. All 104 one-texture draws and the second input of all 131 two-texture draws use compressed mip chains with linear mip filtering and 16× anisotropy. All two-texture draws also bind the same 64 × 8 RGBA8 texture with linear clamp-to-edge and a single level. Recover effective bindings and the linked shader code with the Metal debugger. [Metal command-line debugger](https://developer.apple.com/documentation/xcode/debugging-with-interactive-command-line-tools)
+
+Apply `patches/winemetalgl-tail-alpha-support-audit.patch` to the selected color-only renderer. Compile one ARM64 PGO library and run the full GPU suite with the probe disabled. With `OCERZ_WMGL_ALPHA_SUPPORT=1`, the renderer copies the bound sampled views to a shared buffer in command order at their first eligible use. It logs dimensions, support bounds and a content digest per mip. The texture bytes stay local. BC3 interpolation is conservatively counted as potentially nonzero when either endpoint can contribute. This probe can add blits during the launch.
+
+Use the original signed runtime and the verified native 5K maximum-quality raid for two 25-second captures under `native-5k-tail-coverage-5k-1` and `native-5k-tail-coverage-5k-2`. Save the verified process flags as `tail-coverage-mode.txt` with `1 0`, the test suite as `tail-coverage-5k/gpu-tests.log`, and the runtime and renderer hashes as `tail-coverage-5k/artifact-sha256.json`. The two launches verified **5,049** consecutive GPU completions across their respective diagnostic windows and all 26 cast rows. The GPU suite passed **344** tests. Both live launches recorded **692** mip levels and matched the texture checksums, including 83 compressed view reads. In 73 of the compressed views, the conservative bilinear support box across all levels covered the normalized domain. In 71 views, the 1 × 1 level alone could contribute alpha.
+
+The shared 64 × 8 texture has 496 nonzero-alpha texels. The two outside columns are zero in every row. Linear clamp-to-edge sampling gives guaranteed zero on either side of the S support interval `[0.5/64, 63.5/64]`. To estimate a geometry bound, expand that interval by 0.001 on each side. Replay the archived viewport projection, shader world-to-clip transform, S coordinate and culling against the actual indexed triangles. The 8,352 distinct vertex references counted per draw include zero occurrences of primary alpha zero. The summed projected triangle area over the two-texture group would fall by **5.77%** with ideal primitive clipping, or by **3.56%** with a 1-pixel-padded scissor per draw. The model counts overlapping projected triangles independently and omits depth rejection, the existing draw scissor and texture filtering costs. It measures geometry rather than GPU completions or timing.
+
+This bound makes a whole-pass crop based on texture borders a poor candidate for the next performance comparison. An exact per-mip approach would also have to bound the actual anisotropic sampling footprint. [Native 5K bindings, projection and both live readbacks](results/raid-native-5k-tail-coverage.json)
+
+```sh
+python3 benchmarks/collect-raid-native-5k-tail-coverage.py CAPTURE_ROOT SESSION_ID \
+  > CAPTURE_ROOT/tail-coverage-5k/source-summary.json
+python3 benchmarks/summarize-raid-native-5k-tail-coverage.py CAPTURE_ROOT
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

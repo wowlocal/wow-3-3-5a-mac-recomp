@@ -1,0 +1,368 @@
+{
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "7e8454a15cd049600ccd7ef533f1d3d4265ead2e1fe4e2a7945c07e76ed33fbf"
+  },
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "verified_graphics": {
+    "weatherDensity": "3",
+    "ffxGlow": "1",
+    "projectedTextures": "1",
+    "groundEffectDist": "140",
+    "extShadowQuality": "0",
+    "gxVSync": "0",
+    "baseMip": "0",
+    "shadowLevel": "0",
+    "maxFPSBk": "0",
+    "shadowLimit": 0,
+    "format": 3,
+    "farclip": "1277",
+    "caps": [
+      1,
+      1,
+      1,
+      1,
+      0,
+      16,
+      1
+    ],
+    "gxDepthBits": "24",
+    "gxColorBits": "24",
+    "maxFPS": "0",
+    "formats": [
+      24,
+      24,
+      1,
+      24,
+      24,
+      2,
+      24,
+      24,
+      4
+    ],
+    "gxResolution": "5120x2880",
+    "environmentDetail": "1.5",
+    "terrainDetail": 1,
+    "terrainDetailBefore": 1,
+    "gxMultisample": "4",
+    "ffxDeath": "1",
+    "particleDensity": "1",
+    "marker": "complete",
+    "specular": "1",
+    "componentTextureLevel": "9",
+    "textureFilteringMode": "5",
+    "groundEffectDensity": "64"
+  },
+  "gpu_tests_with_probe_disabled": 344,
+  "verified_readback_runs": [
+    {
+      "gpu_window": {
+        "stream": 1,
+        "pid": 50695,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2521,
+        "first_sequence": 3964,
+        "last_sequence": 6484,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24991813375,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 100.8,
+        "p99_gpu_completion_gap_ns": 13089834,
+        "min_draws": 880,
+        "max_draws": 1199
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "1e0767de93013cb3d9a53f772a704e6ba5278fb0b60a73e55d6216baa39500a5",
+      "texture_view_reads": 85,
+      "mip_level_reads": 692
+    },
+    {
+      "gpu_window": {
+        "stream": 1,
+        "pid": 95026,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2528,
+        "first_sequence": 3873,
+        "last_sequence": 6400,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24998193959,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 101.08,
+        "p99_gpu_completion_gap_ns": 13451334,
+        "min_draws": 894,
+        "max_draws": 1188
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "22fdb1e5d736a8665c42178545de222b16aefc1a0adfed9024625dfc96e8005b",
+      "texture_view_reads": 85,
+      "mip_level_reads": 692
+    }
+  ],
+  "identical_texture_signatures_across_runs": true,
+  "shared_single_level_readback": {
+    "program": 20,
+    "slot": 0,
+    "format": "RGBA8Unorm",
+    "level": 0,
+    "width": 64,
+    "height": 8,
+    "may_contribute": 496,
+    "box": [
+      1,
+      0,
+      63,
+      8
+    ],
+    "fnv64": "d7594f6bf85dade5"
+  },
+  "compressed_mip_support": {
+    "texture_view_reads": 83,
+    "format_counts": {
+      "BC3_RGBA": 53,
+      "BC1_RGBA": 30
+    },
+    "potentially_nonzero_1x1_level": 71,
+    "full_domain_bilinear_support_box_over_all_levels": 73,
+    "distinct_readback_content_chains": 81
+  },
+  "archived_late_draws": {
+    "capture_completed_output": 6247,
+    "target": [
+      5120,
+      2880
+    ],
+    "samples": 4,
+    "observed_resources": 26,
+    "observed_samplers": 3,
+    "bindings": {
+      "14.0": {
+        "draws": 104,
+        "distinct_texture_views": 21,
+        "filtering": [
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 6,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 2
+          },
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 6,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 4
+          },
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 7,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 10
+          },
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 7,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 7
+          },
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 8,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 20
+          },
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 8,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 7
+          },
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 9,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 15
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 5,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 6
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 6,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 2
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 6,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 5
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 7,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 2
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 8,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 3
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 8,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 14
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 9,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "Repeat",
+            "wrap_t": "Repeat",
+            "draws": 7
+          }
+        ]
+      },
+      "20.0": {
+        "draws": 131,
+        "distinct_texture_views": 1,
+        "filtering": [
+          {
+            "format": "RGBA8Unorm",
+            "mip_levels": 1,
+            "mip_filter": "NotMipmapped",
+            "anisotropy": 1,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 131
+          }
+        ]
+      },
+      "20.1": {
+        "draws": 131,
+        "distinct_texture_views": 5,
+        "filtering": [
+          {
+            "format": "BC1_RGBA",
+            "mip_levels": 6,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 30
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 6,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 19
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 8,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 28
+          },
+          {
+            "format": "BC3_RGBA",
+            "mip_levels": 9,
+            "mip_filter": "Linear",
+            "anisotropy": 16,
+            "wrap_s": "ClampToEdge",
+            "wrap_t": "ClampToEdge",
+            "draws": 54
+          }
+        ]
+      }
+    },
+    "shared_single_level_texture": {
+      "dimensions": "64x8",
+      "format": "RGBA8Unorm"
+    },
+    "shader_sha256": {
+      "fragment-20.metal": "c85c68b2dd0aa407c70b6b6cef566139120830464af98141116250fefe00a9c5",
+      "vertex-lib49.metal": "262d6c09de24aa064fdb87bae709409a78f140edf67fde9b26f982987a984031",
+      "fragment-14.metal": "7c63061b581c51c8b5bee3e4dcb30c4a80571740d331df86ef937e4ddf4f9157"
+    },
+    "expanded_bilinear_s_interval": [
+      0.0068125,
+      0.9931875
+    ],
+    "geometry_projection": {
+      "triangles": 2784,
+      "vertices_per_draw": 8352,
+      "zero_alpha_vertices": 0,
+      "all_zero_alpha_triangles": 0,
+      "geometric_area_before_depth": 49947314.78760606,
+      "area_kept_by_uv_clip": 47067475.715153545,
+      "area_kept_by_per_draw_scissor": 48168701.57264505,
+      "min_s": -0.41401140177400064,
+      "max_s": 4.819380055750905
+    }
+  },
+  "estimated_uv_clip_area_reduction": 0.05765753543906471,
+  "estimated_draw_scissor_area_reduction": 0.03560978648250279
+}
