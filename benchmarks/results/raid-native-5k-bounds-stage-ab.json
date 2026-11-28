@@ -1,0 +1,386 @@
+{
+  "i386_executable_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "restored_reference_artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "c3f1f4d1f9478305fd404f655c42d928bbd4a6640256af715f2b72dcf7b72796",
+    "runtime_signed_sha256": "21dac8b6942329c850e91d3ce53a8f24c7837e588c0107ac0b0c682b59201029",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "general_i386_checks_passed": 812,
+  "verified_comparison_fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "multisample_count": 4,
+    "world_readback_sha256": "0524c7c6594f3685485187bda5a2b88316cb6e46a79db47486d95a104701972c",
+    "graphics": {
+      "captured": true,
+      "actual": {
+        "weatherDensity": "3",
+        "ffxGlow": "1",
+        "projectedTextures": "1",
+        "groundEffectDist": "140",
+        "extShadowQuality": "0",
+        "gxVSync": "0",
+        "baseMip": "0",
+        "shadowLevel": "0",
+        "maxFPSBk": "0",
+        "shadowLimit": 0,
+        "format": 3,
+        "farclip": "1277",
+        "caps": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          16,
+          1
+        ],
+        "gxDepthBits": "24",
+        "gxColorBits": "24",
+        "maxFPS": "0",
+        "formats": [
+          24,
+          24,
+          1,
+          24,
+          24,
+          2,
+          24,
+          24,
+          4
+        ],
+        "gxResolution": "5120x2880",
+        "environmentDetail": "1.5",
+        "terrainDetail": 1,
+        "terrainDetailBefore": 1,
+        "gxMultisample": "4",
+        "ffxDeath": "1",
+        "particleDensity": "1",
+        "marker": "complete",
+        "specular": "1",
+        "componentTextureLevel": "9",
+        "textureFilteringMode": "5",
+        "groundEffectDensity": "64"
+      },
+      "expected": {
+        "farclip": 1277,
+        "terrainDetail": 1,
+        "shadowLevel": 0,
+        "particleDensity": 1,
+        "environmentDetail": 1.5,
+        "groundEffectDensity": 64,
+        "groundEffectDist": 140,
+        "baseMip": 0,
+        "extShadowQuality": 0.0,
+        "textureFilteringMode": 5,
+        "weatherDensity": 3,
+        "componentTextureLevel": 9,
+        "specular": 1,
+        "ffxGlow": 1,
+        "ffxDeath": 1,
+        "projectedTextures": 1,
+        "gxResolution": "5120x2880",
+        "gxVSync": 0,
+        "gxMultisample": 4,
+        "maxFPS": 0,
+        "maxFPSBk": 0
+      },
+      "client_limits": {
+        "extShadowQuality": 0.0
+      },
+      "issues": []
+    },
+    "verified_cast_rows": 26,
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 14384,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2286,
+      "first_sequence": 3791,
+      "last_sequence": 6076,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24992624959,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 91.4,
+      "p99_gpu_completion_gap_ns": 14636875,
+      "min_draws": 896,
+      "max_draws": 1201
+    },
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "c3f1f4d1f9478305fd404f655c42d928bbd4a6640256af715f2b72dcf7b72796",
+      "runtime_signed_sha256": "21dac8b6942329c850e91d3ce53a8f24c7837e588c0107ac0b0c682b59201029",
+      "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+    }
+  },
+  "live_comparison": {
+    "counter_observations": {
+      "start": {
+        "before_uptime_ns": 449582145625416,
+        "after_uptime_ns": 449582145939708,
+        "counter_row": "ocerz: bounds stage compare matched=32571392 mismatched=0 declined=0"
+      },
+      "end": {
+        "before_uptime_ns": 449585147042791,
+        "after_uptime_ns": 449585147779708,
+        "counter_row": "ocerz: bounds stage compare matched=34603008 mismatched=0 declined=0"
+      }
+    },
+    "gpu_sequence_checked_through": 6298,
+    "gpu_completions_between_observations": 264,
+    "matched_between_counter_rows": 2031616,
+    "mismatched_between_counter_rows": 0,
+    "declined_between_counter_rows": 0,
+    "last_logged_counts": {
+      "matched": 53280768,
+      "mismatched": 0,
+      "declined": 0
+    }
+  },
+  "independent_original_stage_profile": [
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 51470,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5767,
+        "first_sequence": 3961,
+        "last_sequence": 9727,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995946000,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 96.1,
+        "p99_gpu_completion_gap_ns": 13481625,
+        "min_draws": 900,
+        "max_draws": 1224
+      },
+      "weighted_original_stage_cpu_usec": 1384344,
+      "share_of_sampled_cpu": 0.02379944978823839,
+      "weighted_original_stage_cpu_ms_per_completed_output": 0.24004577770071095
+    },
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 12355,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5875,
+        "first_sequence": 3784,
+        "last_sequence": 9658,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59994609166,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 97.9,
+        "p99_gpu_completion_gap_ns": 13559041,
+        "min_draws": 896,
+        "max_draws": 1188
+      },
+      "weighted_original_stage_cpu_usec": 1357072,
+      "share_of_sampled_cpu": 0.023414433499117822,
+      "weighted_original_stage_cpu_ms_per_completed_output": 0.23099097872340427
+    }
+  ],
+  "runs_in_capture_order": [
+    {
+      "mode": 0,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 66411,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5984,
+        "first_sequence": 3957,
+        "last_sequence": 9940,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59990611125,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 99.71666666666667,
+        "p99_gpu_completion_gap_ns": 13118334,
+        "min_draws": 890,
+        "max_draws": 1213
+      },
+      "world_readback_sha256": "31d6c457877dba4a2bb4c0b3ad60f1aef09b2d9da83a028c2ce7eb2264297f2d",
+      "verified_cast_rows": 26
+    },
+    {
+      "mode": 1,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 31471,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5752,
+        "first_sequence": 3873,
+        "last_sequence": 9624,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59997770666,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 95.85,
+        "p99_gpu_completion_gap_ns": 13860166,
+        "min_draws": 901,
+        "max_draws": 1210
+      },
+      "world_readback_sha256": "121a901097e41537237bfd1df31094e71a973f235131275b79f7976ae09f8493",
+      "verified_cast_rows": 26
+    },
+    {
+      "mode": 1,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 94064,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5738,
+        "first_sequence": 3786,
+        "last_sequence": 9523,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995360459,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 95.61666666666666,
+        "p99_gpu_completion_gap_ns": 13516375,
+        "min_draws": 903,
+        "max_draws": 1217
+      },
+      "world_readback_sha256": "bc913d27491a8636c5c606ae360b0af183358ef06edc7ef1559879ae18634520",
+      "verified_cast_rows": 26,
+      "after_window_time_profiler": {
+        "witness": {
+          "attach_pid": 94064,
+          "begin_uptime_ns": 450009703087625,
+          "end_uptime_ns": 450023632502791,
+          "last_verified_gpu_completion_ns": 450006649485625,
+          "requested_seconds": 6,
+          "returncode": 0,
+          "trace_exists": true
+        },
+        "process_sample_span_ns": 6483710916,
+        "running_main_thread_sample_weight_ns": 6363000000,
+        "stage_callout_inclusive_running_ns": 326000000,
+        "stage_callout_share": 0.05123369479805123,
+        "top_stage_callout_leaves": [
+          {
+            "image": "ocerz",
+            "symbol": "fpsr",
+            "weight_ns": 89000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "intersects",
+            "weight_ns": 70000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "set_fpsr",
+            "weight_ns": 31000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "ordinary",
+            "weight_ns": 29000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "m32_bounds_stage_boundary",
+            "weight_ns": 24000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "ocerz_g2h",
+            "weight_ns": 17000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "prepare",
+            "weight_ns": 17000000
+          },
+          {
+            "image": "ocerz",
+            "symbol": "prepare_or_apply",
+            "weight_ns": 14000000
+          }
+        ]
+      }
+    },
+    {
+      "mode": 0,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 57492,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5986,
+        "first_sequence": 3874,
+        "last_sequence": 9859,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59996555375,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 99.75,
+        "p99_gpu_completion_gap_ns": 13031500,
+        "min_draws": 902,
+        "max_draws": 1190
+      },
+      "world_readback_sha256": "85d9d16027d5cf0efc28727b05eb763daf2025803c7dce0f2d8088c9b0093a04",
+      "verified_cast_rows": 26,
+      "after_window_time_profiler": {
+        "witness": {
+          "attach_pid": 57492,
+          "begin_uptime_ns": 450146994464333,
+          "end_uptime_ns": 450160691949083,
+          "last_verified_gpu_completion_ns": 450144076744625,
+          "requested_seconds": 6,
+          "returncode": 0,
+          "trace_exists": true
+        },
+        "process_sample_span_ns": 6394476334,
+        "running_main_thread_sample_weight_ns": 6326000000,
+        "stage_callout_inclusive_running_ns": 0,
+        "stage_callout_share": 0.0,
+        "top_stage_callout_leaves": []
+      }
+    }
+  ],
+  "medians_by_mode": {
+    "0": {
+      "average_completed_fps": 99.73333333333333,
+      "p99_gpu_completion_gap_ns": 13074917.0
+    },
+    "1": {
+      "average_completed_fps": 95.73333333333332,
+      "p99_gpu_completion_gap_ns": 13688270.5
+    }
+  },
+  "paired_enabled_minus_disabled": [
+    {
+      "average_completed_fps": -3.8666666666666742,
+      "p99_gpu_completion_gap_ns": 741832
+    },
+    {
+      "average_completed_fps": -4.13333333333334,
+      "p99_gpu_completion_gap_ns": 484875
+    }
+  ]
+}

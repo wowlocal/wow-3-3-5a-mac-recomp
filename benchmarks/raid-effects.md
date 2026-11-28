@@ -3482,3 +3482,28 @@ python3 benchmarks/summarize-raid-native-5k-bounds.py CAPTURE_ROOT LOCAL_I386_EX
 ```
 
 Build a second replay with `-O2 -g -fsanitize=address,undefined -fno-omit-frame-pointer` and keep the same floating-point flags and arguments. Save its result as `scene-span-5k/replay-sanitized.json`.
+
+### Fuse the bounds transform and intersection at the dominant caller
+
+Apply `patches/aarchx-m32-raid-bounds-stage-trial.patch` to the native 5K reference runtime and build with the selected renderer. Keep `OCERZ_TCACHE=off`. The trial checks the original caller and four verified code spans before emitting the AArchX boundary. Within the original caller's `0x702c9b–0x702d3d` interval it copies the nine transform coefficients, computes six bounds in the original addition order, adds the translation and tests the reference bounds with the original ordered comparisons. Admission checks the guest stack shape, disjoint input and output spans, mapping access and floating-point controls. The ordinary instructions handle declined inputs.
+
+Run the general i386 suite with the trial disabled and save `bounds-stage-5k/general.log`. In `native-5k-bounds-stage-compare`, set `OCERZ_M32_RAID_BOUNDS_STAGE=2` for a warmed 25-second diagnostic. Before allowing live replacement, verify the result registers, XMM words, flags, FPSR, saved stack words, copied matrix and all six translated bounds against the original instructions. In this mode the original path supplies the game's results. Save two raw-uptime-bracketed observations of completed counter lines to `comparison-gate.json` and verify uninterrupted native 5K GPU output across that band, including the output sequence after the timed window if the readings extend beyond it.
+
+Then record four warmed 60-second windows with modes 0, 1, 1, 0 under `native-5k-bounds-stage-ORDER-MODE`. Mode 1 uses the verified replacement and mode 0 uses the original code on the same signed build. Save the mode and cache setting in `bounds-stage-mode.txt`. Use the selected color-only 4× MSAA renderer with budget 2048, native 5120 × 2880, maximum supported quality, VSync off and all 26 cast timing rows. Save the restored original artifact hashes under `bounds-stage-5k/restored-runtime.json`.
+
+The verified comparison window had **2,286** consecutive GPU completions. The three-second counter band crossed the end of that timing window. The analyzer verified the same uninterrupted native 5K sequence through both counter observations. The observations bracketed **264** GPU completions and the recorded counts advanced by **2,031,616** matches, with zero mismatches and declines. The last periodic row before process exit reported **53,280,768** matches. The build passed **812** general i386 checks.
+
+| Bounds implementation | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original translated stage | 99.73 | 13.07 ms |
+| Fused native stage | 95.73 | 13.69 ms |
+
+The replacement lost **3.87** and **4.13 FPS** in the paired comparisons. P99 lengthened by **0.742** and **0.485 ms**. The four timed launches verified **23,460** consecutive outputs across their individual windows. The earlier weighted guest profiles attributed **0.240** and **0.231 ms** of CPU per completed output to the full original stage, including stacks with one of its three validated return addresses.
+
+After the last two timing windows, record six seconds with Time Profiler on the verified client PID. Save the recording bounds, the last verified GPU completion and trace status to `after-window-cpu-witness.json`. Export the `time-profile` table to `time-profile.xml`. The native callout accounted for **326 ms** out of **6.363 seconds** of running main-thread sample weight. Its FPSR read and write leaves accounted for **120 ms** and the intersection leaf for **70 ms**. The control had no callout samples. Keep the replacement opt-in and restore the original signed runtime. The trace measures the cost of this boundary while the A/B measures the combined timing effect. [Native 5K stage equivalence, throughput and CPU cost](results/raid-native-5k-bounds-stage-ab.json)
+
+```sh
+xcrun xctrace export --input CAPTURE/cpu.trace --output CAPTURE/time-profile.xml \
+  --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]'
+python3 benchmarks/summarize-raid-native-5k-bounds-stage.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```

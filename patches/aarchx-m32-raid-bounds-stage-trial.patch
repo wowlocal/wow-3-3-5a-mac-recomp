@@ -1,0 +1,491 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -19594,6 +19594,56 @@
+     QUAD_PACKET_BITS = 20, QUAD_PACKET_STRIDE = 256,
+ };
+
++enum { BOUNDS_STAGE_BEGIN = 0x702c9b, BOUNDS_STAGE_END = 0x702d3d };
++
++extern int m32_bounds_stage_mode(void);
++extern int m32_bounds_stage_code(void);
++extern int m32_bounds_stage_boundary(OcerzCPU *cpu, uint32_t pc);
++
++static int bounds_stage_site(uint64_t pc, int mode)
++{
++    return pc == BOUNDS_STAGE_BEGIN || (pc == BOUNDS_STAGE_END && mode == 2);
++}
++
++static int bounds_stage_code_ready(void)
++{
++    sigjmp_buf guard, *previous = ocerz_jit_decode_recover;
++    volatile int matches = 0;
++    if (sigsetjmp(guard, 0) == 0) {
++        ocerz_jit_decode_recover = &guard;
++        matches = m32_bounds_stage_code();
++    }
++    ocerz_jit_decode_recover = previous;
++    return matches;
++}
++
++static void emit_bounds_stage(A64Buf *b, uint32_t pc, int mode, uint32_t **epi_sites, int *n_epi)
++{
++    l0_flush_all(b);
++    emit_materialize(b);
++    g_ymmh_zero = 0;
++    emit_xmm_pin_spill_all(b);
++    emit_spill_pinned(b);
++    a64_mov_reg(b, 1, 0, 20);
++    a64_mov_imm64(b, 1, pc);
++    a64_mov_imm64(b, 16, (uintptr_t)&m32_bounds_stage_boundary);
++    a64_blr(b, 16);
++    g_callout_seq++;
++    emit_fill_pinned(b);
++    emit_xmm_pin_load_all(b);
++    yc_reload_all(b);
++    if (pc == BOUNDS_STAGE_BEGIN && mode == 1) {
++        uint32_t *fallback = a64_label(b);
++        a64_cbz(b, 0, 0, 0);
++        a64_mov_imm64(b, 0, OCERZ_STEP_OK);
++        epi_sites[(*n_epi)++] = a64_label(b);
++        a64_b(b, 0);
++        a64_patch_cbz(fallback, a64_label(b));
++    }
++    emit_reload_jgb(b);
++    emit_reload_mem_base(b);
++}
++
+ static int quad_packet_site(uint64_t pc)
+ {
+     return pc == QUAD_PACKET_BEGIN || pc == QUAD_PACKET_END;
+@@ -26557,6 +26607,7 @@
+     const int prep_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                            raid_desc_enabled();
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
++    const int bounds_stage = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF ? m32_bounds_stage_mode() : 0;
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -26573,7 +26624,7 @@
+             ocerz_jit_decode_recover = &db;
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+-                           (quad_trace && quad_packet_site(vpc))))
++                           (quad_trace && quad_packet_site(vpc)) || (bounds_stage && bounds_stage_site(vpc, bounds_stage))))
+                     break;
+                 int rc = jit_decode(vpc, &scratch[vn], mode32);
+                 if (rc != OCERZ_OK)
+@@ -27508,6 +27559,9 @@
+             emit_raid_desc_marker(&b, insn);
+         if (i == 0 && quad_trace && quad_packet_site(rip))
+             emit_quad_packet(&b, rip);
++        if (i == 0 && bounds_stage && bounds_stage_site(rip, bounds_stage) &&
++            g_pin_class == 3 && !g_lowptr && bounds_stage_code_ready())
++            emit_bounds_stage(&b, (uint32_t)rip, bounds_stage, epi_sites, &n_epi);
+         if (i == 0 && fps_watch(rip)) {
+             g_tc_bad = 1;
+             a64_mov_imm64(&b, JT0, (uint64_t)(uintptr_t)&g_fps_frames);
+diff --git a/include/ocerz/mem.h b/include/ocerz/mem.h
+--- a/include/ocerz/mem.h
++++ b/include/ocerz/mem.h
+@@ -153,6 +153,10 @@
+  * query readability and copy words, but must not acquire other locks. Returns
+  * -1 without calling it when the mapping lock cannot be taken immediately. */
+ int ocerz_mem_try_snapshot(int (*capture)(void *), void *context);
++
++/* Run a bounded write to checked data pages while mappings are stable. */
++int ocerz_mem_try_update(int (*update)(void *), void *context);
++int ocerz_addr_data_writable(uint64_t gaddr);
+ int ocerz_mem_overlaps(uint64_t gaddr, uint64_t len);
+ int ocerz_commit_fault_page(uint64_t gaddr);
+ unsigned ocerz_host_region_prot(uint64_t gaddr, uint64_t *base, uint64_t *size);
+diff --git a/src/mem.c b/src/mem.c
+--- a/src/mem.c
++++ b/src/mem.c
+@@ -154,7 +154,7 @@
+     ocerz_critical_depth--;
+ }
+
+-int ocerz_mem_try_snapshot(int (*capture)(void *), void *context)
++static int mem_try_scoped(int (*capture)(void *), void *context)
+ {
+     if (!capture || ocerz_jit_lock_held_self())
+         return -1;
+@@ -166,6 +166,16 @@
+     int result = capture(context);
+     map_lock_release();
+     return result;
++}
++
++int ocerz_mem_try_snapshot(int (*capture)(void *), void *context)
++{
++    return mem_try_scoped(capture, context);
++}
++
++int ocerz_mem_try_update(int (*update)(void *), void *context)
++{
++    return mem_try_scoped(update, context);
+ }
+
+ static pthread_mutex_t g_initgate_m = PTHREAD_MUTEX_INITIALIZER;
+@@ -2561,6 +2571,21 @@
+     return prot >= 0 && (prot & PROT_READ) != 0;
+ }
+
++int ocerz_addr_data_writable(uint64_t gaddr)
++{
++    if (gaddr == UINT64_MAX)
++        return 0;
++    const MemRegion *r = region_for_range(round_down(gaddr), round_up(gaddr + 1));
++    if (!r)
++        return 0;
++    uint32_t state = slot_load(r, slot_index(r, gaddr));
++    if (!slot_is_data(state))
++        return 0;
++    int prot = (int)((state & MEM_SLOT_PROT_MASK) >> MEM_SLOT_PROT_SHIFT);
++    return (prot & (PROT_READ | PROT_WRITE | PROT_EXEC)) == (PROT_READ | PROT_WRITE) &&
++           !(r->armed && r->armed[pg_index(r, gaddr)]);
++}
++
+ int ocerz_mem_overlaps(uint64_t gaddr, uint64_t len)
+ {
+     if (len == 0 || gaddr > UINT64_MAX - len)
+diff --git a/src/m32_bounds_stage.c b/src/m32_bounds_stage.c
+new file mode 100644
+--- /dev/null
++++ b/src/m32_bounds_stage.c
+@@ -0,0 +1,334 @@
++#include <arm_neon.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++
++#include "ocerz/cpu.h"
++#include "ocerz/flags.h"
++#include "ocerz/mem.h"
++
++enum {
++    STAGE_BEGIN = 0x702c9b, STAGE_END = 0x702d3d,
++    GUEST_PAGE = 4096, SCRATCH_BELOW_SP = 44, SCRATCH_BYTES = 56,
++};
++
++typedef struct {
++    uint64_t first, end;
++} Span;
++
++typedef struct {
++    OcerzCPU *cpu;
++    uint32_t frame, stack;
++    uint32_t scratch[SCRATCH_BYTES / 4], axes[9], bounds[6];
++    uint32_t eax, ecx, edx, xmm0, xmm1;
++    uint64_t flags, fpsr;
++} Stage;
++
++static _Thread_local Stage expected;
++static _Thread_local int pending;
++static _Thread_local unsigned long long matched, mismatched, declined, accelerated;
++
++int m32_bounds_stage_mode(void)
++{
++    static int mode = -1;
++    if (mode < 0) {
++        const char *value = getenv("OCERZ_M32_RAID_BOUNDS_STAGE");
++        mode = value && (value[0] == '1' || value[0] == '2') && !value[1] ? value[0] - '0' : 0;
++    }
++    return mode;
++}
++
++static uint64_t fpsr(void)
++{
++    uint64_t value;
++    __asm__ volatile("mrs %0, fpsr" : "=r"(value));
++    return value;
++}
++
++static void set_fpsr(uint64_t value)
++{
++    __asm__ volatile("msr fpsr, %0" :: "r"(value) : "memory");
++}
++
++int m32_bounds_stage_code(void)
++{
++    static const struct {uint32_t pc, bytes; uint64_t hash;} spans[] = {
++        {STAGE_BEGIN, 162, UINT64_C(0xec7190138995d42e)},
++        {0x8bdbd0, 63, UINT64_C(0x99d58294d39375d)},
++        {0x740e50, 66, UINT64_C(0x5c30cd76b22e835a)},
++        {0x740d50, 168, UINT64_C(0xe4893ebfd993282a)},
++        {0x6dbee0, 133, UINT64_C(0xaa3e2df95ed8318c)},
++    };
++    for (unsigned i = 0; i < sizeof spans / sizeof *spans; i++) {
++        int prot = ocerz_addr_prot(spans[i].pc);
++        if (prot < 0 || !(prot & PROT_READ) || (prot & PROT_WRITE))
++            return 0;
++        const volatile uint8_t *code = ocerz_g2h(spans[i].pc);
++        uint64_t h = UINT64_C(14695981039346656037);
++        for (unsigned k = 0; k < spans[i].bytes; k++)
++            h = (h ^ code[k]) * UINT64_C(1099511628211);
++        if (h != spans[i].hash)
++            return 0;
++    }
++    return 1;
++}
++
++static Span span(uint64_t start, unsigned bytes)
++{
++    return (Span){start, start + bytes};
++}
++
++static int overlaps(Span a, Span b)
++{
++    return a.first < b.end && b.first < a.end;
++}
++
++static int accessible(Span r, int write)
++{
++    if (r.first < GUEST_PAGE || r.end > (UINT64_C(1) << 32) || r.first >= r.end)
++        return 0;
++    for (uint64_t page = r.first & ~(uint64_t)(GUEST_PAGE - 1); page < r.end; page += GUEST_PAGE)
++        if (write ? !ocerz_addr_data_writable(page) : !ocerz_addr_readable(page))
++            return 0;
++    return 1;
++}
++
++static uint32_t load_word(uint32_t pc)
++{
++    uint32_t word;
++    memcpy(&word, ocerz_g2h(pc), 4);
++    return word;
++}
++
++static int ordinary(const uint32_t *words, unsigned count)
++{
++    for (unsigned i = 0; i < count; i++) {
++        unsigned exponent = (words[i] >> 23) & 255;
++        if ((words[i] & 0x7fffffffu) && (exponent < 80 || exponent > 175))
++            return 0;
++    }
++    return 1;
++}
++
++static float32x4_t load_three(const float words[3])
++{
++    return vcombine_f32(vld1_f32(words), vdup_n_f32(words[2]));
++}
++
++static void store_three(float words[3], float32x4_t vector)
++{
++    vst1_f32(words, vget_low_f32(vector));
++    words[2] = vgetq_lane_f32(vector, 2);
++}
++
++static uint32_t float_word(float f)
++{
++    uint32_t bits;
++    memcpy(&bits, &f, sizeof bits);
++    return bits;
++}
++
++static void transform(Stage *out, const uint32_t input[6], const uint32_t translation[3])
++{
++    float axes[9], bounds[6], offset[3], computed[6];
++    memcpy(axes, out->axes, sizeof axes);
++    memcpy(bounds, input, sizeof bounds);
++    memcpy(offset, translation, sizeof offset);
++    float32x4_t low = vdupq_n_f32(0), high = low;
++    uint32x4_t order;
++    for (unsigned i = 0; i < 3; i++) {
++        float32x4_t row = load_three(axes + 3 * i);
++        float32x4_t a = vmulq_n_f32(row, bounds[i]);
++        float32x4_t b = vmulq_n_f32(row, bounds[i + 3]);
++        order = vcgtq_f32(b, a);
++        low = vaddq_f32(vbslq_f32(order, a, b), low);
++        high = vaddq_f32(vbslq_f32(order, b, a), high);
++    }
++    out->xmm1 = vgetq_lane_u32(order, 2) ? float_word(vgetq_lane_f32(low, 2))
++                                       : float_word(vgetq_lane_f32(high, 2));
++    float32x4_t shift = load_three(offset);
++    store_three(computed, vaddq_f32(shift, low));
++    store_three(computed + 3, vaddq_f32(shift, high));
++    memcpy(out->bounds, computed, sizeof computed);
++    out->xmm0 = out->bounds[5];
++}
++
++static void intersects(Stage *out, const uint32_t reference[6], uint32_t enabled)
++{
++    uint64_t arithmetic = OCERZ_CF | OCERZ_PF | OCERZ_AF | OCERZ_ZF | OCERZ_SF | OCERZ_OF;
++    out->flags = (out->cpu->rflags & ~arithmetic) | OCERZ_ZF | OCERZ_PF;
++    out->eax = 0;
++    if (!enabled)
++        return;
++
++    float a[6], b[6];
++    memcpy(a, out->bounds, sizeof a);
++    memcpy(b, reference, sizeof b);
++    float left = 0, right = 0;
++    for (unsigned i = 0; i < 6; i++) {
++        left = i < 3 ? b[i + 3] : a[i];
++        right = i < 3 ? a[i] : b[i - 3];
++        out->xmm0 = float_word(left);
++        if (left < right)
++            return;
++    }
++    out->eax = 1;
++    out->flags &= ~(OCERZ_ZF | OCERZ_PF);
++    if (left == right)
++        out->flags |= OCERZ_ZF;
++}
++
++static int prepare(Stage *out)
++{
++    OcerzCPU *cpu = out->cpu;
++    uint64_t fpcr;
++    __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
++    if (fpcr || (cpu->mxcsr & 0xffc0u) != 0x1f80u ||
++        __atomic_load_n(&cpu->interrupt, __ATOMIC_RELAXED))
++        return 0;
++    uint32_t frame = (uint32_t)cpu->gpr[OCERZ_RBP];
++    uint32_t stack = (uint32_t)cpu->gpr[OCERZ_RSP];
++    uint32_t source = (uint32_t)cpu->gpr[OCERZ_RBX];
++    uint32_t object = (uint32_t)cpu->gpr[OCERZ_RDI];
++    if (((frame | stack | source | object) & 3) || stack < GUEST_PAGE + SCRATCH_BELOW_SP ||
++        frame < stack || frame - stack < 0xc0 || frame - stack > 0xe0)
++        return 0;
++    Span stack_region = span(stack - SCRATCH_BELOW_SP, frame - stack + SCRATCH_BELOW_SP);
++    Span source_region = span(source, 44);
++    Span object_region = span((uint64_t)object + 0x1a8, 60);
++    if (overlaps(stack_region, source_region) || overlaps(stack_region, object_region) ||
++        !accessible(stack_region, 1) || !accessible(source_region, 0) || !accessible(object_region, 0))
++        return 0;
++
++    uint32_t matrix = frame - 0x84, dst = frame - 0x48;
++    if (load_word(stack) != matrix || load_word(stack + 4) != source ||
++        load_word(frame - 0xb0) != matrix || load_word(frame - 0xb4) != dst)
++        return 0;
++    out->frame = frame;
++    out->stack = stack;
++    for (unsigned i = 0; i < 3; i++)
++        memcpy(out->axes + 3 * i, ocerz_g2h(source + 16 * i), 12);
++    uint32_t input[6], shift[3], reference[6];
++    memcpy(input, ocerz_g2h(frame - 0x60), sizeof input);
++    for (unsigned i = 0; i < 3; i++)
++        shift[i] = load_word(frame - 0x9c - 4 * i);
++    uint32_t enabled = load_word(object + 0x1e0);
++    if (enabled)
++        memcpy(reference, ocerz_g2h(object + 0x1a8), sizeof reference);
++    if (!ordinary(out->axes, 9) || !ordinary(input, 6) || !ordinary(shift, 3) ||
++        (enabled && !ordinary(reference, 6)))
++        return 0;
++
++    transform(out, input, shift);
++    intersects(out, reference, enabled);
++    out->ecx = dst;
++    out->edx = object;
++    out->fpsr = fpsr();
++    const uint32_t scratch[] = {
++        matrix + 24, stack - 32, load_word(stack - 36), matrix, matrix + 12, matrix + 24,
++        source, (uint32_t)cpu->gpr[OCERZ_RSI], source, frame, STAGE_END, object, dst, dst,
++    };
++    memcpy(out->scratch, scratch, sizeof scratch);
++    return 1;
++}
++
++static int prepare_or_apply(void *context)
++{
++    Stage *stage = context;
++    if (!prepare(stage))
++        return 0;
++    if (m32_bounds_stage_mode() == 1) {
++        OcerzCPU *cpu = stage->cpu;
++        memcpy(ocerz_g2h(stage->stack - SCRATCH_BELOW_SP), stage->scratch, sizeof stage->scratch);
++        memcpy(ocerz_g2h(stage->frame - 0x84), stage->axes, sizeof stage->axes);
++        memcpy(ocerz_g2h(stage->frame - 0x48), stage->bounds, sizeof stage->bounds);
++        cpu->gpr[OCERZ_RAX] = stage->eax;
++        cpu->gpr[OCERZ_RCX] = stage->ecx;
++        cpu->gpr[OCERZ_RDX] = stage->edx;
++        cpu->xmm[0] = (Ocerz128){stage->xmm0, 0};
++        cpu->xmm[1] = (Ocerz128){stage->xmm1, 0};
++        cpu->rflags = stage->flags;
++        cpu->cc_op = OCERZ_CC_NONE;
++        cpu->rip = STAGE_END;
++    }
++    return 1;
++}
++
++typedef struct {
++    const OcerzCPU *cpu;
++    uint64_t fpsr;
++    const char *mismatch;
++} Compare;
++
++static int compare_snapshot(void *context)
++{
++    Compare *compare = context;
++    const OcerzCPU *cpu = compare->cpu;
++    const Stage *e = &expected;
++    if (!accessible(span(e->stack - SCRATCH_BELOW_SP, SCRATCH_BYTES), 0) ||
++        !accessible(span(e->frame - 0x84, sizeof e->axes), 0) ||
++        !accessible(span(e->frame - 0x48, sizeof e->bounds), 0))
++        return 0;
++    if (cpu->gpr[OCERZ_RAX] != e->eax || cpu->gpr[OCERZ_RCX] != e->ecx || cpu->gpr[OCERZ_RDX] != e->edx)
++        compare->mismatch = "gpr";
++    else if (cpu->xmm[0].lo != e->xmm0 || cpu->xmm[0].hi || cpu->xmm[1].lo != e->xmm1 || cpu->xmm[1].hi)
++        compare->mismatch = "xmm";
++    else if (cpu->rflags != e->flags)
++        compare->mismatch = "flags";
++    else if (compare->fpsr != e->fpsr)
++        compare->mismatch = "fpsr";
++    else if (memcmp(ocerz_g2h(e->frame - 0x84), e->axes, sizeof e->axes))
++        compare->mismatch = "axes";
++    else if (memcmp(ocerz_g2h(e->frame - 0x48), e->bounds, sizeof e->bounds))
++        compare->mismatch = "bounds";
++    else if (memcmp(ocerz_g2h(e->stack - SCRATCH_BELOW_SP), e->scratch, sizeof e->scratch))
++        compare->mismatch = "stack";
++    return 1;
++}
++
++int m32_bounds_stage_boundary(OcerzCPU *cpu, uint32_t pc)
++{
++    int mode = m32_bounds_stage_mode();
++    uint64_t status = fpsr();
++    if (pc == STAGE_END && mode == 2) {
++        if (!pending)
++            return 0;
++        pending = 0;
++        Compare cmp = {cpu, status, NULL};
++        if (expected.cpu != cpu || expected.stack != (uint32_t)cpu->gpr[OCERZ_RSP] ||
++            expected.frame != (uint32_t)cpu->gpr[OCERZ_RBP] || ocerz_mem_try_snapshot(compare_snapshot, &cmp) != 1) {
++            ++declined;
++        } else if (cmp.mismatch) {
++            if (++mismatched <= 8)
++                fprintf(stderr, "ocerz: bounds stage mismatch %s pc=%#x flags=%#llx/%#llx fpsr=%#llx/%#llx\n",
++                        cmp.mismatch, pc, expected.flags, cpu->rflags, expected.fpsr, status);
++        } else if (++matched == 1 || (matched & 65535u) == 0) {
++            fprintf(stderr, "ocerz: bounds stage compare matched=%llu mismatched=%llu declined=%llu\n",
++                    matched, mismatched, declined);
++        }
++        set_fpsr(status);
++        return 0;
++    }
++    if (pc != STAGE_BEGIN)
++        return 0;
++    pending = 0;
++    Stage local;
++    Stage *out = mode == 2 ? &expected : &local;
++    out->cpu = cpu;
++    int accepted = ocerz_mem_try_update(prepare_or_apply, out) == 1;
++    if (!accepted)
++        ++declined;
++    if (mode == 2) {
++        pending = accepted;
++        if (!accepted && (declined == 1 || (declined & 65535u) == 0))
++            fprintf(stderr, "ocerz: bounds stage declined=%llu matched=%llu\n", declined, matched);
++        set_fpsr(status);
++        return 0;
++    }
++    if (accepted && ++accelerated == 1)
++        fprintf(stderr, "ocerz: native bounds stage active\n");
++    set_fpsr(accepted ? out->fpsr : status);
++    return accepted;
++}
