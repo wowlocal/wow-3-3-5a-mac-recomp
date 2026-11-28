@@ -3531,6 +3531,48 @@ For `native-5k-bounds-inline-emission`, use mode 1 and dump the single guest blo
 
 The execution check verified **2,447** consecutive 5K outputs before profiling. The generated block contained **101** ARM64 words for guards and setup followed by **57** for arithmetic and state updates. The arithmetic includes six vector multiplications, six vector additions and three vector comparisons, followed by the direct branch to the original epilogue. Across **6.395 seconds** of running main-thread sample weight, **10 ms** landed in the guard and setup span and **6 ms** landed on four addresses in the arithmetic and state-update span. This confirms execution of the new body. [Native 5K inline bounds verification and timing](results/raid-native-5k-bounds-inline-ab.json)
 
+### Re-measure the native 5K critical path
+
+Use the original signed runtime and selected color-only MSAA renderer for `native-5k-critical-metal`. Keep the verified 24 casters, boss, camera, 26 cast timing rows, 5120 × 2880 native target, maximum supported quality, 4× MSAA, draw budget 2048 and VSync off. Enable the renderer submission log. During a verified 55-second window record six seconds with Metal System Trace on the client PID. Export `metal-gpu-intervals` to `gpu-intervals.xml`, also available as `gpu-gpu.xml`, and `time-profile` to `gpu-stacks.xml`. Save the recording and tool status in `trace-witness.json`. The initial recording attempt timed out while saving its two Metal recordings. The separate Metal-only retry completed. [Apple's CPU and GPU profiling guidance](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app)
+
+Use the existing swap-clock diagnostics with the deferred swap policy off for `native-5k-critical-clock-clean`. Record 40 warmed seconds with submission and `cpu-swaps.ns` logs and leave Instruments idle during this window. The scope uses the same signed runtime and graphics and the previously validated clocked renderer build. For the separate `native-5k-critical-clock` retry, attach Metal System Trace with Thread Activity and export its GPU and scheduler tables as `joint-gpu.xml` and `joint-threads.xml`. Its scheduler and GPU exports join for only **six consecutive outputs**. The calculations use the independently verified CPU clocks and make the overlap bounds explicit.
+
+The reference trace matched **597** consecutive GPU completions within **42 ns**. Mean client GPU activity was **8.21 ms** per completion, including **7.27 ms** of fragment activity and **0.72 ms** of vertex activity. Stage durations can overlap. Of the six intervals at or above the traced **14.95 ms** p99, the largest increase was the final-submit interval in three and the final GPU duration in three. The Time Profiler table attributed **69.1%** of running main-thread sample weight to unresolved code under the guest VM. That share includes the translated game's work and gives no direct estimate of removable translation overhead.
+
+| Mean per output in the clean clock run | Time |
+| --- | ---: |
+| Wall interval between swaps | 10.10 ms |
+| Game thread on CPU | 9.95 ms |
+| Game thread off CPU | 0.15 ms |
+| Client render command-buffer spans on GPU | 8.04 ms |
+| Bounded overlap of the game thread with render GPU spans | 7.89–8.00 ms |
+| Game thread running outside render GPU spans | 1.95–2.06 ms |
+| Outside GPU spans with no logged render buffer pending | 1.73 ms |
+| Outside GPU spans with a logged render buffer pending | 0.33 ms |
+
+The clock run verified **3,960** consecutive GPU completions, **98.98 FPS** and **13.83 ms** p99. The GPU span covers the beginning and end reported by Metal for a render command buffer and can include gaps. A logged pending buffer can be a producer reservation. Scheduler delays and synchronization are both included in off-CPU time. These distinctions preserve the limits of the measurements when looking at pacing.
+
+With the measured service times held fixed, removing all GPU work or removing all main-thread waiting still leaves an optimistic ceiling of **100.5 FPS** from CPU work. Removing all main-thread work leaves about **121.9 FPS** from measured GPU stage activity. Removing the estimated guest VM share alone hits the same GPU ceiling. These estimates assume ideal scheduling for the remaining resources. The contemporary four-window control remains **100.01 FPS** with **13.12 ms** p99. [Fresh timing, pipeline overlap bounds and service ceilings](results/raid-native-5k-critical-path.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-critical-path.py CAPTURE_ROOT/native-5k-critical-metal \
+  --clocked CAPTURE_ROOT/native-5k-critical-clock-clean --joint-check CAPTURE_ROOT/native-5k-critical-clock \
+  --initial-attempt CAPTURE_ROOT/native-5k-critical-reference --legacy-pid EARLIER_TEST_PID
+```
+
+### Delimit the grouped particle region for whole-region compilation
+
+Use the original binary from the verified 5K guest recordings. Decode the full grouped-fill function at `0x97c340`, its setup entry at `0x8832a0`, the tail target `0x882f20`, the wrapper at `0x882c80`, the emitter at `0x880c70` and its color helper `0x877bb0`. This connected candidate contains **2,828** i386 instructions in **365** basic blocks. The decoded extent and SHA-256 for each function and the static internal edges let a region compiler guard against a different executable. The optional graph includes all exit edges and identifies calls whose destinations are dynamic or outside the selected region.
+
+The original dispatcher at `0x97cef0` covered about **18.6–18.8%** of stack samples including its callees. Its own instructions covered less than **0.3%**. The grouped-fill subtree accounted for **7.97–8.06%**. The six-function region accounted for **0.618–0.626 ms** per GPU output in the two weighted guest profiles. The enclosing dispatcher, unknown targets and other callees keep the original path. Validate the full per-item output and side exits before enabling the region in the raid benchmark.
+
+For the fresh host map under `native-5k-critical-region`, use the original signed runtime and set `OCERZ_JITDIS` to a fresh `jit` prefix with bounds `OCERZ_JITDIS_LO=0x877bb0` and `OCERZ_JITDIS_HI=0x97ca97`. Record six seconds of Time Profiler on the same PID in a verified 25-second window. Export `time-profile.xml` and save the recorder witness. The measured launch verified **2,422** consecutive GPU completions. The fresh map accounts for **417 ms** of **6.400 seconds** of running main-thread samples in **270** generated blocks of the six-function region. All matched samples were inside block bodies. Recognized loads and stores touching the CPU state pointer accounted for **43 ms** and control transfer instructions for **33 ms**. These instruction samples measure a combined **1.19%** of the game thread. A prototype should retain and optimize state across the whole region and should justify the measured costs of its entry checks and exits. [Region graph coverage and fresh host cost](results/raid-native-5k-particle-region.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-particle-region.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE \
+  --jit-capture CAPTURE_ROOT/native-5k-critical-region --graph
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-bounds-inline.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```

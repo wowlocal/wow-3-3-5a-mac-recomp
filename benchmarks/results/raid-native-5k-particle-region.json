@@ -1,0 +1,539 @@
+{
+  "i386_executable_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "region_entry": "0x97c340",
+  "functions": [
+    {
+      "entry": "0x97c340",
+      "end_exclusive": "0x97ca97",
+      "decoded_code_sha256": "6aa578918d740f42ca616fc18942f95562a4e95e909b7b2ced5b00cd012804e4",
+      "decoded_instructions": 438,
+      "basic_blocks": 42,
+      "internal_static_edges": 56,
+      "potential_exit_or_external_call_edges_by_kind": {
+        "call": 11,
+        "return": 2
+      }
+    },
+    {
+      "entry": "0x8832a0",
+      "end_exclusive": "0x883348",
+      "decoded_code_sha256": "9d80d7ad1361ea063f8f18942564ff319223d0a33b3b99ab92c0326b130771b2",
+      "decoded_instructions": 47,
+      "basic_blocks": 6,
+      "internal_static_edges": 7,
+      "potential_exit_or_external_call_edges_by_kind": {
+        "return": 1
+      }
+    },
+    {
+      "entry": "0x882f20",
+      "end_exclusive": "0x88329d",
+      "decoded_code_sha256": "4646f830905f2636f0cc582dac82ec8ae56c9d8eff570cb16d6e50f7fd6eda26",
+      "decoded_instructions": 214,
+      "basic_blocks": 22,
+      "internal_static_edges": 27,
+      "potential_exit_or_external_call_edges_by_kind": {
+        "return": 1,
+        "call": 10
+      }
+    },
+    {
+      "entry": "0x882c80",
+      "end_exclusive": "0x882f18",
+      "decoded_code_sha256": "5cd31ce719c4bb6b134380af69e9b9b61d1b86822a463cce5a4876c0b8906e28",
+      "decoded_instructions": 176,
+      "basic_blocks": 30,
+      "internal_static_edges": 42,
+      "potential_exit_or_external_call_edges_by_kind": {
+        "return": 2,
+        "call": 3
+      }
+    },
+    {
+      "entry": "0x880c70",
+      "end_exclusive": "0x882c7f",
+      "decoded_code_sha256": "62c8a32aa8076354088c8dbcb1277e7612972247a6fb3927a549d57a43372b6f",
+      "decoded_instructions": 1848,
+      "basic_blocks": 260,
+      "internal_static_edges": 381,
+      "potential_exit_or_external_call_edges_by_kind": {
+        "call": 8,
+        "return": 2
+      }
+    },
+    {
+      "entry": "0x877bb0",
+      "end_exclusive": "0x877d45",
+      "decoded_code_sha256": "9465be9328cfe5960cf601a4ab2e32f5304a84114df4c8fe55ce068af3bcb32b",
+      "decoded_instructions": 105,
+      "basic_blocks": 5,
+      "internal_static_edges": 5,
+      "potential_exit_or_external_call_edges_by_kind": {
+        "return": 1
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 51470,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5767,
+        "first_sequence": 3961,
+        "last_sequence": 9727,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995946000,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 96.1,
+        "p99_gpu_completion_gap_ns": 13481625,
+        "min_draws": 900,
+        "max_draws": 1224
+      },
+      "sampled_cpu_usec": 58167059,
+      "dispatcher_weighted_inclusive_usec": 10926724,
+      "dispatcher_weighted_exclusive_usec": 166468,
+      "grouped_fill_inclusive_cpu_usec": 4633369,
+      "selected_path_cpu_usec": 3566043,
+      "grouped_fill_share": 0.07965623635879544,
+      "selected_path_share": 0.061306915998623895,
+      "hottest_call_sites_and_observed_targets": [
+        {
+          "call_site": "0x97c9fb",
+          "sampled_callee": "0x882f20",
+          "cpu_usec": 3844965,
+          "fraction_of_site_attributed_weight": 0.9962473908185834
+        },
+        {
+          "call_site": "0x8831a9",
+          "sampled_callee": "0x882c80",
+          "cpu_usec": 3479150,
+          "fraction_of_site_attributed_weight": 0.9914690036094869
+        },
+        {
+          "call_site": "0x882ce8",
+          "sampled_callee": "0x880c70",
+          "cpu_usec": 3149586,
+          "fraction_of_site_attributed_weight": 0.9732428108845715
+        },
+        {
+          "call_site": "0x881d9c",
+          "sampled_callee": "0x877bb0",
+          "cpu_usec": 1112550,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_callee": "0x87ac90",
+          "cpu_usec": 282149,
+          "fraction_of_site_attributed_weight": 0.7149075798461987
+        },
+        {
+          "call_site": "0x883018",
+          "sampled_callee": "0x8783c0",
+          "cpu_usec": 186270,
+          "fraction_of_site_attributed_weight": 0.961304240122208
+        },
+        {
+          "call_site": "0x97c8bd",
+          "sampled_callee": "0x8e8ee0",
+          "cpu_usec": 146512,
+          "fraction_of_site_attributed_weight": 0.9361968600037062
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_callee": "0x979b80",
+          "cpu_usec": 108794,
+          "fraction_of_site_attributed_weight": 0.27566163708461605
+        },
+        {
+          "call_site": "0x882efe",
+          "sampled_callee": "0x880c70",
+          "cpu_usec": 70901,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x882ce8",
+          "sampled_callee": null,
+          "cpu_usec": 51069,
+          "fraction_of_site_attributed_weight": 0.01578065723846378
+        },
+        {
+          "call_site": "0x880ded",
+          "sampled_callee": null,
+          "cpu_usec": 46464,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x882d4a",
+          "sampled_callee": null,
+          "cpu_usec": 41753,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x882ce8",
+          "sampled_callee": "0x877bb0",
+          "cpu_usec": 35522,
+          "fraction_of_site_attributed_weight": 0.010976531876964702
+        },
+        {
+          "call_site": "0x8830c9",
+          "sampled_callee": "0x8c3270",
+          "cpu_usec": 29123,
+          "fraction_of_site_attributed_weight": 0.9331902076390669
+        },
+        {
+          "call_site": "0x8830b1",
+          "sampled_callee": null,
+          "cpu_usec": 23284,
+          "fraction_of_site_attributed_weight": 0.5563945708277576
+        },
+        {
+          "call_site": "0x882ee8",
+          "sampled_callee": "0x883450",
+          "cpu_usec": 23137,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x880d0a",
+          "sampled_callee": "0x880690",
+          "cpu_usec": 19859,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x8831a9",
+          "sampled_callee": "0x880c70",
+          "cpu_usec": 19684,
+          "fraction_of_site_attributed_weight": 0.005609437899213641
+        },
+        {
+          "call_site": "0x8830b1",
+          "sampled_callee": "0x876890",
+          "cpu_usec": 18564,
+          "fraction_of_site_attributed_weight": 0.4436054291722424
+        },
+        {
+          "call_site": "0x882ea5",
+          "sampled_callee": "0x883590",
+          "cpu_usec": 16586,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c93e",
+          "sampled_callee": "0x8fdc30",
+          "cpu_usec": 12053,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c7c8",
+          "sampled_callee": "0x8fdc30",
+          "cpu_usec": 8212,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c906",
+          "sampled_callee": "0x8e4710",
+          "cpu_usec": 8110,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x883018",
+          "sampled_callee": null,
+          "cpu_usec": 7498,
+          "fraction_of_site_attributed_weight": 0.038695759877792
+        }
+      ],
+      "largest_direct_subtree_at_root": [
+        {
+          "call_site": "0x97c9fb",
+          "sampled_entry": "0x882f20",
+          "cpu_usec": 3844965
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_entry": "0x87ac90",
+          "cpu_usec": 282149
+        },
+        {
+          "call_site": "0x97c8bd",
+          "sampled_entry": "0x8e8ee0",
+          "cpu_usec": 146512
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_entry": "0x979b80",
+          "cpu_usec": 108794
+        },
+        {
+          "call_site": "0x97c93e",
+          "sampled_entry": "0x8fdc30",
+          "cpu_usec": 12053
+        }
+      ],
+      "selected_path_cpu_ms_per_completed_output": 0.6183532165770764
+    },
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 12355,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5875,
+        "first_sequence": 3784,
+        "last_sequence": 9658,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59994609166,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 97.9,
+        "p99_gpu_completion_gap_ns": 13559041,
+        "min_draws": 896,
+        "max_draws": 1188
+      },
+      "sampled_cpu_usec": 57958780,
+      "dispatcher_weighted_inclusive_usec": 10767073,
+      "dispatcher_weighted_exclusive_usec": 147444,
+      "grouped_fill_inclusive_cpu_usec": 4672923,
+      "selected_path_cpu_usec": 3677290,
+      "grouped_fill_share": 0.08062493723987979,
+      "selected_path_share": 0.06344664259668682,
+      "hottest_call_sites_and_observed_targets": [
+        {
+          "call_site": "0x97c9fb",
+          "sampled_callee": "0x882f20",
+          "cpu_usec": 3936638,
+          "fraction_of_site_attributed_weight": 0.9951084292701522
+        },
+        {
+          "call_site": "0x8831a9",
+          "sampled_callee": "0x882c80",
+          "cpu_usec": 3585886,
+          "fraction_of_site_attributed_weight": 0.989578190614935
+        },
+        {
+          "call_site": "0x882ce8",
+          "sampled_callee": "0x880c70",
+          "cpu_usec": 3309925,
+          "fraction_of_site_attributed_weight": 0.9785413726911
+        },
+        {
+          "call_site": "0x881d9c",
+          "sampled_callee": "0x877bb0",
+          "cpu_usec": 1128772,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_callee": "0x87ac90",
+          "cpu_usec": 277861,
+          "fraction_of_site_attributed_weight": 0.7302024040407226
+        },
+        {
+          "call_site": "0x97c8bd",
+          "sampled_callee": "0x8e8ee0",
+          "cpu_usec": 162787,
+          "fraction_of_site_attributed_weight": 0.9575424252227875
+        },
+        {
+          "call_site": "0x883018",
+          "sampled_callee": "0x8783c0",
+          "cpu_usec": 145046,
+          "fraction_of_site_attributed_weight": 0.9728362933948597
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_callee": "0x979b80",
+          "cpu_usec": 92843,
+          "fraction_of_site_attributed_weight": 0.24398595628156813
+        },
+        {
+          "call_site": "0x882efe",
+          "sampled_callee": "0x880c70",
+          "cpu_usec": 79848,
+          "fraction_of_site_attributed_weight": 0.9352949444782833
+        },
+        {
+          "call_site": "0x880ded",
+          "sampled_callee": null,
+          "cpu_usec": 55059,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x882ce8",
+          "sampled_callee": "0x877bb0",
+          "cpu_usec": 36410,
+          "fraction_of_site_attributed_weight": 0.010764199001392161
+        },
+        {
+          "call_site": "0x882ce8",
+          "sampled_callee": null,
+          "cpu_usec": 36174,
+          "fraction_of_site_attributed_weight": 0.010694428307507829
+        },
+        {
+          "call_site": "0x8831a9",
+          "sampled_callee": "0x880c70",
+          "cpu_usec": 35523,
+          "fraction_of_site_attributed_weight": 0.009803096379866604
+        },
+        {
+          "call_site": "0x8830c9",
+          "sampled_callee": "0x8c3270",
+          "cpu_usec": 33385,
+          "fraction_of_site_attributed_weight": 0.8482607922351805
+        },
+        {
+          "call_site": "0x880d0a",
+          "sampled_callee": "0x880690",
+          "cpu_usec": 25726,
+          "fraction_of_site_attributed_weight": 0.8635493941123158
+        },
+        {
+          "call_site": "0x882ea5",
+          "sampled_callee": "0x883590",
+          "cpu_usec": 24427,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x882ee8",
+          "sampled_callee": "0x883450",
+          "cpu_usec": 19559,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x882d4a",
+          "sampled_callee": null,
+          "cpu_usec": 19488,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x8830b1",
+          "sampled_callee": "0x876890",
+          "cpu_usec": 16959,
+          "fraction_of_site_attributed_weight": 0.5854188960613069
+        },
+        {
+          "call_site": "0x8830b1",
+          "sampled_callee": null,
+          "cpu_usec": 12010,
+          "fraction_of_site_attributed_weight": 0.4145811039386931
+        },
+        {
+          "call_site": "0x97c9fb",
+          "sampled_callee": "0x876890",
+          "cpu_usec": 8746,
+          "fraction_of_site_attributed_weight": 0.0022108251564905766
+        },
+        {
+          "call_site": "0x97c93e",
+          "sampled_callee": "0x8fdc30",
+          "cpu_usec": 8199,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c7c8",
+          "sampled_callee": "0x8fdc30",
+          "cpu_usec": 7603,
+          "fraction_of_site_attributed_weight": 1.0
+        },
+        {
+          "call_site": "0x97c9fb",
+          "sampled_callee": "0x8832a0",
+          "cpu_usec": 7308,
+          "fraction_of_site_attributed_weight": 0.0018473256624323272
+        }
+      ],
+      "largest_direct_subtree_at_root": [
+        {
+          "call_site": "0x97c9fb",
+          "sampled_entry": "0x882f20",
+          "cpu_usec": 3936638
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_entry": "0x87ac90",
+          "cpu_usec": 277861
+        },
+        {
+          "call_site": "0x97c8bd",
+          "sampled_entry": "0x8e8ee0",
+          "cpu_usec": 162787
+        },
+        {
+          "call_site": "0x97c992",
+          "sampled_entry": "0x979b80",
+          "cpu_usec": 92843
+        },
+        {
+          "call_site": "0x97c9fb",
+          "sampled_entry": "0x876890",
+          "cpu_usec": 8746
+        }
+      ],
+      "selected_path_cpu_ms_per_completed_output": 0.6259217021276596
+    }
+  ],
+  "fresh_host_code_profile": {
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 95485,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2422,
+      "first_sequence": 3956,
+      "last_sequence": 6377,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24991826584,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 96.84,
+      "p99_gpu_completion_gap_ns": 13862500,
+      "min_draws": 919,
+      "max_draws": 1185
+    },
+    "trace_witness": {
+      "template": "Time Profiler",
+      "attach_pid": 95485,
+      "begin_uptime_ns": 453007645502083,
+      "end_uptime_ns": 453021556247125,
+      "requested_seconds": 6,
+      "returncode": 0,
+      "trace_exists": true
+    },
+    "mapped_host_blocks_in_region": 270,
+    "main_thread_running_sample_weight_ns": 6400000000,
+    "mapped_region_sample_weight_ns_by_function": {
+      "0x877bb0": 121000000,
+      "0x880c70": 254000000,
+      "0x882f20": 9000000,
+      "0x97c340": 23000000,
+      "0x882c80": 9000000,
+      "0x8832a0": 1000000
+    },
+    "mapped_region_sample_weight_ns_by_native_span": {
+      "translated_body": 417000000
+    },
+    "sample_weight_on_cpu_state_loads_and_stores_ns": 43000000,
+    "sample_weight_on_host_control_transfer_instructions_ns": 33000000,
+    "top_host_mnemonics_by_sample_weight_ns": {
+      "ldr": 105000000,
+      "add": 86000000,
+      "scvtf": 42000000,
+      "b": 30000000,
+      "mov": 24000000,
+      "str": 22000000,
+      "mov.s": 17000000,
+      "ldur": 15000000,
+      "stlur": 13000000,
+      "stur": 8000000,
+      "fcmp": 6000000,
+      "orr": 6000000
+    },
+    "mapped_region_running_share": 0.06515625
+  }
+}
