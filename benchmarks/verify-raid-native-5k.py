@@ -153,15 +153,16 @@ def verify(case, saved, *, measurement_seconds=60, dimensions=(WIDTH, HEIGHT), c
     }
 
 
-def verify_renderer_mode(case, baseline, artifacts, mode_file, mode, log, *, measurement_seconds=60):
+def verify_renderer_mode(case, baseline, artifacts, mode_file, mode, log, *,
+                         measurement_seconds=60, submission_logging=False):
     report = verify(case, case / "graphics-settings.lua", measurement_seconds=measurement_seconds)
     if (report["graphics"]["issues"] or report["graphics"]["actual"] != baseline["graphics"]["actual"]
             or report["artifact_sha256"] != artifacts):
         raise ValueError(f"{case.name} did not use the verified native 5K fixture and trial binaries")
     if ((case / mode_file).read_text().split() != [str(mode), str(log)]
-            or (case / "pass-mode.txt").read_text().split() != ["2048", "0"]
+            or (case / "pass-mode.txt").read_text().split() != ["2048", str(int(submission_logging))]
             or (case / "render-end-mode.txt").read_text().split() != ["deferred", "0"]
-            or (case / "submissions.ns").exists()):
+            or (case / "submissions.ns").exists() != submission_logging):
         raise ValueError(f"{case.name} used a different policy or logging mode")
     return report
 

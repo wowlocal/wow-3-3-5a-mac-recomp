@@ -1,0 +1,221 @@
+{
+  "artifacts": {
+    "runtime_unsigned_sha256": "0df0f231ec46ccb22f751ebb351df473066847ad4ee584aaa09fdfd0ab8d9d67",
+    "runtime_signed_sha256": "617d566c9d26af6fbde66e3396e059f8433e3176a80f460e8741b7df2e15e15d",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "samples_per_pixel": 4,
+  "general_i386_tests_passed": 812,
+  "captures": {
+    "native-5k-frame-phase-1": {
+      "gpu_window": {
+        "stream": 1,
+        "pid": 13811,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2522,
+        "first_sequence": 3868,
+        "last_sequence": 6389,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24994937250,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 100.84,
+        "p99_gpu_completion_gap_ns": 13330416,
+        "min_draws": 895,
+        "max_draws": 1217
+      },
+      "verified_cast_rows": 26,
+      "phase_log": {
+        "arm_ns": 460645904968333,
+        "disarm_ns": 460653907967958,
+        "first_tick": 460645905295521,
+        "last_tick": 460653907838248,
+        "ring_rows": 7996,
+        "guest_cpu_count": 1,
+        "unmatched_entries": 2,
+        "unmatched_returns": {
+          "0x61c487": 1,
+          "0x6227ca": 1
+        },
+        "call_counts": {
+          "dispatch0": 800,
+          "dispatch2": 800,
+          "dispatch1": 799,
+          "scene": 799,
+          "parent": 798
+        }
+      },
+      "counts": {
+        "complete_gpu_submission_windows_in_gate": 798,
+        "joined_output_intervals": 798,
+        "outputs_with_all_three_dispatch_modes": 798,
+        "outputs_with_a_shared_nonzero_dispatch_context": 798,
+        "outputs_with_render_submit_before_scene_return": 0,
+        "outputs_with_render_submit_before_last_dispatch_return": 0,
+        "outputs_with_own_gpu_envelope_before_last_dispatch_return": 0
+      },
+      "distributions": {
+        "parent_elapsed_ns": {
+          "mean": 7266188.1604010025,
+          "median": 7159738.0,
+          "p99": 9446473
+        },
+        "scene_elapsed_ns": {
+          "mean": 3531272.1002506264,
+          "median": 3511625.0,
+          "p99": 4197034
+        },
+        "dispatch_elapsed_ns": {
+          "mean": 3181404.834586466,
+          "median": 3089012.0,
+          "p99": 4717582
+        },
+        "all_guest_selected_phases_elapsed_ns": {
+          "mean": 6712676.934837093,
+          "median": 6615667.5,
+          "p99": 8802187
+        },
+        "scene_overlapping_any_render_envelope_ns": {
+          "mean": 3492661.2355889725,
+          "median": 3476379.0,
+          "p99": 4197034
+        },
+        "dispatch_overlapping_any_render_envelope_ns": {
+          "mean": 1657643.8408521304,
+          "median": 1214581.5,
+          "p99": 4717582
+        },
+        "after_scene_until_last_dispatch_return_ns": {
+          "mean": 3472709.2192982454,
+          "median": 3393909.5,
+          "p99": 5009174
+        },
+        "after_scene_to_last_dispatch_without_render_envelope_ns": {
+          "mean": 1615801.1766917293,
+          "median": 1757360.0,
+          "p99": 3863024
+        },
+        "render_buffers_per_output": {
+          "mean": 2,
+          "median": 2.0,
+          "p99": 2
+        },
+        "frame_final_submit_interval_ns": {
+          "mean": 10014399.906015038,
+          "median": 9905354.0,
+          "p99": 12309792
+        }
+      }
+    },
+    "native-5k-frame-phase-2": {
+      "gpu_window": {
+        "stream": 1,
+        "pid": 63028,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2521,
+        "first_sequence": 3870,
+        "last_sequence": 6390,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24992555041,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 100.8,
+        "p99_gpu_completion_gap_ns": 13188125,
+        "min_draws": 913,
+        "max_draws": 1189
+      },
+      "verified_cast_rows": 26,
+      "phase_log": {
+        "arm_ns": 460748066056500,
+        "disarm_ns": 460756070935375,
+        "first_tick": 460748066774252,
+        "last_tick": 460756068835388,
+        "ring_rows": 7984,
+        "guest_cpu_count": 1,
+        "unmatched_entries": 2,
+        "unmatched_returns": {
+          "0x61c517": 1,
+          "0x6227ca": 1
+        },
+        "call_counts": {
+          "dispatch2": 799,
+          "dispatch1": 798,
+          "scene": 798,
+          "dispatch0": 798,
+          "parent": 797
+        }
+      },
+      "counts": {
+        "complete_gpu_submission_windows_in_gate": 797,
+        "joined_output_intervals": 797,
+        "outputs_with_all_three_dispatch_modes": 797,
+        "outputs_with_a_shared_nonzero_dispatch_context": 797,
+        "outputs_with_render_submit_before_scene_return": 0,
+        "outputs_with_render_submit_before_last_dispatch_return": 0,
+        "outputs_with_own_gpu_envelope_before_last_dispatch_return": 0
+      },
+      "distributions": {
+        "parent_elapsed_ns": {
+          "mean": 7258891.096612296,
+          "median": 7280368,
+          "p99": 8940233
+        },
+        "scene_elapsed_ns": {
+          "mean": 3468540.601003764,
+          "median": 3474961,
+          "p99": 3986136
+        },
+        "dispatch_elapsed_ns": {
+          "mean": 3228129.9949811795,
+          "median": 3217678,
+          "p99": 4605530
+        },
+        "all_guest_selected_phases_elapsed_ns": {
+          "mean": 6696670.595984943,
+          "median": 6710510,
+          "p99": 8405869
+        },
+        "scene_overlapping_any_render_envelope_ns": {
+          "mean": 3446935.989962359,
+          "median": 3464069,
+          "p99": 3986136
+        },
+        "dispatch_overlapping_any_render_envelope_ns": {
+          "mean": 1835689.764115433,
+          "median": 1764100,
+          "p99": 4570469
+        },
+        "after_scene_until_last_dispatch_return_ns": {
+          "mean": 3524668.7327478044,
+          "median": 3512522,
+          "p99": 4880521
+        },
+        "after_scene_to_last_dispatch_without_render_envelope_ns": {
+          "mean": 1453784.0414052699,
+          "median": 1499696,
+          "p99": 3507442
+        },
+        "render_buffers_per_output": {
+          "mean": 2,
+          "median": 2,
+          "p99": 2
+        },
+        "frame_final_submit_interval_ns": {
+          "mean": 10026016.938519448,
+          "median": 10073375,
+          "p99": 12165625
+        }
+      }
+    }
+  }
+}

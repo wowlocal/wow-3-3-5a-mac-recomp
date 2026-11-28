@@ -3685,6 +3685,25 @@ python3 benchmarks/collect-raid-native-5k-tail-coverage.py CAPTURE_ROOT SESSION_
 python3 benchmarks/summarize-raid-native-5k-tail-coverage.py CAPTURE_ROOT
 ```
 
+### Partition frame preparation and locate the first GPU submission
+
+Repeat the native 5K i386 and ARM64 stack profiler in two warmed 60-second windows under `native-5k-frame-preparation-profile-1` and `native-5k-frame-preparation-profile-2`. Use the same profiler runtime and settings as the earlier two `native-5k-guest-profile` captures. Save the corresponding artifact hashes and the restored runtime hashes under `frame-preparation-5k`. Retain native 5120 × 2880, maximum supported graphics, 4× MSAA, VSync off and all 26 cast timing rows. The two new windows verified **11,851** consecutive GPU completions across their respective launches.
+
+The caller at `0x6227c5` invokes `0x61c110`. Inside it, the call at `0x61c482` reaches the existing scene root `0x73f8e0` through a wrapper. Three later call sites reach the existing dispatch root `0x97dbc0`. Partition at those call sites to count sampled stacks once, including native ARM64 instructions for leaves without an unwind entry. The scene call accounts for **2.56–2.58 ms** of weighted CPU per GPU completion in the two fresh profiles. The dispatch calls account for **1.83–1.88 ms**. The rest of the parent accounts for **0.18 ms**.
+
+ARM64 control transfers and direct accesses to guest CPU state account for **1.03–1.04 ms** per completion across the parent. Direct accesses to the flags, deferred flag operands and comparison scratch take about **0.5 ms** of that total. The field offsets match `offsetof(OcerzCPU, field)` from the profiled runtime's headers. Within the two major phases, the largest groups of samples without a leaf unwind entry sit below calls into `0x878ff0` and `0x877bb0`. The latter is the color helper already included in the guarded particle-region trial. All such groups account for approximately **1.6 ms** together, with the largest single nearest-call-site group at **0.20–0.21 ms**. These are validated ancestry and instruction samples, so a nearest call site can include work through a tail transfer.
+
+The prior native 5K CPU and Metal measurements overlap. A fixed-workload model using those service times reaches **112.15–112.27 FPS** if every sampled control transfer and direct state access in this parent disappears. This estimate includes operations that the original guest program requires. A hypothetical overlap of the two full phases would reach the prior GPU service limit of about **122 FPS**. The model assumes independent work and zero staging cost.
+
+Apply `patches/aarchx-m32-frame-preparation-boundaries.patch` to the stack-profiler runtime. Leave stack sampling off and use `OCERZ_M32_FRAME_PHASE_LOG` for a new `phase-calls.bin` in each run. Enable renderer submission logging. Record two verified 25-second launches under `native-5k-frame-phase-1` and `native-5k-frame-phase-2`. Two seconds after the warmed fixture is ready, set the aligned 64-bit gate at offset 8 to 1 for eight seconds and then clear it. Save the raw uptime brackets and published ring count as `phase-gate.json`. Save the runtime, renderer and restored runtime hashes under `frame-preparation-5k` and run the general i386 suite with the phase probe disabled. It passed **812** checks.
+
+The phase probe joined **798** and **797** consecutive output intervals to the corresponding Metal submissions. Each interval used one nonzero context pointer across all three dispatch modes. Across both captures, **zero** draw-containing command buffers for the current output were submitted before the final dispatch call returned. The preceding render work covered most of the scene call. Between scene return and final dispatch return, the mean time outside the logged render-buffer envelopes was **1.62 ms** and **1.45 ms**. These are elapsed intervals and GPU command-buffer envelopes. The estimate describes the opportunity to submit earlier. A change at that boundary has to pay for the additional store and reload of the 4× MSAA attachments, which raised fragment time in the earlier low-budget trial. [CPU partition](results/raid-native-5k-frame-preparation.json) · [Guest and Metal phase boundaries](results/raid-native-5k-phase-overlap.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-frame-preparation.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+python3 benchmarks/summarize-raid-native-5k-phase-overlap.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

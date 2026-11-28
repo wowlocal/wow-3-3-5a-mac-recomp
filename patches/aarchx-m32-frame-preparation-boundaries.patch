@@ -1,0 +1,125 @@
+diff --git a/src/jit.c b/src/jit.c
+index 8b9d8f3..193153d 100644
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -19746,6 +19746,92 @@ static void emit_quad_packet(A64Buf *b, uint64_t pc)
+     a64_patch_cbz(disabled, a64_label(b));
+ }
+ 
++/* Collect live register values at verified call and loop boundaries. The
++ * consumer reads a row only after its sequence has been published. */
++enum { FRAME_PHASE_PROBE_BITS = 16, FRAME_PHASE_PROBE_STRIDE = 64 };
++
++static int frame_phase_probe_site(uint64_t pc)
++{
++    switch (pc) {
++    case 0x6227c5: case 0x6227ca:  /* parent */
++    case 0x61c482: case 0x61c487:  /* scene pass */
++    case 0x61c512: case 0x61c517:  /* dispatch mode 0 */
++    case 0x61c57a: case 0x61c57f:  /* dispatch mode 2 */
++    case 0x61c5a5: case 0x61c5aa:  /* dispatch mode 1 */
++        return 1;
++    default:
++        return 0;
++    }
++}
++
++static const char *frame_phase_probe_path(void)
++{
++    static int checked;
++    static const char *path;
++    if (!checked) {
++        path = getenv("OCERZ_M32_FRAME_PHASE_LOG");
++        checked = 1;
++    }
++    return path && *path ? path : NULL;
++}
++
++static void *frame_phase_probe_mapping(void)
++{
++    static int initialized;
++    static void *mapping;
++    if (initialized) return mapping;
++    initialized = 1;
++    int lse = 0;
++    size_t len = sizeof lse;
++    unsigned tick_hz;
++    __asm__ volatile("mrs %x0, cntfrq_el0" : "=r" (tick_hz));
++    if (tick_hz != 1000000000u ||
++        sysctlbyname("hw.optional.arm.FEAT_LSE", &lse, &len, NULL, 0) || !lse)
++        return NULL;
++    int fd = open(frame_phase_probe_path(), O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd < 0) return NULL;
++    const size_t bytes = FRAME_PHASE_PROBE_STRIDE * ((1u << FRAME_PHASE_PROBE_BITS) + 1u);
++    if (ftruncate(fd, (off_t)bytes) == 0) {
++        void *p = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        if (p != MAP_FAILED) mapping = p;
++    }
++    close(fd);
++    return mapping;
++}
++
++static void emit_frame_phase_probe(A64Buf *b, uint64_t pc)
++{
++    static const int registers[] = {
++        OCERZ_RAX, OCERZ_RBX, OCERZ_RCX, OCERZ_RDX,
++        OCERZ_RSI, OCERZ_RDI, OCERZ_RBP, OCERZ_RSP,
++    };
++    if (g_pin_class != 3) return;
++    for (unsigned i = 0; i < sizeof registers / sizeof registers[0]; i++)
++        if (pin_slot(registers[i]) < 0) return;
++    void *mapping = frame_phase_probe_mapping();
++    if (!mapping) return;
++
++    a64_mov_imm64(b, JT0, (uint64_t)(uintptr_t)mapping);
++    a64_ldr(b, 8, JT1, JT0, 8);
++    uint32_t *disabled = a64_label(b); a64_cbz(b, 1, JT1, 0);
++    a64_movz(b, JT1, 1, 0);
++    a64_emit32(b, 0xf82a012bu); /* LDADD X10, X11, [X9] */
++    a64_ubfx(b, 0, JTT, JT2, 0, FRAME_PHASE_PROBE_BITS);
++    a64_add_reg(b, 1, JT0, JT0, JTT, 6);
++    a64_add_imm(b, 1, JT0, JT0, FRAME_PHASE_PROBE_STRIDE);
++    a64_str(b, 8, A64_ZR, JT0, 0);
++    a64_emit32(b, 0xd53be04au); /* MRS X10, CNTVCT_EL0 */
++    a64_str(b, 8, JT1, JT0, 8);
++    a64_str(b, 8, 20, JT0, 16);
++    a64_mov_imm64(b, JT1, pc);
++    a64_str(b, 4, JT1, JT0, 24);
++    for (unsigned i = 0; i < sizeof registers / sizeof registers[0]; i++)
++        a64_str(b, 4, pin_hreg(pin_slot(registers[i])), JT0, 28 + 4 * i);
++    a64_add_imm(b, 1, JT2, JT2, 1);
++    a64_stlr(b, 8, JT2, JT0);
++    a64_patch_cbz(disabled, a64_label(b));
++}
++
+ static void veneer_pool_check(OcerzJit *jit);
+ static uint32_t **g_ind_call_cont;
+ static int g_ind_treg;
+@@ -26557,6 +26643,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+     const int prep_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                            raid_desc_enabled();
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
++    const int frame_phase_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
++                                  frame_phase_probe_path() != NULL;
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -26573,7 +26661,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+             ocerz_jit_decode_recover = &db;
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+-                           (quad_trace && quad_packet_site(vpc))))
++                           (quad_trace && quad_packet_site(vpc)) ||
++                           (frame_phase_trace && frame_phase_probe_site(vpc))))
+                     break;
+                 int rc = jit_decode(vpc, &scratch[vn], mode32);
+                 if (rc != OCERZ_OK)
+@@ -27508,6 +27597,8 @@ static JitBlock *translate_one(OcerzJit *jit, uint64_t rip, int mode32)
+             emit_raid_desc_marker(&b, insn);
+         if (i == 0 && quad_trace && quad_packet_site(rip))
+             emit_quad_packet(&b, rip);
++        if (i == 0 && frame_phase_trace && frame_phase_probe_site(rip))
++            emit_frame_phase_probe(&b, rip);
+         if (i == 0 && fps_watch(rip)) {
+             g_tc_bad = 1;
+             a64_mov_imm64(&b, JT0, (uint64_t)(uintptr_t)&g_fps_frames);

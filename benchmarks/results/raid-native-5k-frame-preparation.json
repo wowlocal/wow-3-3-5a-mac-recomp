@@ -1,0 +1,2144 @@
+{
+  "native_5k_client_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "profiling_artifacts": {
+    "runtime_unsigned_sha256": "07fa928fa0fb810ad32f8c3d4116dbfc1def4fa0c2e06ae2da684496239869a5",
+    "runtime_signed_sha256": "41565c64a09b0cbe034e39526f298bde181b1e110d39b076b37c700618611464",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "samples_per_pixel": 4,
+  "parent_guest_entry": "0x61c110",
+  "measured_cpu_gpu_inputs": {
+    "cpu_ms": 9.95006398939126,
+    "gpu_ms": 8.206682511744967,
+    "source": "raid-native-5k-critical-path.json"
+  },
+  "static_guest_call_targets": {
+    "0x61c482": "0x721db0",
+    "0x61c512": "0x97dbc0",
+    "0x61c57a": "0x97dbc0",
+    "0x61c5a5": "0x97dbc0",
+    "0x6227b8": "0x621b20",
+    "0x6227c5": "0x61c110",
+    "0x721dc3": "0x73f8e0"
+  },
+  "captures": {
+    "native-5k-guest-profile-1": {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 51470,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5767,
+        "first_sequence": 3961,
+        "last_sequence": 9727,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995946000,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 96.1,
+        "p99_gpu_completion_gap_ns": 13481625,
+        "min_draws": 900,
+        "max_draws": 1224
+      },
+      "verified_cast_rows": 26,
+      "hot_sampler_periods": 26,
+      "samples": 34214,
+      "all_sampled_cpu_ms_per_completion": 10.086190220218484,
+      "parent_sampled_cpu_ms_per_completion": 4.713179642795214,
+      "sampled_root_membership_ms_per_completion": {
+        "0x73f8e0": 2.6222587133691695,
+        "0x97dbc0": 1.8958349228368303
+      },
+      "sampled_membership_in_both_roots_ms_per_completion": 0.0,
+      "parent_by_disjoint_site": [
+        {
+          "call_site": "0x61c482",
+          "observed_child": "0x721db0",
+          "weighted_cpu_ms_per_completion": 2.6023391711461765
+        },
+        {
+          "call_site": "0x61c5a5",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 1.382903415987515
+        },
+        {
+          "call_site": "0x61c512",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.387217444078377
+        },
+        {
+          "call_site": "0x61c57a",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.1212162302757066
+        },
+        {
+          "call_site": "0x61c556",
+          "observed_child": "0x735f60",
+          "weighted_cpu_ms_per_completion": 0.06351968094329807
+        },
+        {
+          "call_site": "0x61c684",
+          "observed_child": "0x271dc0",
+          "weighted_cpu_ms_per_completion": 0.03951274492803884
+        },
+        {
+          "call_site": "0x61c49a",
+          "observed_child": "0x428ef0",
+          "weighted_cpu_ms_per_completion": 0.035509450320790704
+        },
+        {
+          "call_site": "0x61c60d",
+          "observed_child": "0x284e40",
+          "weighted_cpu_ms_per_completion": 0.02741910872203919
+        },
+        {
+          "call_site": "0x61c57f",
+          "observed_child": "0x72ecb0",
+          "weighted_cpu_ms_per_completion": 0.022988208774059302
+        },
+        {
+          "call_site": "0x61c487",
+          "observed_child": "0x6a8120",
+          "weighted_cpu_ms_per_completion": 0.004888850355470782
+        },
+        {
+          "call_site": null,
+          "observed_child": null,
+          "weighted_cpu_ms_per_completion": 0.0034426911739205827
+        },
+        {
+          "call_site": "0x61c2cb",
+          "observed_child": "0x273ac0",
+          "weighted_cpu_ms_per_completion": 0.002915900814981793
+        },
+        {
+          "call_site": "0x61c5b7",
+          "observed_child": "0x2ff370",
+          "weighted_cpu_ms_per_completion": 0.0026304837870643315
+        },
+        {
+          "call_site": "0x61c2c6",
+          "observed_child": "0x61b480",
+          "weighted_cpu_ms_per_completion": 0.0026037801283162825
+        },
+        {
+          "call_site": "0x61c612",
+          "observed_child": "0x2a8800",
+          "weighted_cpu_ms_per_completion": 0.0023183631003988207
+        },
+        {
+          "call_site": "0x61c5bc",
+          "observed_child": "0x2f9d20",
+          "weighted_cpu_ms_per_completion": 0.0022814288191434023
+        }
+      ],
+      "phase_partition": {
+        "scene_pass": {
+          "weighted_cpu_ms_per_completion": 2.6029375758626667,
+          "share_of_all_sampled_cpu": 0.2580694513023256,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 1.5946863187099012,
+            "movl_displacement_address": 0.33773920582625283,
+            "direct_cpu_state_memory": 0.37329616785156927,
+            "arm64_control_transfer": 0.29721588347494365
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.95431732269811
+            },
+            {
+              "entry": "0x964ca0",
+              "weighted_cpu_ms_per_completion": 0.15229547425004336
+            },
+            {
+              "entry": "0x957790",
+              "weighted_cpu_ms_per_completion": 0.08267660828853823
+            },
+            {
+              "entry": "0x72d9f0",
+              "weighted_cpu_ms_per_completion": 0.0734253511357725
+            },
+            {
+              "entry": "0x9763b0",
+              "weighted_cpu_ms_per_completion": 0.07303866828507023
+            },
+            {
+              "entry": "0x72df70",
+              "weighted_cpu_ms_per_completion": 0.05243072654759841
+            },
+            {
+              "entry": "0x97e390",
+              "weighted_cpu_ms_per_completion": 0.047138200104040226
+            },
+            {
+              "entry": "0x95f7c0",
+              "weighted_cpu_ms_per_completion": 0.042660828853823475
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.5519864747702445
+            },
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.4984289925437836
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.19951187792613143
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.19596792092942605
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.18673435061557137
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.1813183631003988
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.15291191260620773
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.07728888503554708
+            },
+            {
+              "mnemonic": "ldapur",
+              "weighted_cpu_ms_per_completion": 0.07210421362926998
+            },
+            {
+              "mnemonic": "stp",
+              "weighted_cpu_ms_per_completion": 0.0719746835443038
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.95431732269811,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x87dc7d",
+              "static_direct_target": "0x878ff0",
+              "weighted_cpu_ms_per_completion": 0.11687445812380787
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.07980648517426739
+            },
+            {
+              "call_site": "0x957951",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.07923322351309173
+            },
+            {
+              "call_site": "0x96548f",
+              "static_direct_target": "0x8c1e90",
+              "weighted_cpu_ms_per_completion": 0.06058470608635339
+            },
+            {
+              "call_site": "0x6b9081",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.04094225767296688
+            },
+            {
+              "call_site": "0x73d686",
+              "static_direct_target": "0x8c51b0",
+              "weighted_cpu_ms_per_completion": 0.02235529738165424
+            }
+          ]
+        },
+        "item_dispatch": {
+          "weighted_cpu_ms_per_completion": 1.8913370903415987,
+          "share_of_all_sampled_cpu": 0.18751749164419676,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "direct_cpu_state_memory": 0.18472151898734177,
+            "other_sampled_work": 1.2611529391364662,
+            "movl_displacement_address": 0.28688520894745967,
+            "arm64_control_transfer": 0.1585774232703312
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.6659928905843593
+            },
+            {
+              "entry": "0x880c70",
+              "weighted_cpu_ms_per_completion": 0.357429859545691
+            },
+            {
+              "entry": "0x979130",
+              "weighted_cpu_ms_per_completion": 0.11924952314895093
+            },
+            {
+              "entry": "0x2aab20",
+              "weighted_cpu_ms_per_completion": 0.04981844980058956
+            },
+            {
+              "entry": "0x8e7230",
+              "weighted_cpu_ms_per_completion": 0.04596271891798162
+            },
+            {
+              "entry": "0x97c340",
+              "weighted_cpu_ms_per_completion": 0.03292959944511878
+            },
+            {
+              "entry": "0x8d9710",
+              "weighted_cpu_ms_per_completion": 0.03250875671926478
+            },
+            {
+              "entry": "0x978890",
+              "weighted_cpu_ms_per_completion": 0.03057638286804231
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.4456290965840125
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.3998678689093116
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.14487359112190046
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.10957170105774233
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.0918805271371597
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.09045760360672793
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.07819941043870296
+            },
+            {
+              "mnemonic": "scvtf",
+              "weighted_cpu_ms_per_completion": 0.06940506329113924
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.062389283856424484
+            },
+            {
+              "mnemonic": "ldur",
+              "weighted_cpu_ms_per_completion": 0.05432876712328767
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.6659928905843593,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x881d9c",
+              "static_direct_target": "0x877bb0",
+              "weighted_cpu_ms_per_completion": 0.19291659441650771
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.10653598057915728
+            },
+            {
+              "call_site": "0x70289a",
+              "static_direct_target": "0x7020e0",
+              "weighted_cpu_ms_per_completion": 0.06405132651291832
+            },
+            {
+              "call_site": "0x97d382",
+              "static_direct_target": "0x957c10",
+              "weighted_cpu_ms_per_completion": 0.02229894225767297
+            },
+            {
+              "call_site": "0x702e11",
+              "static_direct_target": "0x702aa0",
+              "weighted_cpu_ms_per_completion": 0.01684289925437836
+            },
+            {
+              "call_site": "0x882ce8",
+              "static_direct_target": "0x880c70",
+              "weighted_cpu_ms_per_completion": 0.015014912432807353
+            }
+          ]
+        },
+        "remaining_parent": {
+          "weighted_cpu_ms_per_completion": 0.2189049765909485,
+          "share_of_all_sampled_cpu": 0.02170343527253114,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 0.1295439569967054,
+            "direct_cpu_state_memory": 0.019809432980752557,
+            "movl_displacement_address": 0.04547338304144269,
+            "arm64_control_transfer": 0.02407820357204786
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.06217704178949194
+            },
+            {
+              "entry": "0x8f98a0",
+              "weighted_cpu_ms_per_completion": 0.011481532859372291
+            },
+            {
+              "entry": "0x8f8a10",
+              "weighted_cpu_ms_per_completion": 0.008519680943298075
+            },
+            {
+              "entry": "0x8fa1b0",
+              "weighted_cpu_ms_per_completion": 0.005003121206866655
+            },
+            {
+              "entry": "0x6a8120",
+              "weighted_cpu_ms_per_completion": 0.004888850355470782
+            },
+            {
+              "entry": "0x975a00",
+              "weighted_cpu_ms_per_completion": 0.004538061383735044
+            },
+            {
+              "entry": "0x6a6080",
+              "weighted_cpu_ms_per_completion": 0.004180336396740073
+            },
+            {
+              "entry": "0x8d9710",
+              "weighted_cpu_ms_per_completion": 0.004168024969654933
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.05104126929079244
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.042722559389630654
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.02890306918675221
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.020523322351309173
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.018409398300676262
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.010388243454135599
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.007686492110282643
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.00706398474076643
+            },
+            {
+              "mnemonic": "orr",
+              "weighted_cpu_ms_per_completion": 0.005266689786717531
+            },
+            {
+              "mnemonic": "ldapur",
+              "weighted_cpu_ms_per_completion": 0.005228194902028784
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.06217704178949194,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x61a3db",
+              "static_direct_target": "0x427250",
+              "weighted_cpu_ms_per_completion": 0.013551413213109069
+            },
+            {
+              "call_site": "0x8ff239",
+              "static_direct_target": "0x8d48a0",
+              "weighted_cpu_ms_per_completion": 0.010994451187792614
+            },
+            {
+              "call_site": "0x6a4316",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.00771683717704179
+            },
+            {
+              "call_site": "0x3d7adb",
+              "static_direct_target": "0x427250",
+              "weighted_cpu_ms_per_completion": 0.0027589734697416332
+            },
+            {
+              "call_site": "0x6bffa3",
+              "static_direct_target": "0x283e90",
+              "weighted_cpu_ms_per_completion": 0.0018207040055488123
+            },
+            {
+              "call_site": "0x436b13",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.001666724466793827
+            }
+          ]
+        }
+      },
+      "largest_direct_cpu_state_access_offsets": [
+        {
+          "byte_offset": 5176,
+          "weighted_cpu_ms_per_completion": 0.15794277787411132
+        },
+        {
+          "byte_offset": 168,
+          "weighted_cpu_ms_per_completion": 0.15218050979712155
+        },
+        {
+          "byte_offset": 152,
+          "weighted_cpu_ms_per_completion": 0.10150147390324259
+        },
+        {
+          "byte_offset": 144,
+          "weighted_cpu_ms_per_completion": 0.07974718224380094
+        },
+        {
+          "byte_offset": 5016,
+          "weighted_cpu_ms_per_completion": 0.014449453788798335
+        },
+        {
+          "byte_offset": 160,
+          "weighted_cpu_ms_per_completion": 0.008371423617131958
+        },
+        {
+          "byte_offset": 120,
+          "weighted_cpu_ms_per_completion": 0.00548153285937229
+        },
+        {
+          "byte_offset": 5168,
+          "weighted_cpu_ms_per_completion": 0.005453268597190914
+        },
+        {
+          "byte_offset": 4576,
+          "weighted_cpu_ms_per_completion": 0.005451187792613144
+        },
+        {
+          "byte_offset": 5012,
+          "weighted_cpu_ms_per_completion": 0.005078203572047859
+        },
+        {
+          "byte_offset": 304,
+          "weighted_cpu_ms_per_completion": 0.0038229582105080632
+        },
+        {
+          "byte_offset": 448,
+          "weighted_cpu_ms_per_completion": 0.0032635685798508758
+        }
+      ],
+      "model": {
+        "observed_state_and_control_ms_per_completion": 1.0576986301369864,
+        "ideal_fps_after_removing_that_sampled_weight_with_gpu_unchanged": 112.4560181233783,
+        "optimistic_overlap_if_both_large_phases_were_independent_ms": 1.8913370903415987,
+        "ideal_fps_if_that_overlap_was_possible_with_gpu_unchanged": 121.85191745493422,
+        "ideal_fps_if_entire_parent_cost_disappeared_with_gpu_unchanged": 121.85191745493422
+      }
+    },
+    "native-5k-guest-profile-2": {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 12355,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5875,
+        "first_sequence": 3784,
+        "last_sequence": 9658,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59994609166,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 97.9,
+        "p99_gpu_completion_gap_ns": 13559041,
+        "min_draws": 896,
+        "max_draws": 1188
+      },
+      "verified_cast_rows": 26,
+      "hot_sampler_periods": 26,
+      "samples": 34270,
+      "all_sampled_cpu_ms_per_completion": 9.865324255319148,
+      "parent_sampled_cpu_ms_per_completion": 4.596055319148936,
+      "sampled_root_membership_ms_per_completion": {
+        "0x73f8e0": 2.5598980425531916,
+        "0x97dbc0": 1.8399373617021277
+      },
+      "sampled_membership_in_both_roots_ms_per_completion": 0.0,
+      "parent_by_disjoint_site": [
+        {
+          "call_site": "0x61c482",
+          "observed_child": "0x721db0",
+          "weighted_cpu_ms_per_completion": 2.5381736170212768
+        },
+        {
+          "call_site": "0x61c5a5",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 1.3652017021276597
+        },
+        {
+          "call_site": "0x61c512",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.3537902978723404
+        },
+        {
+          "call_site": "0x61c57a",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.117048
+        },
+        {
+          "call_site": "0x61c556",
+          "observed_child": "0x735f60",
+          "weighted_cpu_ms_per_completion": 0.06837463829787234
+        },
+        {
+          "call_site": "0x61c684",
+          "observed_child": "0x271dc0",
+          "weighted_cpu_ms_per_completion": 0.03871659574468085
+        },
+        {
+          "call_site": "0x61c49a",
+          "observed_child": "0x428ef0",
+          "weighted_cpu_ms_per_completion": 0.03162093617021276
+        },
+        {
+          "call_site": "0x61c57f",
+          "observed_child": "0x72ecb0",
+          "weighted_cpu_ms_per_completion": 0.028483404255319148
+        },
+        {
+          "call_site": "0x61c60d",
+          "observed_child": "0x284e40",
+          "weighted_cpu_ms_per_completion": 0.025961872340425532
+        },
+        {
+          "call_site": "0x61c487",
+          "observed_child": "0x6a8120",
+          "weighted_cpu_ms_per_completion": 0.008512510638297872
+        },
+        {
+          "call_site": "0x61c2cb",
+          "observed_child": "0x273ac0",
+          "weighted_cpu_ms_per_completion": 0.003325957446808511
+        },
+        {
+          "call_site": "0x61c5b7",
+          "observed_child": "0x2ff370",
+          "weighted_cpu_ms_per_completion": 0.0029838297872340426
+        },
+        {
+          "call_site": "0x61c612",
+          "observed_child": "0x2a8800",
+          "weighted_cpu_ms_per_completion": 0.0024437446808510638
+        },
+        {
+          "call_site": "0x61c5bc",
+          "observed_child": "0x2f9d20",
+          "weighted_cpu_ms_per_completion": 0.002027063829787234
+        },
+        {
+          "call_site": null,
+          "observed_child": null,
+          "weighted_cpu_ms_per_completion": 0.0018866382978723405
+        },
+        {
+          "call_site": "0x61c482",
+          "observed_child": "0x98d550",
+          "weighted_cpu_ms_per_completion": 0.001169872340425532
+        }
+      ],
+      "phase_partition": {
+        "scene_pass": {
+          "weighted_cpu_ms_per_completion": 2.539343489361702,
+          "share_of_all_sampled_cpu": 0.2574009149260906,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 1.5792420425531914,
+            "direct_cpu_state_memory": 0.3649329361702128,
+            "movl_displacement_address": 0.34170110638297874,
+            "arm64_control_transfer": 0.25346740425531916
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 1.0064682553191489
+            },
+            {
+              "entry": "0x964ca0",
+              "weighted_cpu_ms_per_completion": 0.14850944680851064
+            },
+            {
+              "entry": "0x9763b0",
+              "weighted_cpu_ms_per_completion": 0.07972612765957447
+            },
+            {
+              "entry": "0x957790",
+              "weighted_cpu_ms_per_completion": 0.06956612765957447
+            },
+            {
+              "entry": "0x72d9f0",
+              "weighted_cpu_ms_per_completion": 0.0638515744680851
+            },
+            {
+              "entry": "0x97e390",
+              "weighted_cpu_ms_per_completion": 0.05817463829787234
+            },
+            {
+              "entry": "0x72df70",
+              "weighted_cpu_ms_per_completion": 0.05015421276595745
+            },
+            {
+              "entry": "0x95f7c0",
+              "weighted_cpu_ms_per_completion": 0.04095097872340425
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.5930044255319149
+            },
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.46690978723404253
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.21300374468085106
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.18217906382978724
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.1726571914893617
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.16811302127659575
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.1259268085106383
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.09717668085106383
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.07175268085106383
+            },
+            {
+              "mnemonic": "ldapur",
+              "weighted_cpu_ms_per_completion": 0.06794740425531914
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 1.0064682553191489,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x87dc7d",
+              "static_direct_target": "0x878ff0",
+              "weighted_cpu_ms_per_completion": 0.12182791489361702
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.08931625531914894
+            },
+            {
+              "call_site": "0x957951",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.07570195744680851
+            },
+            {
+              "call_site": "0x96548f",
+              "static_direct_target": "0x8c1e90",
+              "weighted_cpu_ms_per_completion": 0.04943931914893617
+            },
+            {
+              "call_site": "0x6b9081",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.04652289361702128
+            },
+            {
+              "call_site": "0x72e038",
+              "static_direct_target": "0x8c2f50",
+              "weighted_cpu_ms_per_completion": 0.031175829787234044
+            }
+          ]
+        },
+        "item_dispatch": {
+          "weighted_cpu_ms_per_completion": 1.83604,
+          "share_of_all_sampled_cpu": 0.18611045643127755,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "movl_displacement_address": 0.28570025531914894,
+            "other_sampled_work": 1.2296653617021276,
+            "arm64_control_transfer": 0.17203063829787235,
+            "direct_cpu_state_memory": 0.14864374468085106
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.6320022127659575
+            },
+            {
+              "entry": "0x880c70",
+              "weighted_cpu_ms_per_completion": 0.3764464680851064
+            },
+            {
+              "entry": "0x979130",
+              "weighted_cpu_ms_per_completion": 0.09319302127659575
+            },
+            {
+              "entry": "0x2aab20",
+              "weighted_cpu_ms_per_completion": 0.04503965957446809
+            },
+            {
+              "entry": "0x8e7230",
+              "weighted_cpu_ms_per_completion": 0.04115387234042553
+            },
+            {
+              "entry": "0x978890",
+              "weighted_cpu_ms_per_completion": 0.03753565957446808
+            },
+            {
+              "entry": "0x702aa0",
+              "weighted_cpu_ms_per_completion": 0.03474212765957447
+            },
+            {
+              "entry": "0x8f98a0",
+              "weighted_cpu_ms_per_completion": 0.03010995744680851
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.437011914893617
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.3764337021276596
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.13508646808510638
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.12143812765957447
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.09877225531914893
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.08378263829787234
+            },
+            {
+              "mnemonic": "scvtf",
+              "weighted_cpu_ms_per_completion": 0.07776306382978723
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.06871591489361702
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.05769327659574468
+            },
+            {
+              "mnemonic": "ldur",
+              "weighted_cpu_ms_per_completion": 0.05546195744680851
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.6320022127659575,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x881d9c",
+              "static_direct_target": "0x877bb0",
+              "weighted_cpu_ms_per_completion": 0.19213140425531916
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.08915421276595745
+            },
+            {
+              "call_site": "0x70289a",
+              "static_direct_target": "0x7020e0",
+              "weighted_cpu_ms_per_completion": 0.06378110638297872
+            },
+            {
+              "call_site": "0x702e11",
+              "static_direct_target": "0x702aa0",
+              "weighted_cpu_ms_per_completion": 0.018450893617021277
+            },
+            {
+              "call_site": "0x8ff239",
+              "static_direct_target": "0x8d48a0",
+              "weighted_cpu_ms_per_completion": 0.01528204255319149
+            },
+            {
+              "call_site": "0x97d382",
+              "static_direct_target": "0x957c10",
+              "weighted_cpu_ms_per_completion": 0.015228595744680851
+            }
+          ]
+        },
+        "remaining_parent": {
+          "weighted_cpu_ms_per_completion": 0.22067182978723404,
+          "share_of_all_sampled_cpu": 0.022368431495624994,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 0.14767727659574467,
+            "direct_cpu_state_memory": 0.023748936170212766,
+            "movl_displacement_address": 0.03187268085106383,
+            "arm64_control_transfer": 0.017372936170212766
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.060143829787234045
+            },
+            {
+              "entry": "0x8f98a0",
+              "weighted_cpu_ms_per_completion": 0.009484255319148937
+            },
+            {
+              "entry": "0x8f8a10",
+              "weighted_cpu_ms_per_completion": 0.008837446808510637
+            },
+            {
+              "entry": "0x6a8120",
+              "weighted_cpu_ms_per_completion": 0.007491234042553191
+            },
+            {
+              "entry": "0x8d9710",
+              "weighted_cpu_ms_per_completion": 0.006884765957446809
+            },
+            {
+              "entry": "0x61a3b0",
+              "weighted_cpu_ms_per_completion": 0.005257702127659574
+            },
+            {
+              "entry": "0x8ffbb0",
+              "weighted_cpu_ms_per_completion": 0.004049531914893617
+            },
+            {
+              "entry": "0x975a00",
+              "weighted_cpu_ms_per_completion": 0.0039137021276595746
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.04325344680851064
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.03970842553191489
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.03599540425531915
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.029371574468085106
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.013320510638297872
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.012462638297872341
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.010503489361702128
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.007534468085106383
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.003964425531914894
+            },
+            {
+              "mnemonic": "ldapur",
+              "weighted_cpu_ms_per_completion": 0.003083574468085106
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.060143829787234045,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x61a3db",
+              "static_direct_target": "0x427250",
+              "weighted_cpu_ms_per_completion": 0.011233702127659574
+            },
+            {
+              "call_site": "0x6a4316",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.009646127659574469
+            },
+            {
+              "call_site": "0x8ff239",
+              "static_direct_target": "0x8d48a0",
+              "weighted_cpu_ms_per_completion": 0.007982978723404255
+            },
+            {
+              "call_site": "0x436b13",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.004557617021276596
+            },
+            {
+              "call_site": "0x6a99ef",
+              "static_direct_target": "0x8c14c0",
+              "weighted_cpu_ms_per_completion": 0.003145531914893617
+            },
+            {
+              "call_site": "0x6a41d7",
+              "static_direct_target": "0x8c1e90",
+              "weighted_cpu_ms_per_completion": 0.0021038297872340425
+            }
+          ]
+        }
+      },
+      "largest_direct_cpu_state_access_offsets": [
+        {
+          "byte_offset": 5176,
+          "weighted_cpu_ms_per_completion": 0.15644017021276596
+        },
+        {
+          "byte_offset": 168,
+          "weighted_cpu_ms_per_completion": 0.1381635744680851
+        },
+        {
+          "byte_offset": 144,
+          "weighted_cpu_ms_per_completion": 0.07670382978723404
+        },
+        {
+          "byte_offset": 152,
+          "weighted_cpu_ms_per_completion": 0.07430161702127659
+        },
+        {
+          "byte_offset": 160,
+          "weighted_cpu_ms_per_completion": 0.016164085106382977
+        },
+        {
+          "byte_offset": 5012,
+          "weighted_cpu_ms_per_completion": 0.008529361702127659
+        },
+        {
+          "byte_offset": 120,
+          "weighted_cpu_ms_per_completion": 0.0074968510638297875
+        },
+        {
+          "byte_offset": 5016,
+          "weighted_cpu_ms_per_completion": 0.006938042553191489
+        },
+        {
+          "byte_offset": 4576,
+          "weighted_cpu_ms_per_completion": 0.0051189787234042555
+        },
+        {
+          "byte_offset": 5168,
+          "weighted_cpu_ms_per_completion": 0.005023148936170212
+        },
+        {
+          "byte_offset": 448,
+          "weighted_cpu_ms_per_completion": 0.004734468085106383
+        },
+        {
+          "byte_offset": 304,
+          "weighted_cpu_ms_per_completion": 0.003918638297872341
+        }
+      ],
+      "model": {
+        "observed_state_and_control_ms_per_completion": 0.9801965957446809,
+        "ideal_fps_after_removing_that_sampled_weight_with_gpu_unchanged": 111.48436828712843,
+        "optimistic_overlap_if_both_large_phases_were_independent_ms": 1.83604,
+        "ideal_fps_if_that_overlap_was_possible_with_gpu_unchanged": 121.85191745493422,
+        "ideal_fps_if_entire_parent_cost_disappeared_with_gpu_unchanged": 121.85191745493422
+      }
+    },
+    "native-5k-frame-preparation-profile-1": {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 16361,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5948,
+        "first_sequence": 3871,
+        "last_sequence": 9818,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59996061000,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 99.11666666666666,
+        "p99_gpu_completion_gap_ns": 13361834,
+        "min_draws": 900,
+        "max_draws": 1201
+      },
+      "verified_cast_rows": 26,
+      "hot_sampler_periods": 26,
+      "samples": 34293,
+      "all_sampled_cpu_ms_per_completion": 9.81272125084062,
+      "parent_sampled_cpu_ms_per_completion": 4.590854572965703,
+      "sampled_root_membership_ms_per_completion": {
+        "0x73f8e0": 2.593787491593813,
+        "0x97dbc0": 1.8369223268325487
+      },
+      "sampled_membership_in_both_roots_ms_per_completion": 0.0,
+      "parent_by_disjoint_site": [
+        {
+          "call_site": "0x61c482",
+          "observed_child": "0x721db0",
+          "weighted_cpu_ms_per_completion": 2.5788676866173503
+        },
+        {
+          "call_site": "0x61c5a5",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 1.3467489912575656
+        },
+        {
+          "call_site": "0x61c512",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.36283355749831875
+        },
+        {
+          "call_site": "0x61c57a",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.12440568258238063
+        },
+        {
+          "call_site": "0x61c556",
+          "observed_child": "0x735f60",
+          "weighted_cpu_ms_per_completion": 0.05364845326160054
+        },
+        {
+          "call_site": "0x61c684",
+          "observed_child": "0x271dc0",
+          "weighted_cpu_ms_per_completion": 0.04200689307330195
+        },
+        {
+          "call_site": "0x61c49a",
+          "observed_child": "0x428ef0",
+          "weighted_cpu_ms_per_completion": 0.028357935440484195
+        },
+        {
+          "call_site": "0x61c57f",
+          "observed_child": "0x72ecb0",
+          "weighted_cpu_ms_per_completion": 0.02082447881640888
+        },
+        {
+          "call_site": "0x61c487",
+          "observed_child": "0x6a8120",
+          "weighted_cpu_ms_per_completion": 0.004486550100874244
+        },
+        {
+          "call_site": "0x61c60d",
+          "observed_child": "0x284e40",
+          "weighted_cpu_ms_per_completion": 0.004373907195696032
+        },
+        {
+          "call_site": null,
+          "observed_child": null,
+          "weighted_cpu_ms_per_completion": 0.003906018829858776
+        },
+        {
+          "call_site": "0x61c2cb",
+          "observed_child": "0x273ac0",
+          "weighted_cpu_ms_per_completion": 0.0028779421654337592
+        },
+        {
+          "call_site": "0x61c5b7",
+          "observed_child": "0x2ff370",
+          "weighted_cpu_ms_per_completion": 0.0021857767316745126
+        },
+        {
+          "call_site": "0x61c5bc",
+          "observed_child": "0x2f9d20",
+          "weighted_cpu_ms_per_completion": 0.0021309683927370543
+        },
+        {
+          "call_site": "0x61c2c6",
+          "observed_child": "0x61b480",
+          "weighted_cpu_ms_per_completion": 0.0017158708809683928
+        },
+        {
+          "call_site": "0x61c49a",
+          "observed_child": "0x61a3b0",
+          "weighted_cpu_ms_per_completion": 0.0016709818426361802
+        }
+      ],
+      "phase_partition": {
+        "scene_pass": {
+          "weighted_cpu_ms_per_completion": 2.5792792535305984,
+          "share_of_all_sampled_cpu": 0.2628505577196174,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 1.5610532952252858,
+            "movl_displacement_address": 0.3505690988567586,
+            "arm64_control_transfer": 0.27737878278412914,
+            "direct_cpu_state_memory": 0.39027807666442504
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.9821876260928043
+            },
+            {
+              "entry": "0x964ca0",
+              "weighted_cpu_ms_per_completion": 0.16434969737726968
+            },
+            {
+              "entry": "0x9763b0",
+              "weighted_cpu_ms_per_completion": 0.073116845998655
+            },
+            {
+              "entry": "0x957790",
+              "weighted_cpu_ms_per_completion": 0.07308019502353733
+            },
+            {
+              "entry": "0x72d9f0",
+              "weighted_cpu_ms_per_completion": 0.06688281775386684
+            },
+            {
+              "entry": "0x72df70",
+              "weighted_cpu_ms_per_completion": 0.053935272360457295
+            },
+            {
+              "entry": "0x97e390",
+              "weighted_cpu_ms_per_completion": 0.04875975117686617
+            },
+            {
+              "entry": "0x95f7c0",
+              "weighted_cpu_ms_per_completion": 0.042605077336919976
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.5645067249495629
+            },
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.4955053799596503
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.21155648957632817
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.18183876933423
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.18147041022192334
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.16977538668459988
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.13130968392737055
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.08496149966375252
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.0749490585070612
+            },
+            {
+              "mnemonic": "ldapur",
+              "weighted_cpu_ms_per_completion": 0.06270595158036314
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.9821876260928043,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x87dc7d",
+              "static_direct_target": "0x878ff0",
+              "weighted_cpu_ms_per_completion": 0.1304105581708137
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.08789425016812374
+            },
+            {
+              "call_site": "0x957951",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.08098772696704774
+            },
+            {
+              "call_site": "0x96548f",
+              "static_direct_target": "0x8c1e90",
+              "weighted_cpu_ms_per_completion": 0.06381540013449899
+            },
+            {
+              "call_site": "0x6b9081",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.04428513786146604
+            },
+            {
+              "call_site": "0x73d686",
+              "static_direct_target": "0x8c51b0",
+              "weighted_cpu_ms_per_completion": 0.027474781439139208
+            }
+          ]
+        },
+        "item_dispatch": {
+          "weighted_cpu_ms_per_completion": 1.833988231338265,
+          "share_of_all_sampled_cpu": 0.18689904507184021,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 1.2180892737054472,
+            "arm64_control_transfer": 0.15614963012777405,
+            "movl_displacement_address": 0.2815472427706792,
+            "direct_cpu_state_memory": 0.1782020847343645
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.6367965702757229
+            },
+            {
+              "entry": "0x880c70",
+              "weighted_cpu_ms_per_completion": 0.35786281102891726
+            },
+            {
+              "entry": "0x979130",
+              "weighted_cpu_ms_per_completion": 0.10127925353059852
+            },
+            {
+              "entry": "0x8e7230",
+              "weighted_cpu_ms_per_completion": 0.048241089441829185
+            },
+            {
+              "entry": "0x2aab20",
+              "weighted_cpu_ms_per_completion": 0.044926361802286485
+            },
+            {
+              "entry": "0x978890",
+              "weighted_cpu_ms_per_completion": 0.04463029589778077
+            },
+            {
+              "entry": "0x8f98a0",
+              "weighted_cpu_ms_per_completion": 0.04002589105581708
+            },
+            {
+              "entry": "0x8f8a10",
+              "weighted_cpu_ms_per_completion": 0.03947024209818426
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.4370650638870208
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.3540917955615333
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.13503143913920646
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.10415400134498991
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.09663449899125756
+            },
+            {
+              "mnemonic": "scvtf",
+              "weighted_cpu_ms_per_completion": 0.08437525218560861
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.08358372562205783
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.0733465030262273
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.060901815736381974
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.05185961667787491
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.6367965702757229,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x881d9c",
+              "static_direct_target": "0x877bb0",
+              "weighted_cpu_ms_per_completion": 0.20992535305985205
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.08337222595830532
+            },
+            {
+              "call_site": "0x70289a",
+              "static_direct_target": "0x7020e0",
+              "weighted_cpu_ms_per_completion": 0.0530581708137189
+            },
+            {
+              "call_site": "0x97d382",
+              "static_direct_target": "0x957c10",
+              "weighted_cpu_ms_per_completion": 0.017311365164761266
+            },
+            {
+              "call_site": "0x702d38",
+              "static_direct_target": "0x6dbee0",
+              "weighted_cpu_ms_per_completion": 0.016214525891055816
+            },
+            {
+              "call_site": "0x702e11",
+              "static_direct_target": "0x702aa0",
+              "weighted_cpu_ms_per_completion": 0.014881977135171486
+            }
+          ]
+        },
+        "remaining_parent": {
+          "weighted_cpu_ms_per_completion": 0.17758708809683926,
+          "share_of_all_sampled_cpu": 0.018097639131614593,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 0.11903076664425016,
+            "direct_cpu_state_memory": 0.013975285810356423,
+            "arm64_control_transfer": 0.017540181573638198,
+            "movl_displacement_address": 0.027040854068594484
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.057032279757901816
+            },
+            {
+              "entry": "0x8f98a0",
+              "weighted_cpu_ms_per_completion": 0.006177706792199059
+            },
+            {
+              "entry": "0x8f8a10",
+              "weighted_cpu_ms_per_completion": 0.005107262945527908
+            },
+            {
+              "entry": "0x8d9710",
+              "weighted_cpu_ms_per_completion": 0.003925184936112979
+            },
+            {
+              "entry": "0x61c110",
+              "weighted_cpu_ms_per_completion": 0.003906018829858776
+            },
+            {
+              "entry": "0x6a8120",
+              "weighted_cpu_ms_per_completion": 0.0037293207800941494
+            },
+            {
+              "entry": "0x975a00",
+              "weighted_cpu_ms_per_completion": 0.003696032279757902
+            },
+            {
+              "entry": "0x735f60",
+              "weighted_cpu_ms_per_completion": 0.003507397444519166
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.03692585743106927
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.03575907868190988
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.026682750504371217
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.017928043039677204
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.010185104236718225
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.007791694687289846
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.007441997310020175
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.007335743106926698
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.0038577673167451243
+            },
+            {
+              "mnemonic": "ldapur",
+              "weighted_cpu_ms_per_completion": 0.003254034969737727
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.057032279757901816,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x61a3db",
+              "static_direct_target": "0x427250",
+              "weighted_cpu_ms_per_completion": 0.007960659045057161
+            },
+            {
+              "call_site": "0x6a4316",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.0061550100874243445
+            },
+            {
+              "call_site": "0x8ff239",
+              "static_direct_target": "0x8d48a0",
+              "weighted_cpu_ms_per_completion": 0.0031654337592468057
+            },
+            {
+              "call_site": "0x436b13",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.0031457632817753866
+            },
+            {
+              "call_site": "0x6a99ef",
+              "static_direct_target": "0x8c14c0",
+              "weighted_cpu_ms_per_completion": 0.0027911903160726293
+            },
+            {
+              "call_site": "0x272e00",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.0024625084061869534
+            }
+          ]
+        }
+      },
+      "largest_direct_cpu_state_access_offsets": [
+        {
+          "byte_offset": 168,
+          "weighted_cpu_ms_per_completion": 0.16330548083389373
+        },
+        {
+          "byte_offset": 5176,
+          "weighted_cpu_ms_per_completion": 0.15885154673839946
+        },
+        {
+          "byte_offset": 152,
+          "weighted_cpu_ms_per_completion": 0.0942752185608608
+        },
+        {
+          "byte_offset": 144,
+          "weighted_cpu_ms_per_completion": 0.0829880632145259
+        },
+        {
+          "byte_offset": 160,
+          "weighted_cpu_ms_per_completion": 0.011410053799596503
+        },
+        {
+          "byte_offset": 5016,
+          "weighted_cpu_ms_per_completion": 0.008168796234028245
+        },
+        {
+          "byte_offset": 4576,
+          "weighted_cpu_ms_per_completion": 0.005669300605245461
+        },
+        {
+          "byte_offset": 208,
+          "weighted_cpu_ms_per_completion": 0.00510827168796234
+        },
+        {
+          "byte_offset": 320,
+          "weighted_cpu_ms_per_completion": 0.004892568930733019
+        },
+        {
+          "byte_offset": 5168,
+          "weighted_cpu_ms_per_completion": 0.004551950235373235
+        },
+        {
+          "byte_offset": 304,
+          "weighted_cpu_ms_per_completion": 0.003508238063214526
+        },
+        {
+          "byte_offset": 4848,
+          "weighted_cpu_ms_per_completion": 0.0034910894418291863
+        }
+      ],
+      "model": {
+        "observed_state_and_control_ms_per_completion": 1.0335240416946874,
+        "ideal_fps_after_removing_that_sampled_weight_with_gpu_unchanged": 112.15112654301872,
+        "optimistic_overlap_if_both_large_phases_were_independent_ms": 1.833988231338265,
+        "ideal_fps_if_that_overlap_was_possible_with_gpu_unchanged": 121.85191745493422,
+        "ideal_fps_if_entire_parent_cost_disappeared_with_gpu_unchanged": 121.85191745493422
+      }
+    },
+    "native-5k-frame-preparation-profile-2": {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 78537,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5903,
+        "first_sequence": 3868,
+        "last_sequence": 9770,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59995968375,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 98.36666666666666,
+        "p99_gpu_completion_gap_ns": 13310625,
+        "min_draws": 902,
+        "max_draws": 1219
+      },
+      "verified_cast_rows": 26,
+      "hot_sampler_periods": 26,
+      "samples": 34414,
+      "all_sampled_cpu_ms_per_completion": 9.885715398949687,
+      "parent_sampled_cpu_ms_per_completion": 4.616087074368965,
+      "sampled_root_membership_ms_per_completion": {
+        "0x73f8e0": 2.569934440115196,
+        "0x97dbc0": 1.8752458072166696
+      },
+      "sampled_membership_in_both_roots_ms_per_completion": 0.0,
+      "parent_by_disjoint_site": [
+        {
+          "call_site": "0x61c482",
+          "observed_child": "0x721db0",
+          "weighted_cpu_ms_per_completion": 2.555899373200068
+        },
+        {
+          "call_site": "0x61c5a5",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 1.3909269862781637
+        },
+        {
+          "call_site": "0x61c512",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.3636647467389463
+        },
+        {
+          "call_site": "0x61c57a",
+          "observed_child": "0x97dbc0",
+          "weighted_cpu_ms_per_completion": 0.12010486193460952
+        },
+        {
+          "call_site": "0x61c556",
+          "observed_child": "0x735f60",
+          "weighted_cpu_ms_per_completion": 0.07373640521768592
+        },
+        {
+          "call_site": "0x61c684",
+          "observed_child": "0x271dc0",
+          "weighted_cpu_ms_per_completion": 0.0405808910723361
+        },
+        {
+          "call_site": "0x61c49a",
+          "observed_child": "0x428ef0",
+          "weighted_cpu_ms_per_completion": 0.028433847196340845
+        },
+        {
+          "call_site": "0x61c57f",
+          "observed_child": "0x72ecb0",
+          "weighted_cpu_ms_per_completion": 0.020108250042351346
+        },
+        {
+          "call_site": "0x61c487",
+          "observed_child": "0x6a8120",
+          "weighted_cpu_ms_per_completion": 0.006112146366254447
+        },
+        {
+          "call_site": "0x61c60d",
+          "observed_child": "0x284e40",
+          "weighted_cpu_ms_per_completion": 0.005677960359139421
+        },
+        {
+          "call_site": "0x61c67f",
+          "observed_child": "0x8ffbb0",
+          "weighted_cpu_ms_per_completion": 0.0017265797052346266
+        },
+        {
+          "call_site": null,
+          "observed_child": null,
+          "weighted_cpu_ms_per_completion": 0.0013420294765373539
+        },
+        {
+          "call_site": "0x61c5bc",
+          "observed_child": "0x2f9d20",
+          "weighted_cpu_ms_per_completion": 0.001181771980348975
+        },
+        {
+          "call_site": "0x61c2cb",
+          "observed_child": "0x273ac0",
+          "weighted_cpu_ms_per_completion": 0.0009034389293579536
+        },
+        {
+          "call_site": "0x61c482",
+          "observed_child": "0x8d3c30",
+          "weighted_cpu_ms_per_completion": 0.0007751990513298323
+        },
+        {
+          "call_site": "0x61c684",
+          "observed_child": "0x270620",
+          "weighted_cpu_ms_per_completion": 0.0007604607826528884
+        }
+      ],
+      "phase_partition": {
+        "scene_pass": {
+          "weighted_cpu_ms_per_completion": 2.557097069286803,
+          "share_of_all_sampled_cpu": 0.2586658593831746,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 1.5429359647636796,
+            "arm64_control_transfer": 0.26587972217516515,
+            "direct_cpu_state_memory": 0.4026450957140437,
+            "movl_displacement_address": 0.34563628663391494
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.9760833474504489
+            },
+            {
+              "entry": "0x964ca0",
+              "weighted_cpu_ms_per_completion": 0.1265651363713366
+            },
+            {
+              "entry": "0x9763b0",
+              "weighted_cpu_ms_per_completion": 0.08159901744875488
+            },
+            {
+              "entry": "0x72d9f0",
+              "weighted_cpu_ms_per_completion": 0.07195595459935626
+            },
+            {
+              "entry": "0x957790",
+              "weighted_cpu_ms_per_completion": 0.06549398610875826
+            },
+            {
+              "entry": "0x72df70",
+              "weighted_cpu_ms_per_completion": 0.06174894121633068
+            },
+            {
+              "entry": "0x97e390",
+              "weighted_cpu_ms_per_completion": 0.056397594443503306
+            },
+            {
+              "entry": "0x95f7c0",
+              "weighted_cpu_ms_per_completion": 0.042919871251905814
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.5888239878028121
+            },
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.4802185329493478
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.19623835337963746
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.1833625275283754
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.18236879552769777
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.17092478400813146
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.12192342876503473
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.08446857530069456
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.07012840928341521
+            },
+            {
+              "mnemonic": "stp",
+              "weighted_cpu_ms_per_completion": 0.06869473149246146
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.9760833474504489,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x87dc7d",
+              "static_direct_target": "0x878ff0",
+              "weighted_cpu_ms_per_completion": 0.14884872098932747
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.09463069625614094
+            },
+            {
+              "call_site": "0x957951",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.07066118922581738
+            },
+            {
+              "call_site": "0x96548f",
+              "static_direct_target": "0x8c1e90",
+              "weighted_cpu_ms_per_completion": 0.05101389124174149
+            },
+            {
+              "call_site": "0x6b9081",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.03986803320345587
+            },
+            {
+              "call_site": "0x73d686",
+              "static_direct_target": "0x8c51b0",
+              "weighted_cpu_ms_per_completion": 0.03591343384719634
+            }
+          ]
+        },
+        "item_dispatch": {
+          "weighted_cpu_ms_per_completion": 1.875334067423344,
+          "share_of_all_sampled_cpu": 0.18970140164287858,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "other_sampled_work": 1.2522561409452821,
+            "arm64_control_transfer": 0.16637472471624598,
+            "movl_displacement_address": 0.2899556157885821,
+            "direct_cpu_state_memory": 0.16674758597323394
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.6532549551075724
+            },
+            {
+              "entry": "0x880c70",
+              "weighted_cpu_ms_per_completion": 0.3707716415382009
+            },
+            {
+              "entry": "0x979130",
+              "weighted_cpu_ms_per_completion": 0.09213044214806031
+            },
+            {
+              "entry": "0x2aab20",
+              "weighted_cpu_ms_per_completion": 0.052373030662375065
+            },
+            {
+              "entry": "0x978890",
+              "weighted_cpu_ms_per_completion": 0.05165644587497883
+            },
+            {
+              "entry": "0x8e7230",
+              "weighted_cpu_ms_per_completion": 0.039792478400813146
+            },
+            {
+              "entry": "0x97c340",
+              "weighted_cpu_ms_per_completion": 0.036809080128748096
+            },
+            {
+              "entry": "0x8d9710",
+              "weighted_cpu_ms_per_completion": 0.034780620023716756
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.43374335083855664
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.3847738438082331
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.14796832119261394
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.12311824496018973
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.11867626630526851
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.08639098763340675
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.08612417414873794
+            },
+            {
+              "mnemonic": "scvtf",
+              "weighted_cpu_ms_per_completion": 0.07323767575808911
+            },
+            {
+              "mnemonic": "stlur",
+              "weighted_cpu_ms_per_completion": 0.049788920887684225
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.04877790953752329
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.6532549551075724,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x881d9c",
+              "static_direct_target": "0x877bb0",
+              "weighted_cpu_ms_per_completion": 0.201345078773505
+            },
+            {
+              "call_site": "0x702cba",
+              "static_direct_target": "0x740e50",
+              "weighted_cpu_ms_per_completion": 0.10788971709300356
+            },
+            {
+              "call_site": "0x70289a",
+              "static_direct_target": "0x7020e0",
+              "weighted_cpu_ms_per_completion": 0.05742283584617991
+            },
+            {
+              "call_site": "0x97d382",
+              "static_direct_target": "0x957c10",
+              "weighted_cpu_ms_per_completion": 0.018486701677113332
+            },
+            {
+              "call_site": "0x702e11",
+              "static_direct_target": "0x702aa0",
+              "weighted_cpu_ms_per_completion": 0.015630188039979672
+            },
+            {
+              "call_site": "0x702d38",
+              "static_direct_target": "0x6dbee0",
+              "weighted_cpu_ms_per_completion": 0.014149076740640353
+            }
+          ]
+        },
+        "remaining_parent": {
+          "weighted_cpu_ms_per_completion": 0.18365593765881755,
+          "share_of_all_sampled_cpu": 0.0185779106768874,
+          "weighted_cpu_ms_by_host_instruction_class": {
+            "arm64_control_transfer": 0.018244113162798576,
+            "other_sampled_work": 0.11203286464509571,
+            "movl_displacement_address": 0.030160935117736744,
+            "direct_cpu_state_memory": 0.023218024733186515
+          },
+          "largest_exclusive_guest_ranges": [
+            {
+              "entry": null,
+              "weighted_cpu_ms_per_completion": 0.0532807047264103
+            },
+            {
+              "entry": "0x8f8a10",
+              "weighted_cpu_ms_per_completion": 0.013093850584448586
+            },
+            {
+              "entry": "0x8f98a0",
+              "weighted_cpu_ms_per_completion": 0.012219210570896154
+            },
+            {
+              "entry": "0x6a8120",
+              "weighted_cpu_ms_per_completion": 0.006112146366254447
+            },
+            {
+              "entry": "0x8d9710",
+              "weighted_cpu_ms_per_completion": 0.004492630865661528
+            },
+            {
+              "entry": "0x975a00",
+              "weighted_cpu_ms_per_completion": 0.003830425207521599
+            },
+            {
+              "entry": "0x8fb150",
+              "weighted_cpu_ms_per_completion": 0.0036899881416229035
+            },
+            {
+              "entry": "0x3c2bc0",
+              "weighted_cpu_ms_per_completion": 0.00354074199559546
+            }
+          ],
+          "largest_arm64_mnemonics": [
+            {
+              "mnemonic": "add",
+              "weighted_cpu_ms_per_completion": 0.041049635778417755
+            },
+            {
+              "mnemonic": "ldr",
+              "weighted_cpu_ms_per_completion": 0.02313332203964086
+            },
+            {
+              "mnemonic": "mov",
+              "weighted_cpu_ms_per_completion": 0.02180620023716754
+            },
+            {
+              "mnemonic": "sub",
+              "weighted_cpu_ms_per_completion": 0.02172607148907335
+            },
+            {
+              "mnemonic": "b",
+              "weighted_cpu_ms_per_completion": 0.015755886837201423
+            },
+            {
+              "mnemonic": "str",
+              "weighted_cpu_ms_per_completion": 0.013107572420802982
+            },
+            {
+              "mnemonic": "ands",
+              "weighted_cpu_ms_per_completion": 0.008128748094189396
+            },
+            {
+              "mnemonic": "cmp",
+              "weighted_cpu_ms_per_completion": 0.007158055226156192
+            },
+            {
+              "mnemonic": "ldp",
+              "weighted_cpu_ms_per_completion": 0.005789259698458411
+            },
+            {
+              "mnemonic": "stlur",
+              "weighted_cpu_ms_per_completion": 0.0036845671692359817
+            }
+          ],
+          "unwind_unmapped_leaf_cpu_ms_per_completion": 0.0532807047264103,
+          "nearest_call_sites_for_unwind_unmapped_leaves": [
+            {
+              "call_site": "0x61a3db",
+              "static_direct_target": "0x427250",
+              "weighted_cpu_ms_per_completion": 0.007998475351516179
+            },
+            {
+              "call_site": "0x6a4316",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.0078966627138743
+            },
+            {
+              "call_site": "0x8ff239",
+              "static_direct_target": "0x8d48a0",
+              "weighted_cpu_ms_per_completion": 0.007784516347619854
+            },
+            {
+              "call_site": "0x436b13",
+              "static_direct_target": null,
+              "weighted_cpu_ms_per_completion": 0.0021716076571234966
+            },
+            {
+              "call_site": "0x9597e6",
+              "static_direct_target": "0x9592c0",
+              "weighted_cpu_ms_per_completion": 0.001978146705065221
+            },
+            {
+              "call_site": "0x3d7b0f",
+              "static_direct_target": "0x427250",
+              "weighted_cpu_ms_per_completion": 0.0018014568863289854
+            }
+          ]
+        }
+      },
+      "largest_direct_cpu_state_access_offsets": [
+        {
+          "byte_offset": 5176,
+          "weighted_cpu_ms_per_completion": 0.177415551414535
+        },
+        {
+          "byte_offset": 168,
+          "weighted_cpu_ms_per_completion": 0.1478768422835846
+        },
+        {
+          "byte_offset": 152,
+          "weighted_cpu_ms_per_completion": 0.09076334067423344
+        },
+        {
+          "byte_offset": 144,
+          "weighted_cpu_ms_per_completion": 0.0839823818397425
+        },
+        {
+          "byte_offset": 160,
+          "weighted_cpu_ms_per_completion": 0.015884126715229544
+        },
+        {
+          "byte_offset": 5016,
+          "weighted_cpu_ms_per_completion": 0.01121751651702524
+        },
+        {
+          "byte_offset": 4576,
+          "weighted_cpu_ms_per_completion": 0.006450448924275792
+        },
+        {
+          "byte_offset": 208,
+          "weighted_cpu_ms_per_completion": 0.00568693884465526
+        },
+        {
+          "byte_offset": 120,
+          "weighted_cpu_ms_per_completion": 0.004343723530408267
+        },
+        {
+          "byte_offset": 4592,
+          "weighted_cpu_ms_per_completion": 0.004211756733864137
+        },
+        {
+          "byte_offset": 320,
+          "weighted_cpu_ms_per_completion": 0.003952566491614433
+        },
+        {
+          "byte_offset": 5168,
+          "weighted_cpu_ms_per_completion": 0.003831441639844147
+        }
+      ],
+      "model": {
+        "observed_state_and_control_ms_per_completion": 1.043109266474674,
+        "ideal_fps_after_removing_that_sampled_weight_with_gpu_unchanged": 112.27181804653314,
+        "optimistic_overlap_if_both_large_phases_were_independent_ms": 1.875334067423344,
+        "ideal_fps_if_that_overlap_was_possible_with_gpu_unchanged": 121.85191745493422,
+        "ideal_fps_if_entire_parent_cost_disappeared_with_gpu_unchanged": 121.85191745493422
+      }
+    }
+  }
+}
