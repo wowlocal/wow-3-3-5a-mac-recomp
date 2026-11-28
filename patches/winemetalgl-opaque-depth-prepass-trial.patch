@@ -1,0 +1,780 @@
+diff --git a/src/core/draw.h b/src/core/draw.h
+--- a/src/core/draw.h
++++ b/src/core/draw.h
+@@ -471,6 +471,8 @@
+     id<MTLDepthStencilState> lastDepthStencil_ = nil;
+     PipelineKey lastPipelineKey_{};
+     id<MTLRenderPipelineState> lastPipeline_ = nil;
++    PipelineKey lastOpaqueDepthKey_{};
++    id<MTLRenderPipelineState> lastOpaqueDepthPipeline_ = nil;
+     // The dynamic state applyDynamicState last set (and the scissors), on the
+     // encoder of pass `pass` when the stream's render() count was `calls`:
+     // unchanged values are not set again while nothing else used the encoder.
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -20,6 +20,7 @@
+ #include "core/metal/enums.h"
+ #include "core/metal/pipeline_cache.h"
+ #include "core/metal/pixel_format.h"
++#include "core/metal/queued_render_encoder.h"
+ #include "core/program.h"
+ #include "core/query.h"
+ #include "core/texture_storage.h"
+@@ -2275,6 +2276,22 @@
+     }();
+     return budget;
+ }
++
++bool opaqueDepthProgram(Context& ctx, LinkedProgram& program, const PipelineKey& key) {
++    const auto& st = ctx.state;
++    if (st.drawFramebuffer || !st.depthTest || !st.depthMask || st.depthFunc != GL_LEQUAL ||
++        st.stencilTest || st.blendEnable || (st.fixed.alphaTest && st.fixed.alphaFunc != GL_ALWAYS) ||
++        !st.fixed.fragmentProgram || !compat::arbProgramsEnabled(ctx) ||
++        !key.depthFormat || !key.colorFormats[0] || key.blend[0].writeMask != MTLColorWriteMaskAll ||
++        key.sampleMask || key.sampleShading || key.ignoreSampleMask || key.alphaToCoverage || key.alphaToOne ||
++        key.logicOp || key.countFragments || key.cull || key.borders[1] || key.geometryPass ||
++        key.tessellation || !key.rasterization || program.link.xfbVertexCapture ||
++        std::any_of(std::begin(st.activeQueries), std::end(st.activeQueries), [](const auto& q) { return bool(q); }))
++        return false;
++    const auto& arb = compat::arbBound(ctx, 1).parsed;
++    return arb && !arb->kills && !arb->depthWritten && arb->colorOutputs == 1 &&
++           program.canReplayOpaqueDepth();
++}
+ }  // namespace
+
+ bool DrawState::issue(GLenum mode, GLint first, GLsizei count, GLsizei instances, const uint32_t* indexData,
+@@ -2336,6 +2353,19 @@
+         lastPipeline_ = pipeline;
+     }
+     if (!pipeline) return false;
++    id<MTLRenderPipelineState> depthPipeline = nil;
++    if (opaqueDepthPrepassEnabled() && !indirect && mode == GL_TRIANGLES &&
++        ffProgram_ && ffProgram_->linked.get() == &program && opaqueDepthProgram(ctx_, program, key)) {
++        PipelineKey depthKey = key;
++        depthKey.opaqueDepthOnly = 1;
++        if (std::memcmp(&depthKey, &lastOpaqueDepthKey_, sizeof(depthKey)) != 0) {
++            lastOpaqueDepthKey_ = depthKey;
++            lastOpaqueDepthPipeline_ = ctx_.share().pipelines().render(depthKey, program);
++            if (!lastOpaqueDepthPipeline_)
++                std::fputs("winemetalgl: opaque depth pipeline unavailable\n", stderr);
++        }
++        depthPipeline = lastOpaqueDepthPipeline_;
++    }
+     {
+         // The pipeline the encoder has (encoderState_ is valid while only
+         // this path drew since: bindDrawState's rule) is not set again.
+@@ -2416,11 +2446,13 @@
+         // rewritten numbering of 0..count-1, kept per mode and count, drawn
+         // from the draw's first vertex.
+         if (const IndexPattern* pattern = indexPattern(mode, rotate, count)) {
+-            if (pattern->count)
++            if (pattern->count) {
++                if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
+                 [encoder drawIndexedPrimitives:native indexCount:pattern->count indexType:MTLIndexTypeUInt32
+                                    indexBuffer:pattern->buffer indexBufferOffset:0
+                                  instanceCount:std::max(1, instances) baseVertex:first - rebase
+                                   baseInstance:baseInstance_];
++            }
+             ctx_.stream().noteDraw();
+             return true;
+         }
+@@ -2439,14 +2471,17 @@
+         if (out.empty()) return true;
+         TransientAllocation alloc = transient_.allocate(out.size() * 4, serial, 4);
+         std::memcpy(alloc.data, out.data(), out.size() * 4);
++        if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
+         [encoder drawIndexedPrimitives:native indexCount:out.size() indexType:MTLIndexTypeUInt32
+                            indexBuffer:alloc.buffer indexBufferOffset:alloc.offset instanceCount:std::max(1, instances)
+                             baseVertex:indexData && !offsetIndices ? baseVertex - rebase : 0 baseInstance:baseInstance_];
+     } else if (indexBuffer) {
++        if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
+         [encoder drawIndexedPrimitives:native indexCount:static_cast<NSUInteger>(count) indexType:indexType
+                            indexBuffer:indexBuffer indexBufferOffset:indexOffset instanceCount:std::max(1, instances)
+                             baseVertex:baseVertex - rebase baseInstance:baseInstance_];
+     } else {
++        if (depthPipeline) armOpaqueDepthDraw(encoder, depthPipeline);
+         [encoder drawPrimitives:native vertexStart:static_cast<NSUInteger>(first - rebase)
+                     vertexCount:static_cast<NSUInteger>(count) instanceCount:std::max(1, instances)
+                    baseInstance:baseInstance_];
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -280,7 +280,7 @@
+         if (!renderQueue_)
+             renderQueue_ = dispatch_queue_create("winemetalgl.render", dispatch_queue_attr_make_with_qos_class(
+                                                      DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+-        render_ = makeQueuedRenderEncoder(render_, renderQueue_);
++        render_ = makeQueuedRenderEncoder(render_, renderQueue_, target.colorResolve && target.depth.texture);
+     }
+     stats::passStarted(target.width, target.height);
+     target_ = target;
+diff --git a/src/core/metal/pipeline_cache.h b/src/core/metal/pipeline_cache.h
+--- a/src/core/metal/pipeline_cache.h
++++ b/src/core/metal/pipeline_cache.h
+@@ -59,6 +59,7 @@
+     // (shadow maps): the vertex function may write only the position
+     // (LinkedProgram::positionOnlyVertex), with no fragment function.
+     uint8_t positionOnly;
++    uint8_t opaqueDepthOnly;  // same vertex stage with no fragment function
+     uint16_t borders[2];    // clamp-to-border emulation variants: vertex, fragment (shader::borderVariantId)
+     uint16_t colorFormats[8];  // MTLPixelFormat
+     uint16_t depthFormat, stencilFormat;
+diff --git a/src/core/metal/pipeline_cache.mm b/src/core/metal/pipeline_cache.mm
+--- a/src/core/metal/pipeline_cache.mm
++++ b/src/core/metal/pipeline_cache.mm
+@@ -324,7 +324,7 @@
+ bool predictableState(const PipelineKey& key) {
+     return key.rasterization && !key.geometryPass && !key.tessellation && !key.borders[0] && !key.borders[1] &&
+            !key.sampleMask && !key.logicOp && !key.ignoreSampleMask && !key.cull && !key.topologyClass &&
+-           !key.countFragments;
++           !key.countFragments && !key.opaqueDepthOnly;
+ }
+
+ constexpr size_t kMaxStates = 4096, kStatesPerSignature = 96, kMaxPredicted = 12000;
+@@ -448,7 +448,7 @@
+     if (!vertex) return nil;
+     MTLRenderPipelineDescriptor* desc = [MTLRenderPipelineDescriptor new];
+     desc.vertexFunction = vertex;
+-    desc.fragmentFunction = key.rasterization ? fragment : nil;
++    desc.fragmentFunction = key.rasterization && !key.opaqueDepthOnly ? fragment : nil;
+     if (fragment && key.rasterization && !key.alphaToCoverage && !key.countFragments && !key.sampleMask &&
+         std::all_of(std::begin(key.colorFormats), std::end(key.colorFormats), [](uint16_t f) { return f == 0; })) {
+         // Depth-only pass (Foundation's shadow maps, issue #12): no fragment
+@@ -518,7 +518,7 @@
+         desc.colorAttachments[i].pixelFormat = static_cast<MTLPixelFormat>(key.colorFormats[i]);
+         if (!key.colorFormats[i]) continue;
+         const auto& b = key.blend[i];
+-        desc.colorAttachments[i].writeMask = b.writeMask;
++        desc.colorAttachments[i].writeMask = key.opaqueDepthOnly ? MTLColorWriteMaskNone : b.writeMask;
+         desc.colorAttachments[i].blendingEnabled = b.enabled;
+         desc.colorAttachments[i].sourceRGBBlendFactor = static_cast<MTLBlendFactor>(b.srcRGB);
+         desc.colorAttachments[i].destinationRGBBlendFactor = static_cast<MTLBlendFactor>(b.dstRGB);
+diff --git a/src/core/metal/queued_render_encoder.h b/src/core/metal/queued_render_encoder.h
+--- a/src/core/metal/queued_render_encoder.h
++++ b/src/core/metal/queued_render_encoder.h
+@@ -7,8 +7,10 @@
+
+ bool queuedRenderEnabled();
+ bool deferredRenderEndEnabled();
++bool opaqueDepthPrepassEnabled();
++void armOpaqueDepthDraw(id<MTLRenderCommandEncoder> encoder, id<MTLRenderPipelineState> pipeline);
+ id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder,
+-                                                     dispatch_queue_t queue);
++                                                     dispatch_queue_t queue, bool depthPrepassTarget);
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder);
+
+ }  // namespace wmgl
+diff --git a/src/core/metal/queued_render_encoder.mm b/src/core/metal/queued_render_encoder.mm
+--- a/src/core/metal/queued_render_encoder.mm
++++ b/src/core/metal/queued_render_encoder.mm
+@@ -1,6 +1,11 @@
+ #include "core/metal/queued_render_encoder.h"
+
++#include <algorithm>
+ #include <array>
++
++#include <bitset>
++#include <optional>
++#import <objc/runtime.h>
+ #include <atomic>
+ #include <cstdint>
+ #include <cstdio>
+@@ -29,6 +34,24 @@
+     std::array<NSUInteger, 7> args{};
+ };
+
++
++constexpr size_t kVertexBufferSlots = 31;
++constexpr size_t kVertexTextureSlots = 128;
++constexpr size_t kVertexSamplerSlots = 16;
++constexpr size_t kTextureSlot = kVertexBufferSlots;
++constexpr size_t kSamplerSlot = kTextureSlot + kVertexTextureSlots;
++constexpr size_t kPipelineSlot = kSamplerSlot + kVertexSamplerSlots;
++constexpr size_t kRestoreSlots = kPipelineSlot + 9;
++constexpr size_t kDepthBatchCommands = 3072;
++constexpr size_t kDepthBatchDraws = 256;
++constexpr size_t kDepthMinDraws = 8;
++
++struct DepthDraw {
++    size_t command;
++    id<MTLRenderPipelineState> pipeline;
++};
++
++struct ReplayBindings;
+ struct Batch {
+     explicit Batch(id<MTLRenderCommandEncoder> target) : encoder(target) {
+         commands.reserve(kCommandsPerBatch);
+@@ -45,6 +68,8 @@
+     }
+
+     id<MTLRenderCommandEncoder> encoder;
++    std::shared_ptr<ReplayBindings> replay;
++    std::vector<DepthDraw> depthDraws;
+     std::atomic_bool* occupied = nullptr;
+     bool reused = false;
+     std::vector<Command> commands;
+@@ -64,6 +89,8 @@
+         batch->viewports.clear();
+         batch->scissors.clear();
+         batch->encoder = nil;
++        batch->replay.reset();
++        batch->depthDraws.clear();
+         batch->occupied->store(false, std::memory_order_release);
+     }
+ };
+@@ -126,54 +153,215 @@
+     return value;
+ }
+
++void issueCommand(id<MTLRenderCommandEncoder> encoder, const Command& command,
++                  const uint64_t* words, const MTLViewport* views, const MTLScissorRect* scissors) {
++    const auto& a = command.args;
++    id object = command.object;
++    switch (command.op) {
++        case Op::VertexBuffer: [encoder setVertexBuffer:object offset:a[0] atIndex:a[1]]; break;
++        case Op::FragmentBuffer: [encoder setFragmentBuffer:object offset:a[0] atIndex:a[1]]; break;
++        case Op::VertexOffset: [encoder setVertexBufferOffset:a[0] atIndex:a[1]]; break;
++        case Op::FragmentOffset: [encoder setFragmentBufferOffset:a[0] atIndex:a[1]]; break;
++        case Op::VertexBytes: [encoder setVertexBytes:(a[1] ? words + a[0] : nullptr)
++                                               length:a[1] atIndex:a[2]]; break;
++        case Op::FragmentBytes: [encoder setFragmentBytes:(a[1] ? words + a[0] : nullptr)
++                                                   length:a[1] atIndex:a[2]]; break;
++        case Op::VertexTexture: [encoder setVertexTexture:object atIndex:a[0]]; break;
++        case Op::FragmentTexture: [encoder setFragmentTexture:object atIndex:a[0]]; break;
++        case Op::VertexSampler: [encoder setVertexSamplerState:object atIndex:a[0]]; break;
++        case Op::FragmentSampler: [encoder setFragmentSamplerState:object atIndex:a[0]]; break;
++        case Op::Pipeline: [encoder setRenderPipelineState:object]; break;
++        case Op::DepthStencil: [encoder setDepthStencilState:object]; break;
++        case Op::Viewports:
++            [encoder setViewports:views + a[0] count:a[1]];
++            break;
++        case Op::Scissors:
++            [encoder setScissorRects:scissors + a[0] count:a[1]];
++            break;
++        case Op::Cull: [encoder setCullMode:static_cast<MTLCullMode>(a[0])]; break;
++        case Op::Winding: [encoder setFrontFacingWinding:static_cast<MTLWinding>(a[0])]; break;
++        case Op::Fill: [encoder setTriangleFillMode:static_cast<MTLTriangleFillMode>(a[0])]; break;
++        case Op::DepthClip: [encoder setDepthClipMode:static_cast<MTLDepthClipMode>(a[0])]; break;
++        case Op::DepthBias: [encoder setDepthBias:asFloat(a[0]) slopeScale:asFloat(a[1]) clamp:asFloat(a[2])]; break;
++        case Op::Stencil: [encoder setStencilFrontReferenceValue:a[0] backReferenceValue:a[1]]; break;
++        case Op::Blend: [encoder setBlendColorRed:asFloat(a[0]) green:asFloat(a[1]) blue:asFloat(a[2]) alpha:asFloat(a[3])]; break;
++        case Op::Visibility: [encoder setVisibilityResultMode:static_cast<MTLVisibilityResultMode>(a[0]) offset:a[1]]; break;
++        case Op::Resource: [encoder useResource:object usage:static_cast<MTLResourceUsage>(a[0])
++                                         stages:static_cast<MTLRenderStages>(a[1])]; break;
++        case Op::Draw: [encoder drawPrimitives:static_cast<MTLPrimitiveType>(a[0]) vertexStart:a[1]
++                                   vertexCount:a[2] instanceCount:a[3] baseInstance:a[4]]; break;
++        case Op::Indexed: [encoder drawIndexedPrimitives:static_cast<MTLPrimitiveType>(a[0])
++                                              indexCount:a[1] indexType:static_cast<MTLIndexType>(a[2])
++                                              indexBuffer:object indexBufferOffset:a[3] instanceCount:a[4]
++                                               baseVertex:static_cast<NSInteger>(a[5]) baseInstance:a[6]]; break;
++        case Op::ColorStore: [encoder setColorStoreAction:static_cast<MTLStoreAction>(a[0]) atIndex:a[1]]; break;
++        case Op::DepthStore: [encoder setDepthStoreAction:static_cast<MTLStoreAction>(a[0])]; break;
++        case Op::StencilStore: [encoder setStencilStoreAction:static_cast<MTLStoreAction>(a[0])]; break;
++    }
++}
++
++int replaySlot(const Command& c) {
++    switch (c.op) {
++        case Op::VertexBuffer: case Op::VertexOffset:
++            return c.args[1] < kVertexBufferSlots ? static_cast<int>(c.args[1]) : -2;
++        case Op::VertexBytes:
++            return c.args[2] < kVertexBufferSlots ? static_cast<int>(c.args[2]) : -2;
++        case Op::VertexTexture:
++            return c.args[0] < kVertexTextureSlots ? static_cast<int>(kTextureSlot + c.args[0]) : -2;
++        case Op::VertexSampler:
++            return c.args[0] < kVertexSamplerSlots ? static_cast<int>(kSamplerSlot + c.args[0]) : -2;
++        case Op::Pipeline: return kPipelineSlot;
++        case Op::DepthStencil: return kPipelineSlot + 1;
++        case Op::Viewports: return kPipelineSlot + 2;
++        case Op::Scissors: return kPipelineSlot + 3;
++        case Op::Cull: return kPipelineSlot + 4;
++        case Op::Winding: return kPipelineSlot + 5;
++        case Op::Fill: return kPipelineSlot + 6;
++        case Op::DepthClip: return kPipelineSlot + 7;
++        case Op::DepthBias: return kPipelineSlot + 8;
++        default: return -1;
++    }
++}
++
++bool isDraw(const Command& c) { return c.op == Op::Draw || c.op == Op::Indexed; }
++
++bool replayBarrier(const Command& c) {
++    return c.op == Op::Visibility || c.op == Op::ColorStore || c.op == Op::DepthStore ||
++           c.op == Op::StencilStore || (c.op == Op::Resource && (c.args[0] & MTLResourceUsageWrite)) ||
++           replaySlot(c) == -2;
++}
++
++struct SavedBinding {
++    Command command;
++    std::vector<uint64_t> words;
++    std::vector<MTLViewport> views;
++    std::vector<MTLScissorRect> scissors;
++};
++
++struct ReplayBindings {
++    std::array<std::optional<SavedBinding>, kRestoreSlots> state;
++    uint64_t groups = 0, draws = 0;
++
++    void remember(const Batch& batch, const Command& c) {
++        const int slot = replaySlot(c);
++        if (slot < 0) return;
++        auto& saved = state[slot];
++        if (c.op == Op::VertexOffset) {
++            if (saved && saved->command.op == Op::VertexBuffer) saved->command.args[0] = c.args[0];
++            else saved.reset();
++            return;
++        }
++        if (!saved) saved.emplace();
++        saved->command = c;
++        if (c.op == Op::VertexBytes) {
++            const auto first = batch.payload.begin() + c.args[0];
++            saved->words.assign(first, first + (c.args[1] + sizeof(uint64_t) - 1) / sizeof(uint64_t));
++            saved->command.args[0] = 0;
++        } else if (c.op == Op::Viewports) {
++            const auto first = batch.viewports.begin() + c.args[0];
++            saved->views.assign(first, first + c.args[1]);
++            saved->command.args[0] = 0;
++        } else if (c.op == Op::Scissors) {
++            const auto first = batch.scissors.begin() + c.args[0];
++            saved->scissors.assign(first, first + c.args[1]);
++            saved->command.args[0] = 0;
++        }
++    }
++};
++
++bool depthReplayLog() {
++    static const bool enabled = [] {
++        const char* value = std::getenv("WINEMETALGL_OPAQUE_PREPASS_LOG");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    return enabled;
++}
++
++void issueOriginal(Batch& batch, size_t first, size_t end) {
++    if (!batch.replay) {
++        for (size_t i = first; i < end; ++i)
++            issueCommand(batch.encoder, batch.commands[i], batch.payload.data(),
++                         batch.viewports.data(), batch.scissors.data());
++        return;
++    }
++    for (size_t i = first; i < end; ++i) {
++        const auto& c = batch.commands[i];
++        issueCommand(batch.encoder, c, batch.payload.data(), batch.viewports.data(), batch.scissors.data());
++        batch.replay->remember(batch, c);
++    }
++}
++
++void issueDepthGroup(Batch& batch, size_t first, size_t firstDraw, size_t endDraw) {
++    if (endDraw - firstDraw < kDepthMinDraws) return;
++    const size_t firstRaster = batch.depthDraws[firstDraw].command;
++    const size_t afterLast = batch.depthDraws[endDraw - 1].command + 1;
++    auto& replay = *batch.replay;
++    std::bitset<kRestoreSlots> touched, setBeforeFirst;
++    for (size_t i = first; i < afterLast; ++i) {
++        const auto& c = batch.commands[i];
++        const int slot = replaySlot(c);
++        if (slot < 0) continue;
++        // An offset-only setter depends on the buffer already installed in
++        // the slot. It cannot establish an absent entry binding by itself.
++        if (!touched[slot] && i < firstRaster && c.op != Op::VertexOffset) setBeforeFirst.set(slot);
++        touched.set(slot);
++    }
++    touched.set(kPipelineSlot);
++    for (size_t slot = 0; slot < touched.size(); ++slot)
++        if (touched[slot] && !setBeforeFirst[slot] && !replay.state[slot]) return;
++
++    // The color pass keeps its original shaders and state. Skip fragment
++    // bindings here so their prior values are still intact on that pass.
++    id<MTLRenderPipelineState> depthPipeline = nil;
++    size_t draw = firstDraw;
++    for (size_t i = first; i < afterLast; ++i) {
++        const auto& c = batch.commands[i];
++        if (isDraw(c)) {
++            id<MTLRenderPipelineState> next = batch.depthDraws[draw++].pipeline;
++            if (next != depthPipeline) {
++                [batch.encoder setRenderPipelineState:next];
++                depthPipeline = next;
++            }
++        } else {
++            const int slot = replaySlot(c);
++            if (slot == static_cast<int>(kPipelineSlot) || (slot < 0 && c.op != Op::Resource))
++                continue;
++        }
++        issueCommand(batch.encoder, c, batch.payload.data(), batch.viewports.data(), batch.scissors.data());
++    }
++    for (size_t slot = 0; slot < touched.size(); ++slot) {
++        if (touched[slot] && !setBeforeFirst[slot]) {
++            const auto& saved = *replay.state[slot];
++            issueCommand(batch.encoder, saved.command, saved.words.data(), saved.views.data(), saved.scissors.data());
++        }
++    }
++    if (depthReplayLog()) {
++        ++replay.groups;
++        replay.draws += endDraw - firstDraw;
++    }
++}
++
+ void issue(Batch& batch) {
+-    id<MTLRenderCommandEncoder> encoder = batch.encoder;
+-    for (const Command& command : batch.commands) {
+-        const auto& a = command.args;
+-        id object = command.object;
+-        switch (command.op) {
+-            case Op::VertexBuffer: [encoder setVertexBuffer:object offset:a[0] atIndex:a[1]]; break;
+-            case Op::FragmentBuffer: [encoder setFragmentBuffer:object offset:a[0] atIndex:a[1]]; break;
+-            case Op::VertexOffset: [encoder setVertexBufferOffset:a[0] atIndex:a[1]]; break;
+-            case Op::FragmentOffset: [encoder setFragmentBufferOffset:a[0] atIndex:a[1]]; break;
+-            case Op::VertexBytes: [encoder setVertexBytes:(a[1] ? batch.payload.data() + a[0] : nullptr)
+-                                                   length:a[1] atIndex:a[2]]; break;
+-            case Op::FragmentBytes: [encoder setFragmentBytes:(a[1] ? batch.payload.data() + a[0] : nullptr)
+-                                                       length:a[1] atIndex:a[2]]; break;
+-            case Op::VertexTexture: [encoder setVertexTexture:object atIndex:a[0]]; break;
+-            case Op::FragmentTexture: [encoder setFragmentTexture:object atIndex:a[0]]; break;
+-            case Op::VertexSampler: [encoder setVertexSamplerState:object atIndex:a[0]]; break;
+-            case Op::FragmentSampler: [encoder setFragmentSamplerState:object atIndex:a[0]]; break;
+-            case Op::Pipeline: [encoder setRenderPipelineState:object]; break;
+-            case Op::DepthStencil: [encoder setDepthStencilState:object]; break;
+-            case Op::Viewports:
+-                [encoder setViewports:batch.viewports.data() + a[0] count:a[1]];
+-                break;
+-            case Op::Scissors:
+-                [encoder setScissorRects:batch.scissors.data() + a[0] count:a[1]];
+-                break;
+-            case Op::Cull: [encoder setCullMode:static_cast<MTLCullMode>(a[0])]; break;
+-            case Op::Winding: [encoder setFrontFacingWinding:static_cast<MTLWinding>(a[0])]; break;
+-            case Op::Fill: [encoder setTriangleFillMode:static_cast<MTLTriangleFillMode>(a[0])]; break;
+-            case Op::DepthClip: [encoder setDepthClipMode:static_cast<MTLDepthClipMode>(a[0])]; break;
+-            case Op::DepthBias: [encoder setDepthBias:asFloat(a[0]) slopeScale:asFloat(a[1]) clamp:asFloat(a[2])]; break;
+-            case Op::Stencil: [encoder setStencilFrontReferenceValue:a[0] backReferenceValue:a[1]]; break;
+-            case Op::Blend: [encoder setBlendColorRed:asFloat(a[0]) green:asFloat(a[1]) blue:asFloat(a[2]) alpha:asFloat(a[3])]; break;
+-            case Op::Visibility: [encoder setVisibilityResultMode:static_cast<MTLVisibilityResultMode>(a[0]) offset:a[1]]; break;
+-            case Op::Resource: [encoder useResource:object usage:static_cast<MTLResourceUsage>(a[0])
+-                                             stages:static_cast<MTLRenderStages>(a[1])]; break;
+-            case Op::Draw: [encoder drawPrimitives:static_cast<MTLPrimitiveType>(a[0]) vertexStart:a[1]
+-                                       vertexCount:a[2] instanceCount:a[3] baseInstance:a[4]]; break;
+-            case Op::Indexed: [encoder drawIndexedPrimitives:static_cast<MTLPrimitiveType>(a[0])
+-                                                  indexCount:a[1] indexType:static_cast<MTLIndexType>(a[2])
+-                                                  indexBuffer:object indexBufferOffset:a[3] instanceCount:a[4]
+-                                                   baseVertex:static_cast<NSInteger>(a[5]) baseInstance:a[6]]; break;
+-            case Op::ColorStore: [encoder setColorStoreAction:static_cast<MTLStoreAction>(a[0]) atIndex:a[1]]; break;
+-            case Op::DepthStore: [encoder setDepthStoreAction:static_cast<MTLStoreAction>(a[0])]; break;
+-            case Op::StencilStore: [encoder setStencilStoreAction:static_cast<MTLStoreAction>(a[0])]; break;
+-        }
+-    }
+-}
++    if (!batch.replay || batch.depthDraws.empty()) {
++        issueOriginal(batch, 0, batch.commands.size());
++        return;
++    }
++    size_t first = 0, firstDraw = 0, next = 0;
++    for (size_t i = 0; i <= batch.commands.size(); ++i) {
++        if (next < batch.depthDraws.size() && batch.depthDraws[next].command == i) {
++            ++next;
++            continue;
++        }
++        if (i < batch.commands.size() && !isDraw(batch.commands[i]) && !replayBarrier(batch.commands[i]))
++            continue;
++        if (firstDraw != next) issueDepthGroup(batch, first, firstDraw, next);
++        const size_t end = std::min(i + 1, batch.commands.size());
++        issueOriginal(batch, first, end);
++        first = end;
++        firstDraw = next;
++    }
++}
++
+
+ void consume(void* opaque) {
+     @autoreleasepool {
+@@ -196,8 +384,10 @@
+ }  // namespace
+
+ @interface WMGLQueuedRenderEncoder : NSProxy
+-- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue;
++- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue
++                    depthPrepass:(BOOL)depthPrepass;
+ - (dispatch_block_t)deferredEndEncoding;
++- (void)armOpaqueDepth:(id<MTLRenderPipelineState>)pipeline;
+ @end
+
+ @implementation WMGLQueuedRenderEncoder {
+@@ -205,16 +395,26 @@
+     dispatch_queue_t queue_;
+     BatchPool* pool_;
+     BatchPtr pending_;
++    std::shared_ptr<ReplayBindings> replay_;
++    id<MTLRenderPipelineState> armedDepth_;
++    bool canReplay_;
+     FILE* log_;
+     size_t batches_, commands_, bytes_, synchronous_, reused_, unpooled_;
+ }
+
+-- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue {
++- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue
++                    depthPrepass:(BOOL)depthPrepass {
+     encoder_ = encoder;
+     queue_ = queue;
+     pool_ = batchPool(queue);
+     log_ = encoderLog();
++    canReplay_ = depthPrepass;
++    if (canReplay_) replay_ = std::make_shared<ReplayBindings>();
+     return self;
++}
++
++- (void)armOpaqueDepth:(id<MTLRenderPipelineState>)pipeline {
++    if (canReplay_) armedDepth_ = pipeline;
+ }
+
+ - (void)accountPending {
+@@ -238,14 +438,24 @@
+     if (!pending_) {
+         Batch* recycled = pool_ ? pool_->acquire(encoder_) : nullptr;
+         pending_.reset(recycled ? recycled : new Batch(encoder_));
++        if (canReplay_) pending_->replay = replay_;
+     }
+     return *pending_;
+ }
+
+ - (void)record:(Command)command {
+     auto& batch = [self batch];
++    const bool draws = canReplay_ && isDraw(command);
++    const bool marked = draws && armedDepth_;
++    if (marked) batch.depthDraws.push_back({batch.commands.size(), armedDepth_});
++    if (draws) armedDepth_ = nil;
+     batch.commands.push_back(std::move(command));
+-    if (batch.commands.size() == kCommandsPerBatch) [self flushPending];
++    if (batch.depthDraws.empty()) {
++        if (batch.commands.size() == kCommandsPerBatch) [self flushPending];
++    } else if ((draws && !marked) || batch.commands.size() >= kDepthBatchCommands ||
++               batch.depthDraws.size() >= kDepthBatchDraws) {
++        [self flushPending];
++    }
+ }
+
+ - (NSMethodSignature*)methodSignatureForSelector:(SEL)selector {
+@@ -255,6 +465,8 @@
+ - (void)forwardInvocation:(NSInvocation*)invocation {
+     if (log_) ++synchronous_;
+     [self flushPending];
++    canReplay_ = false;
++    armedDepth_ = nil;
+     dispatch_sync(queue_, ^{ [invocation invokeWithTarget:encoder_]; });
+ }
+
+@@ -263,8 +475,17 @@
+
+ - (void)endEncoding {
+     [self flushPending];
+-    dispatch_sync(queue_, ^{ [encoder_ endEncoding]; });
++    dispatch_sync(queue_, ^{
++        [self reportDepthReplay];
++        [encoder_ endEncoding];
++    });
+     [self reportEncoding];
++}
++
++- (void)reportDepthReplay {
++    if (replay_ && replay_->groups)
++        std::fprintf(stderr, "winemetalgl: opaque depth prepass groups=%llu draws=%llu\n",
++                     static_cast<unsigned long long>(replay_->groups), static_cast<unsigned long long>(replay_->draws));
+ }
+
+ - (void)reportEncoding {
+@@ -282,6 +503,7 @@
+             issue(*pending_);
+             pending_.reset();
+         }
++        [self reportDepthReplay];
+         [encoder_ endEncoding];
+     };
+ }
+@@ -324,14 +546,24 @@
+ - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state { [self record:Command{Op::Pipeline, state}]; }
+ - (void)setDepthStencilState:(id<MTLDepthStencilState>)state { [self record:Command{Op::DepthStencil, state}]; }
+ - (void)setViewports:(const MTLViewport*)viewports count:(NSUInteger)count {
+-    if (!count) { [self flushPending]; dispatch_sync(queue_, ^{ [encoder_ setViewports:viewports count:count]; }); return; }
++    if (!count) {
++        [self flushPending];
++        canReplay_ = false;
++        dispatch_sync(queue_, ^{ [encoder_ setViewports:viewports count:count]; });
++        return;
++    }
+     auto& saved = [self batch].viewports;
+     const size_t offset = saved.size();
+     saved.insert(saved.end(), viewports, viewports + count);
+     [self record:Command{Op::Viewports, nil, {offset, count}}];
+ }
+ - (void)setScissorRects:(const MTLScissorRect*)rects count:(NSUInteger)count {
+-    if (!count) { [self flushPending]; dispatch_sync(queue_, ^{ [encoder_ setScissorRects:rects count:count]; }); return; }
++    if (!count) {
++        [self flushPending];
++        canReplay_ = false;
++        dispatch_sync(queue_, ^{ [encoder_ setScissorRects:rects count:count]; });
++        return;
++    }
+     auto& saved = [self batch].scissors;
+     const size_t offset = saved.size();
+     saved.insert(saved.end(), rects, rects + count);
+@@ -397,8 +629,23 @@
+     return enabled;
+ }
+
+-id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder, dispatch_queue_t queue) {
+-    return (id<MTLRenderCommandEncoder>)[[WMGLQueuedRenderEncoder alloc] initWithEncoder:encoder queue:queue];
++bool opaqueDepthPrepassEnabled() {
++    static const bool enabled = [] {
++        const char* value = std::getenv("WINEMETALGL_OPAQUE_PREPASS");
++        return value && std::strcmp(value, "1") == 0 && queuedRenderEnabled();
++    }();
++    return enabled;
++}
++
++id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder, dispatch_queue_t queue,
++                                                     bool depthPrepassTarget) {
++    return (id<MTLRenderCommandEncoder>)[[WMGLQueuedRenderEncoder alloc] initWithEncoder:encoder queue:queue
++                                                        depthPrepass:(depthPrepassTarget && opaqueDepthPrepassEnabled())];
++}
++
++void armOpaqueDepthDraw(id<MTLRenderCommandEncoder> encoder, id<MTLRenderPipelineState> pipeline) {
++    if (object_getClass(encoder) == [WMGLQueuedRenderEncoder class])
++        [(WMGLQueuedRenderEncoder*)encoder armOpaqueDepth:pipeline];
+ }
+
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder) {
+diff --git a/src/core/program.h b/src/core/program.h
+--- a/src/core/program.h
++++ b/src/core/program.h
+@@ -58,6 +58,7 @@
+     id<MTLComputePipelineState> kernelWithBorders(const shader::StageOutput& output, int stage, uint16_t borders);
+     // The fragment stage writes gl_SampleMask.
+     bool writesSampleMask();
++    bool canReplayOpaqueDepth();
+     id<MTLFunction> fragmentSampleMask() { return fragmentVariant(true, 0, nullptr); }
+     bool functionFailed(shader::Stage stage) const { return failed_[static_cast<int>(stage)]; }
+     // Geometry shader emulation (link.geometry): the drawing vertex function
+@@ -141,6 +142,7 @@
+     // their MSL (draws ask on every call): kWrites* bits.
+     enum : int { kWritesViewport = 1, kWritesLayer = 2, kWritesSampleMask = 4, kCullShift = 4 };
+     mutable std::atomic<int> outputFlags_{-1};
++    std::atomic<int8_t> opaqueDepthSafe_{-1};
+     int outputFlags() const;
+     id<MTLFunction> functions_[shader::kStageCount] = {};
+     bool failed_[shader::kStageCount] = {};
+diff --git a/src/core/program.mm b/src/core/program.mm
+--- a/src/core/program.mm
++++ b/src/core/program.mm
+@@ -319,6 +319,21 @@
+
+ bool LinkedProgram::writesSampleMask() { return (outputFlags() & kWritesSampleMask) != 0; }
+
++bool LinkedProgram::canReplayOpaqueDepth() {
++    int8_t safe = opaqueDepthSafe_.load(std::memory_order_relaxed);
++    if (safe < 0) {
++        const auto& vertex = stage(shader::Stage::Vertex);
++        const auto& fragment = stage(shader::Stage::Fragment);
++        safe = vertex.present && fragment.present && vertex.storageArgs.empty() && fragment.storageArgs.empty() &&
++               link.images.empty() && link.atomicBuffers.empty() && !writesLayerOrViewport() &&
++               fragment.msl.find("[[depth") == std::string::npos &&
++               fragment.msl.find("[[sample_mask") == std::string::npos &&
++               fragment.msl.find("[[sample_id") == std::string::npos;
++        opaqueDepthSafe_.store(safe, std::memory_order_relaxed);
++    }
++    return safe != 0;
++}
++
+ id<MTLFunction> LinkedProgram::fragmentVariant(bool sampleMask, unsigned logicOp, const uint16_t colorFormats[8],
+                                                bool sampleRate, bool ignoreSampleMask, unsigned cull, uint16_t borders,
+                                                bool countInvocations) {
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -18,7 +18,7 @@
+     X(glProgramLocalParameter4fARB) X(glProgramEnvParameters4fvEXT) X(glGetProgramEnvParameterfvARB)               \
+     X(glGetProgramLocalParameterfvARB) X(glVertexAttribPointerARB) X(glEnableVertexAttribArrayARB)                 \
+     X(glDisableVertexAttribArrayARB) X(glPushAttrib) X(glPopAttrib) X(glTestObjectAPPLE)                              \
+-    X(glStencilMask) X(glStencilFunc) X(glStencilOp)
++    X(glStencilMask) X(glStencilFunc) X(glStencilOp) X(glAlphaFunc)
+
+ #define WMGL_ARB_DECLARE(name) static PFN_##name name;
+ WMGL_ARB_FUNCS(WMGL_ARB_DECLARE)
+@@ -120,6 +120,80 @@
+         if (fixture_.ok) name##_body();               \
+     }                                                 \
+     static void name##_body()
++
++TEST(arb_opaque_prepass_keeps_color_order_and_depth) {
++    gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    identity();
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK_EQ(samples, 4);
++    const auto draw = [](float depth, float r, float g, float b, float a = 1) {
++        const GLfloat vertices[] = {-1, -1, depth, 1, -1, depth, -1, 1, depth,
++                                    -1, 1, depth, 1, -1, depth, 1, 1, depth};
++        glVertexPointer(3, GL_FLOAT, 0, vertices);
++        glColor4f(r, g, b, a);
++        glDrawArrays(GL_TRIANGLES, 0, 6);
++    };
++    const char* plain = "!!ARBfp1.0\nMOV result.color, fragment.color;\nEND\n";
++    load(GL_FRAGMENT_PROGRAM_ARB, plain);
++    glEnable(GL_FRAGMENT_PROGRAM_ARB);
++    glEnableClientState(GL_VERTEX_ARRAY);
++    glEnable(GL_DEPTH_TEST);
++    glDepthFunc(GL_LEQUAL);
++    glDepthMask(GL_TRUE);
++    glClearColor(0, 0, 0, 1);
++    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++
++    // End the group before a coverage-changing draw. Start another group
++    // with previous encoder bindings and vary the scissor and geometry.
++    for (int i = 0; i < 10; ++i) draw(0.8f - i * 0.04f, 0, 0, 1);
++    glEnable(GL_ALPHA_TEST);
++    glAlphaFunc(GL_GREATER, 0.5f);
++    draw(-0.8f, 1, 0, 0, 0);
++    glDisable(GL_ALPHA_TEST);
++
++    for (int i = 0; i < 10; ++i) draw(0.4f - i * 0.02f, 0, 1, 0);
++    glEnable(GL_SCISSOR_TEST);
++    glScissor(0, 0, 32, 64);
++    draw(0.0f, 1, 0, 0);
++    draw(0.0f, 0, 0, 1);  // the later equal-depth draw wins
++    glScissor(32, 0, 32, 64);
++    draw(0.05f, 1, 0, 0);
++    glDisable(GL_SCISSOR_TEST);
++    for (int i = 0; i < 8; ++i) draw(0.3f, 1, 1, 1);
++
++    load(GL_FRAGMENT_PROGRAM_ARB, "!!ARBfp1.0\nPARAM rejected = {-1, -1, -1, -1};\n"
++                                 "KIL rejected;\nMOV result.color, fragment.color;\nEND\n");
++    draw(-0.9f, 0, 1, 0);
++    CHECK(pixel(16, 16, kBlue, 0));
++    CHECK(pixel(48, 16, kRed, 0));
++
++    load(GL_FRAGMENT_PROGRAM_ARB, plain);
++    draw(0.025f, 0, 1, 0);
++    CHECK(pixel(16, 16, kBlue, 0));
++    CHECK(pixel(48, 16, kGreen, 0));
++
++    // Cross the worker batch limit. Change scissor while the vertex and
++    // fragment programs stay the same and keep a mix of covered samples.
++    glEnable(GL_SCISSOR_TEST);
++    for (int i = 0; i < 270; ++i) {
++        glScissor(i & 1 ? 1 : 0, 0, 64, 64);
++        const float z = i == 258 ? -0.1f : 0.3f;
++        draw(z, 1, 1, 1);
++    }
++    glDisable(GL_SCISSOR_TEST);
++    CHECK(pixel(16, 16, kWhite, 0));
++    CHECK(pixel(48, 16, kWhite, 0));
++    uint8_t rgba[64 * 64 * 4];
++    glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
++    uint64_t hash = 14695981039346656037ull;
++    for (uint8_t byte : rgba) hash = (hash ^ byte) * 1099511628211ull;
++    std::printf("Opaque prepass RGBA FNV-1a %016llx\n", static_cast<unsigned long long>(hash));
++    CHECK_GL();
++}
+
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {
+     gpu::Fixture fixture(64, 64, false, 33, false, 24, false, 4);

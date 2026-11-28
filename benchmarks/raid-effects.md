@@ -3317,3 +3317,26 @@ The post-window traces matched **603** consecutive outputs with explicit early d
 ```sh
 python3 benchmarks/summarize-raid-native-5k-early-depth.py CAPTURE_ROOT --opaque --legacy-pid EARLIER_TEST_PID
 ```
+
+### Replay opaque depth before the original color draws
+
+Apply `patches/winemetalgl-opaque-depth-prepass-trial.patch` to the selected color-only MSAA renderer. Keep queued encoding, deferred pass finalization and default vertex position invariance enabled. Set `WINEMETALGL_OPAQUE_PREPASS=1` to enable the candidate.
+
+The worker replays bounded groups of eligible direct triangle draws with the original vertex function and no fragment function. It restores the changed vertex bindings, viewport, scissor, depth state and pipeline before issuing the original color commands in order. Both phases use `LEQUAL` depth testing. The original color order determines the output for samples at equal depths. The admission checks require full color writes and exclude blending, fragment kill, active alpha testing, stencil, shader-written depth or sample masks, writable shader resources and active queries. Groups stop at unsupported encoding operations or the worker batch limit. [Metal render pipeline fragment function](https://developer.apple.com/documentation/metal/mtlrenderpipelinedescriptor/fragmentfunction)
+
+Run the full GPU suite and the focused `arb_opaque_prepass_keeps_color_order_and_depth` test with both modes. Enable `WINEMETALGL_OPAQUE_PREPASS_LOG=1` for the focused test and save the logs under `opaque-prepass-5k`. The focused test checks 4× MSAA color output, equal-depth ordering, scissor changes, and that discarded draws leave the stored depth available to later draws. It also crosses a worker batch boundary.
+
+Use the signed original runtime, draw budget 2048 and the same full native 5K raid for all runs. Save one verified 25-second enabled diagnostic as `native-5k-opaque-prepass-5k-diagnostic` with logging on. Then save four warmed 60-second runs under `native-5k-opaque-prepass-5k-ORDER-MODE` in modes 0, 1, 1, 0 with logging off. Save both mode flags as `opaque-prepass-mode.txt`. Attach a six-second Metal System Trace after the third and fourth timing windows and save `after-window-metal-witness.json` and `gpu-intervals.xml`.
+
+| Opaque pass policy | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original color draws | 98.86 | 13.27 ms |
+| Depth prepass, then original color draws | 98.81 | 13.31 ms |
+
+The throughput differences were **−0.63** and **+0.53 FPS**, with p99 changes of **+0.273** and **−0.208 ms**. The four verified windows contained **23,724** consecutive GPU completions across their separate launches. The repeated diagnostic recorded **54,344** groups after the viewport witness, with a median of **400** prepass draws per encoder that used the candidate. The initial diagnostic stopped on a launcher error after its timing window. The repeated diagnostic supplies the verified activation evidence. Both modes passed **345** GPU tests and matched the complete 4× MSAA color checksum in the focused test.
+
+The separate post-window traces matched **610** control and **623** candidate completions within **42 ns**. Median fragment activity per gap changed from **6.87 to 6.63 ms**. Median vertex activity changed from **0.59 to 0.78 ms**. The A/B showed a mixed timing result, so keep the original color-draw policy as the performance reference. [Live A/B and GPU phase profiles](results/raid-native-5k-opaque-prepass-ab.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-opaque-prepass.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
+```

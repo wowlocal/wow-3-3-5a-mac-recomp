@@ -1,0 +1,301 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "verified_settings": {
+    "weatherDensity": "3",
+    "ffxGlow": "1",
+    "projectedTextures": "1",
+    "groundEffectDist": "140",
+    "extShadowQuality": "0",
+    "gxVSync": "0",
+    "baseMip": "0",
+    "shadowLevel": "0",
+    "maxFPSBk": "0",
+    "shadowLimit": 0,
+    "format": 3,
+    "farclip": "1277",
+    "caps": [
+      1,
+      1,
+      1,
+      1,
+      0,
+      16,
+      1
+    ],
+    "gxDepthBits": "24",
+    "gxColorBits": "24",
+    "maxFPS": "0",
+    "formats": [
+      24,
+      24,
+      1,
+      24,
+      24,
+      2,
+      24,
+      24,
+      4
+    ],
+    "gxResolution": "5120x2880",
+    "environmentDetail": "1.5",
+    "terrainDetail": 1,
+    "terrainDetailBefore": 1,
+    "gxMultisample": "4",
+    "ffxDeath": "1",
+    "particleDensity": "1",
+    "marker": "complete",
+    "specular": "1",
+    "componentTextureLevel": "9",
+    "textureFilteringMode": "5",
+    "groundEffectDensity": "64"
+  },
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "b1b5dff4f43772dae04de13fd9f6e8a5e55f0f5988d1bb8f7747953dded61d63"
+  },
+  "renderer_validation": {
+    "0": {
+      "gpu_tests_passed": 345,
+      "focused_rgba_fnv1a": "0d65b7532d396325",
+      "focused_prepass": {
+        "encoders_with_prepass": 0,
+        "groups": 0,
+        "draws": 0,
+        "median_draw_count_per_encoder": 0,
+        "largest_draw_count_per_encoder": 0
+      }
+    },
+    "1": {
+      "gpu_tests_passed": 345,
+      "focused_rgba_fnv1a": "0d65b7532d396325",
+      "focused_prepass": {
+        "encoders_with_prepass": 2,
+        "groups": 4,
+        "draws": 301,
+        "median_draw_count_per_encoder": 150.5,
+        "largest_draw_count_per_encoder": 270
+      }
+    }
+  },
+  "diagnostic_run": {
+    "mode": 1,
+    "gpu_window": {
+      "stream": 1,
+      "pid": 7405,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2505,
+      "first_sequence": 4043,
+      "last_sequence": 6547,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24996813291,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 100.16,
+      "p99_gpu_completion_gap_ns": 13425791,
+      "min_draws": 887,
+      "max_draws": 1181
+    },
+    "cast_rows": 26,
+    "world_readback_sha256": "f95f103f7977cf747ac839808b5db5259ea104f6d04a5544fb87e260c58b4c2d",
+    "prepasses_after_viewport_witness": {
+      "encoders_with_prepass": 6694,
+      "groups": 54344,
+      "draws": 2685468,
+      "median_draw_count_per_encoder": 400.0,
+      "largest_draw_count_per_encoder": 410
+    }
+  },
+  "runs_in_capture_order": [
+    {
+      "mode": 0,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 51731,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5935,
+        "first_sequence": 3870,
+        "last_sequence": 9804,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59998972500,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 98.9,
+        "p99_gpu_completion_gap_ns": 13165041,
+        "min_draws": 896,
+        "max_draws": 1218
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "779c21d0a0b81e07e4fd2ad355c477d3e9cec383e8a3b5bc60186dd8f3d1a3d5"
+    },
+    {
+      "mode": 1,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 10902,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5897,
+        "first_sequence": 3869,
+        "last_sequence": 9765,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59998740375,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 98.26666666666667,
+        "p99_gpu_completion_gap_ns": 13438375,
+        "min_draws": 894,
+        "max_draws": 1227
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "6cfa5b2ddeeef904221cfa9b0420896621e39e21e623b6b4b049ec0118fd77ee"
+    },
+    {
+      "mode": 1,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 70060,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5962,
+        "first_sequence": 4043,
+        "last_sequence": 10004,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59989651209,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 99.35,
+        "p99_gpu_completion_gap_ns": 13175500,
+        "min_draws": 897,
+        "max_draws": 1214
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "135fd59e246a878dd4734e759ac5c0c4e329765bd434304ba8ccc103cea5f4a7"
+    },
+    {
+      "mode": 0,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 36350,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 5930,
+        "first_sequence": 3869,
+        "last_sequence": 9798,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59998047125,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 98.81666666666666,
+        "p99_gpu_completion_gap_ns": 13383791,
+        "min_draws": 891,
+        "max_draws": 1221
+      },
+      "cast_rows": 26,
+      "world_readback_sha256": "1796cca805d0c41ad539d9c4c288bb011275322b1ad40e6eddd9b56ede5e4dff"
+    }
+  ],
+  "medians_by_mode": {
+    "0": {
+      "average_completed_fps": 98.85833333333333,
+      "p99_gpu_completion_gap_ns": 13274416.0
+    },
+    "1": {
+      "average_completed_fps": 98.80833333333334,
+      "p99_gpu_completion_gap_ns": 13306937.5
+    }
+  },
+  "paired_enabled_minus_disabled": [
+    {
+      "average_completed_fps": -0.63333333333334,
+      "p99_gpu_completion_gap_ns": 273334
+    },
+    {
+      "average_completed_fps": 0.5333333333333314,
+      "p99_gpu_completion_gap_ns": -208291
+    }
+  ],
+  "post_window_gpu_profiles": {
+    "1": {
+      "trace_witness": {
+        "attach_pid": 70060,
+        "begin_uptime_ns": 442472652909291,
+        "end_uptime_ns": 442513522862708,
+        "last_verified_gpu_completion_ns": 442469353808250,
+        "requested_seconds": 6,
+        "returncode": 0,
+        "trace_exists": true
+      },
+      "stages": {
+        "matched_endpoints": 623,
+        "consecutive_matches": 623,
+        "maximum_alignment_error_ns": 42,
+        "active_time_ns_per_completion_gap": {
+          "client": {
+            "mean": 8037042.713826367,
+            "median": 7718437.0,
+            "p99": 11582291
+          },
+          "Vertex": {
+            "mean": 904494.9533762058,
+            "median": 776084.0,
+            "p99": 2236917
+          },
+          "Fragment": {
+            "mean": 6945675.893890675,
+            "median": 6627144.5,
+            "p99": 10452500
+          }
+        },
+        "matched_completion_span_ns": 6591882583
+      }
+    },
+    "0": {
+      "trace_witness": {
+        "attach_pid": 36350,
+        "begin_uptime_ns": 442617960128958,
+        "end_uptime_ns": 442656253985500,
+        "last_verified_gpu_completion_ns": 442615330747750,
+        "requested_seconds": 6,
+        "returncode": 0,
+        "trace_exists": true
+      },
+      "stages": {
+        "matched_endpoints": 610,
+        "consecutive_matches": 610,
+        "maximum_alignment_error_ns": 42,
+        "active_time_ns_per_completion_gap": {
+          "client": {
+            "mean": 8219407.638752053,
+            "median": 7810416,
+            "p99": 13134124
+          },
+          "Vertex": {
+            "mean": 724034.4170771757,
+            "median": 587334,
+            "p99": 2063876
+          },
+          "Fragment": {
+            "mean": 7334874.763546798,
+            "median": 6867293,
+            "p99": 12293083
+          }
+        },
+        "matched_completion_span_ns": 6570712334
+      }
+    }
+  }
+}
