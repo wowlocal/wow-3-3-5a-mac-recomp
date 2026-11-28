@@ -3800,6 +3800,26 @@ The paired Metal traces matched **662** control and **647** candidate completion
 python3 benchmarks/summarize-raid-native-5k-small-vertex-storage.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```
 
+### Locate renderer consumers of promoted particle vertices
+
+Use the signed small-vertex-storage trial runtime with `OCERZ_M32_SMALL_VERTEX_STORAGE=1`. Apply `patches/winemetalgl-small-vertex-consumer-probe.patch` after the small-vertex-storage patch to the selected renderer and build the ARM64 PGO library. Save the full GPU suite with the small-map test enabled as `vertex-consumers-5k/gpu-tests.log`. It passed **345** tests.
+
+Run two 45-second diagnostic launches as `native-5k-vertex-consumers-1` and `native-5k-vertex-consumers-2`. Keep native 5120 × 2880, maximum quality, 4× MSAA, VSync off and all 26 cast timing rows. Arm the vertex audit and existing storage and phase probes together for 320 ms at 3, 16 and 29 seconds after readiness. Set `OCERZ_WMGL_VERTEX_AUDIT_LOG` to the new `vertex-access.tsv` file and `OCERZ_WMGL_VERTEX_AUDIT_GATE` to the precreated 64-byte gate file. The controller arms its first aligned word and clears it after the storage and phase gates close.
+
+The renderer records native vertex bindings and explicit index or copy references to the guest-backed allocation, with the owning command-buffer serial. It marks CPU buffer views, attribute conversion, mapped pointer exposure and the instrumented CPU copy paths. CPU views are counted conservatively, including callers that acquire a pointer before deciding whether to read. Join these events to the original writes, unmap and verified Metal submissions for complete particles in dispatch mode 1.
+
+The shared-deadline model uses the earliest observed submission associated with the participating groups. It counts only groups that originally finished before that boundary and had no observed CPU event or overlapping remap in their tracked lifetime. The deadline is a renderer-side observation. Guest metadata, untracked readers and the availability of worker inputs need separate verification.
+
+Both diagnostics verified **9,120** consecutive GPU completions across their launches and all 26 cast rows. All **6,872** matched promoted groups had a native vertex binding associated with a verified Metal submission. The probe recorded zero renderer CPU events and zero overlapping remaps in their tracked lifetimes before submission. Median unmap-to-binding time was **3.54–3.63 µs** across the captures. Median unmap-to-submission time was **3.32–3.69 ms**. The binding records encoder state. The submission is the earlier scheduling deadline for a worker supplying the data.
+
+The median outputs had **58** and **49** groups ready by their common submission, with **2,878** and **2,993** quads. The last original unmap preceded that submission by **0.440–0.510 ms** at the median and **0.280 ms** at the smallest observed gap. The guest caller reads its emitter count at `0x97ca00` immediately after the fill. A worker still needs the original count and any other immediately required metadata available on the producer.
+
+Replay the checked `quad-5k/cases.bin` with the existing native kernel harness at the two observed sizes. Keep the earlier trial process paused during replay and save `replay-SIZE.log`, its isolated process witness and the batch-size and input checksum witness under `vertex-consumers-5k`. Verify the same captured **307,502** cases and the prior sanitizer run. At these sizes, single-thread NEON took **3.37** and **3.32 ns per quad** at the median. Four-way dispatch took **5.14** and **4.60 ns per quad**, including dispatch and join. This replay measures vertex generation. Input preparation, guest metadata and a live worker's submission barrier have separate costs. [Tracked renderer consumers and native batch replay](results/raid-native-5k-vertex-consumers.json)
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-vertex-consumers.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --include-replay
+```
+
 ```sh
 python3 benchmarks/summarize-raid-native-5k-alpha-zero-tap.py CAPTURE_ROOT --legacy-pid EARLIER_TEST_PID
 ```

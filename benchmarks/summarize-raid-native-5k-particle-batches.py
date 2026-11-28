@@ -114,7 +114,7 @@ def match_storage(group, cpu, unmap_site, storage, ticks):
     return opened, closed, flushes
 
 
-def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, sizes, paths, failures):
+def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, sizes, paths, failures, observe=None):
     modes = read_phases(phase, gate)
     mode_starts = [start for start, _, _ in modes]
     first, end = gate["layout"]
@@ -164,6 +164,8 @@ def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, s
         host_begin = mapped.host + (vertex_begin - mapped.guest)
         host_end = host_begin + (vertex_end - vertex_begin)
         quads = sum(fill.vertices // 4 for fill in group.fills if fill.vertices)
+        if observe is not None:
+            observe(frames[output], mapped, unmapped, host_begin, host_end, quads)
         calls_by_output[output].append((vertex_begin, vertex_end, host_begin, host_end, mapped, unmapped, quads))
     frames_out = []
     quad_batch_sizes = []
@@ -222,7 +224,7 @@ def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, s
     }
 
 
-def read_case(case, baseline, artifacts):
+def read_case(case, baseline, artifacts, observe=None):
     full = VERIFY(case, baseline, artifacts, "color-only-msaa-mode.txt", 1, 0,
                   measurement_seconds=45, submission_logging=True)
     if (case / "particle-storage-mode.txt").read_text().split() != [
@@ -247,7 +249,7 @@ def read_case(case, baseline, artifacts):
                     raise ValueError("The native particle record did not finish")
                 for gate in gates:
                     reports.append(capture_gate(layout, phase, gate, storage, ticks, submits, frames,
-                                                counts, sizes, paths, failures))
+                                                counts, sizes, paths, failures, observe))
     if counts["matched_m32_mapping_pairs"] < 50:
         raise ValueError("Insufficient verified mappings inside mode 1")
     return {"gpu_window": window, "cast_rows": full["verified_cast_rows"], "counts": counts, "size_validation": sizes,

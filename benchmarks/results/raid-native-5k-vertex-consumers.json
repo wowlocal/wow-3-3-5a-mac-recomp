@@ -1,0 +1,303 @@
+{
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "4f0de02bf7e404b9bdfa5c7318c8f08bf29f2df3b1fc60d6e39b477cb5980d9b",
+    "runtime_signed_sha256": "4d3a629a01e03e9e968c1444866a7e3e39a33e4e77a2ffd9e78ddd2f343e1c84",
+    "renderer_sha256": "2ed430ccba0f6645a6305d4ea24b4274cb42fc24a537f64f8ca9bfac6995ee71"
+  },
+  "restored_original": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "i386_image_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "verified_caller_count_read_site": "0x97ca00",
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "msaa_samples": 4,
+  "validated_gpu_tests": 345,
+  "captures": [
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 71746,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4571,
+        "first_sequence": 4632,
+        "last_sequence": 9202,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44995052459,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 101.55555555555556,
+        "p99_gpu_completion_gap_ns": 15036291,
+        "min_draws": 884,
+        "max_draws": 1189
+      },
+      "cast_rows": 26,
+      "observed_outputs_with_promoted_groups": 59,
+      "raw_events_per_kind": {
+        "map_exposure": 20930,
+        "gpu_vertex_binding": 42760,
+        "cpu_subdata_write": 1952
+      },
+      "mode1_vertex_consumer_counts": {
+        "matched_promoted_groups": 3450,
+        "groups_with_observed_vertex_binding": 3450,
+        "groups_with_verified_render_submission": 3450,
+        "groups_without_observed_cpu_access_or_remap_before_submit": 3450,
+        "groups_with_observed_cpu_events_in_lifetime": 0,
+        "groups_with_cpu_event_before_first_gpu_submit": 0,
+        "observed_overlapping_map_before_final_submit": 0,
+        "groups_without_observed_vertex_binding": 0,
+        "groups_without_verified_render_submission": 0
+      },
+      "mode1_cpu_events_by_kind": {},
+      "observed_delays": {
+        "unmap_to_first_vertex_binding_ns": {
+          "mean": 4120.966666666666,
+          "median": 3542.0,
+          "p99": 10833
+        },
+        "unmap_to_first_observed_gpu_submit_ns": {
+          "mean": 3577715.7217391306,
+          "median": 3690645.5,
+          "p99": 7543000
+        },
+        "gpu_submit_to_gpu_buffer_start_ns": {
+          "mean": 434709.54289855075,
+          "median": 467750.0,
+          "p99": 586833
+        }
+      },
+      "outputs_with_at_least_one_group_ready_at_common_barrier": 59,
+      "common_barrier_model": {
+        "groups_ready_by_earliest_observed_gpu_submit": {
+          "mean": 58.47457627118644,
+          "median": 58,
+          "p99": 72
+        },
+        "quads_in_those_groups": {
+          "mean": 2788.7796610169494,
+          "median": 2878,
+          "p99": 3976
+        },
+        "earliest_map_to_common_submit_ns": {
+          "mean": 5892662.508474576,
+          "median": 5871500,
+          "p99": 12205167
+        },
+        "latest_unmap_to_common_submit_ns": {
+          "mean": 528352.5423728813,
+          "median": 439792,
+          "p99": 1006709
+        }
+      },
+      "minimum_latest_unmap_to_common_submit_ns": 323917
+    },
+    {
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 32900,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4549,
+        "first_sequence": 4720,
+        "last_sequence": 9268,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44998017666,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 101.06666666666666,
+        "p99_gpu_completion_gap_ns": 14177000,
+        "min_draws": 890,
+        "max_draws": 1184
+      },
+      "cast_rows": 26,
+      "observed_outputs_with_promoted_groups": 65,
+      "raw_events_per_kind": {
+        "map_exposure": 22001,
+        "gpu_vertex_binding": 43253,
+        "cpu_subdata_write": 2152
+      },
+      "mode1_vertex_consumer_counts": {
+        "matched_promoted_groups": 3422,
+        "groups_with_observed_vertex_binding": 3422,
+        "groups_with_verified_render_submission": 3422,
+        "groups_without_observed_cpu_access_or_remap_before_submit": 3422,
+        "groups_with_observed_cpu_events_in_lifetime": 0,
+        "groups_with_cpu_event_before_first_gpu_submit": 0,
+        "observed_overlapping_map_before_final_submit": 0,
+        "groups_without_observed_vertex_binding": 0,
+        "groups_without_verified_render_submission": 0
+      },
+      "mode1_cpu_events_by_kind": {},
+      "observed_delays": {
+        "unmap_to_first_vertex_binding_ns": {
+          "mean": 3867.2554061952073,
+          "median": 3625.0,
+          "p99": 7208
+        },
+        "unmap_to_first_observed_gpu_submit_ns": {
+          "mean": 3039218.13471654,
+          "median": 3320833.5,
+          "p99": 5911125
+        },
+        "gpu_submit_to_gpu_buffer_start_ns": {
+          "mean": 454428.6119228521,
+          "median": 479333.0,
+          "p99": 590875
+        }
+      },
+      "outputs_with_at_least_one_group_ready_at_common_barrier": 65,
+      "common_barrier_model": {
+        "groups_ready_by_earliest_observed_gpu_submit": {
+          "mean": 52.646153846153844,
+          "median": 49,
+          "p99": 67
+        },
+        "quads_in_those_groups": {
+          "mean": 2949.3076923076924,
+          "median": 2993,
+          "p99": 3886
+        },
+        "earliest_map_to_common_submit_ns": {
+          "mean": 4966039.046153846,
+          "median": 4928792,
+          "p99": 11570792
+        },
+        "latest_unmap_to_common_submit_ns": {
+          "mean": 510873.06153846154,
+          "median": 510125,
+          "p99": 801250
+        }
+      },
+      "minimum_latest_unmap_to_common_submit_ns": 279750
+    }
+  ],
+  "native_batch_replay": {
+    "input_sha256": "9e7894deae140726a683b974ee3e3021d3a6ae67c781d7137dd3ce3184297136",
+    "original_vertex_cases_verified": 307502,
+    "original_legacy_isolation": {
+      "legacy_paused": true,
+      "legacy_gpu_completions": 0
+    },
+    "verified_replay_modes": [
+      "scalar",
+      "neon",
+      "parallel_neon",
+      "address_and_undefined_behavior_sanitizer"
+    ],
+    "batches": [
+      {
+        "quads": 2878,
+        "median_ns_per_quad": {
+          "scalar": 4.9475,
+          "neon": 3.3698,
+          "parallel": 5.1431
+        },
+        "runs": [
+          {
+            "order": 1,
+            "scalar": 4.9713,
+            "neon": 4.0914,
+            "parallel": 4.4784
+          },
+          {
+            "order": 2,
+            "scalar": 4.6483,
+            "neon": 3.9389,
+            "parallel": 5.2399
+          },
+          {
+            "order": 3,
+            "scalar": 4.6692,
+            "neon": 3.214,
+            "parallel": 4.9504
+          },
+          {
+            "order": 4,
+            "scalar": 4.96,
+            "neon": 3.3698,
+            "parallel": 3.9057
+          },
+          {
+            "order": 5,
+            "scalar": 4.7361,
+            "neon": 3.7352,
+            "parallel": 5.4883
+          },
+          {
+            "order": 6,
+            "scalar": 4.9649,
+            "neon": 3.3289,
+            "parallel": 5.1431
+          },
+          {
+            "order": 7,
+            "scalar": 4.9475,
+            "neon": 3.3192,
+            "parallel": 5.8683
+          }
+        ]
+      },
+      {
+        "quads": 2993,
+        "median_ns_per_quad": {
+          "scalar": 4.8236,
+          "neon": 3.323,
+          "parallel": 4.6025
+        },
+        "runs": [
+          {
+            "order": 1,
+            "scalar": 4.663,
+            "neon": 3.0828,
+            "parallel": 5.2681
+          },
+          {
+            "order": 2,
+            "scalar": 4.8236,
+            "neon": 3.234,
+            "parallel": 4.6025
+          },
+          {
+            "order": 3,
+            "scalar": 4.6866,
+            "neon": 3.514,
+            "parallel": 4.2444
+          },
+          {
+            "order": 4,
+            "scalar": 4.8608,
+            "neon": 3.323,
+            "parallel": 4.2583
+          },
+          {
+            "order": 5,
+            "scalar": 4.9835,
+            "neon": 3.4833,
+            "parallel": 4.7478
+          },
+          {
+            "order": 6,
+            "scalar": 4.865,
+            "neon": 3.3881,
+            "parallel": 4.2807
+          },
+          {
+            "order": 7,
+            "scalar": 4.8103,
+            "neon": 3.2848,
+            "parallel": 4.8744
+          }
+        ]
+      }
+    ]
+  }
+}
