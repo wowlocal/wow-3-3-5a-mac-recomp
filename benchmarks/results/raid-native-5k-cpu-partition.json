@@ -1,0 +1,1051 @@
+{
+  "current_native_cpu_partition": {
+    "verified_fixture": {
+      "viewport": [
+        0,
+        0,
+        5120,
+        2880
+      ],
+      "multisample_count": 4,
+      "world_readback_sha256": "50bde696f8c347fa8b9ca61e73f3b12162d4c690c4e6d0446d7dbee08c3c16e0",
+      "graphics": {
+        "captured": true,
+        "actual": {
+          "weatherDensity": "3",
+          "ffxGlow": "1",
+          "projectedTextures": "1",
+          "groundEffectDist": "140",
+          "extShadowQuality": "0",
+          "gxVSync": "0",
+          "baseMip": "0",
+          "shadowLevel": "0",
+          "maxFPSBk": "0",
+          "shadowLimit": 0,
+          "format": 3,
+          "farclip": "1277",
+          "caps": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            16,
+            1
+          ],
+          "gxDepthBits": "24",
+          "gxColorBits": "24",
+          "maxFPS": "0",
+          "formats": [
+            24,
+            24,
+            1,
+            24,
+            24,
+            2,
+            24,
+            24,
+            4
+          ],
+          "gxResolution": "5120x2880",
+          "environmentDetail": "1.5",
+          "terrainDetail": 1,
+          "terrainDetailBefore": 1,
+          "gxMultisample": "4",
+          "ffxDeath": "1",
+          "particleDensity": "1",
+          "marker": "complete",
+          "specular": "1",
+          "componentTextureLevel": "9",
+          "textureFilteringMode": "5",
+          "groundEffectDensity": "64"
+        },
+        "expected": {
+          "farclip": 1277,
+          "terrainDetail": 1,
+          "shadowLevel": 0,
+          "particleDensity": 1,
+          "environmentDetail": 1.5,
+          "groundEffectDensity": 64,
+          "groundEffectDist": 140,
+          "baseMip": 0,
+          "extShadowQuality": 0.0,
+          "textureFilteringMode": 5,
+          "weatherDensity": 3,
+          "componentTextureLevel": 9,
+          "specular": 1,
+          "ffxGlow": 1,
+          "ffxDeath": 1,
+          "projectedTextures": 1,
+          "gxResolution": "5120x2880",
+          "gxVSync": 0,
+          "gxMultisample": 4,
+          "maxFPS": 0,
+          "maxFPSBk": 0
+        },
+        "client_limits": {
+          "extShadowQuality": 0.0
+        },
+        "issues": []
+      },
+      "verified_cast_rows": 26,
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 18065,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4163,
+        "first_sequence": 4390,
+        "last_sequence": 8552,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44996972875,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 92.4888888888889,
+        "p99_gpu_completion_gap_ns": 28736875,
+        "min_draws": 815,
+        "max_draws": 1262
+      },
+      "artifact_sha256": {
+        "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+        "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+        "renderer_sha256": "2408c087a059ca84e4b26449d3fcd16865daafbdfdea0d8ab1db4be49bb76a92"
+      }
+    },
+    "clock_alignment": {
+      "anchor": "dense renderer and trace completion endpoints",
+      "matched_endpoints": 2912,
+      "maximum_error_ns": 41
+    },
+    "joined_cpu_intervals": 1453,
+    "cpu_swap_intervals_ns": {
+      "mean": 9774206.898830008,
+      "median": 9735167,
+      "p99": 11777667
+    },
+    "wall_swap_intervals_ns": {
+      "mean": 9928760.380591879,
+      "median": 9842292,
+      "p99": 12405292
+    },
+    "sampled_cpu_ns_per_output": 9767377.838953888,
+    "exclusive_cpu_ns_per_output": {
+      "translated_guest": 6731589.814177563,
+      "draw_submission": 1613214.0399174122,
+      "other_runtime": 668272.5395732967,
+      "other_renderer": 423950.4473503097,
+      "map_buffer_bridge": 330350.9979353063
+    },
+    "highest_nontranslated_leaves": [
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::issue(unsigned int, int, int, int, unsigned int const*, id<MTLBuffer>, unsigned long, MTLIndexType, int, int, int, bool, wmgl::DrawState::IndirectSource const*, unsigned char const*)",
+        "weight_ns_per_output": 162422.5739848589
+      },
+      {
+        "category": "draw_submission",
+        "image": "libsystem_platform.dylib",
+        "symbol": "_platform_memcmp",
+        "weight_ns_per_output": 146593.25533379216
+      },
+      {
+        "category": "map_buffer_bridge",
+        "image": "libsystem_platform.dylib",
+        "symbol": "_platform_memmove",
+        "weight_ns_per_output": 132828.63041982107
+      },
+      {
+        "category": "draw_submission",
+        "image": "libsystem_platform.dylib",
+        "symbol": "_platform_memmove",
+        "weight_ns_per_output": 131452.16792842394
+      },
+      {
+        "category": "draw_submission",
+        "image": "libsystem_kernel.dylib",
+        "symbol": "kevent_id",
+        "weight_ns_per_output": 125258.08671713696
+      },
+      {
+        "category": "draw_submission",
+        "image": "libobjc.A.dylib",
+        "symbol": "objc_release",
+        "weight_ns_per_output": 110805.23055746731
+      },
+      {
+        "category": "draw_submission",
+        "image": "libobjc.A.dylib",
+        "symbol": "objc_retain",
+        "weight_ns_per_output": 74328.97453544391
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::drawElements(unsigned int, int, unsigned int, void const*, int, int)",
+        "weight_ns_per_output": 65381.9683413627
+      },
+      {
+        "category": "map_buffer_bridge",
+        "image": "ocerz",
+        "symbol": "shadow_for",
+        "weight_ns_per_output": 58499.65588437715
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "m32_leaf_tramp",
+        "weight_ns_per_output": 56434.96214728148
+      },
+      {
+        "category": "other_renderer",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::api::TestObjectAPPLE(wmgl::Context&, unsigned int, unsigned int)",
+        "weight_ns_per_output": 52305.57467309016
+      },
+      {
+        "category": "draw_submission",
+        "image": "libsystem_kernel.dylib",
+        "symbol": "__kdebug_trace64",
+        "weight_ns_per_output": 52305.57467309016
+      },
+      {
+        "category": "draw_submission",
+        "image": "libobjcMsgSend.dylib",
+        "symbol": "objc_msgSend",
+        "weight_ns_per_output": 47487.955953200275
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "DYLD-STUB$$objc_release",
+        "weight_ns_per_output": 46111.49346180317
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::prepare(unsigned int, MTLPrimitiveType&)",
+        "weight_ns_per_output": 44046.7997247075
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::compat::fixedFunctionBlock(wmgl::Context&, unsigned long long&)",
+        "weight_ns_per_output": 39917.41225051617
+      },
+      {
+        "category": "other_runtime",
+        "image": "libsystem_platform.dylib",
+        "symbol": "_platform_strcmp$VARIANT$Base",
+        "weight_ns_per_output": 38540.94975911907
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::borderVariant(wmgl::LinkedProgram&, int)",
+        "weight_ns_per_output": 37164.487267721954
+      },
+      {
+        "category": "other_renderer",
+        "image": "libdyld.dylib",
+        "symbol": "_tlv_get_addr",
+        "weight_ns_per_output": 33723.33103922918
+      },
+      {
+        "category": "other_runtime",
+        "image": "libsystem_kernel.dylib",
+        "symbol": "__write_nocancel",
+        "weight_ns_per_output": 32346.868547832073
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "m32_cross",
+        "weight_ns_per_output": 32346.868547832073
+      },
+      {
+        "category": "other_renderer",
+        "image": "libsystem_kernel.dylib",
+        "symbol": "__kdebug_trace64",
+        "weight_ns_per_output": 28905.712319339298
+      },
+      {
+        "category": "other_renderer",
+        "image": "libsystem_kernel.dylib",
+        "symbol": "mach_msg2_trap",
+        "weight_ns_per_output": 26841.018582243632
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::bindUniforms(id<MTLRenderCommandEncoder>, wmgl::LinkedProgram&, bool)",
+        "weight_ns_per_output": 26841.018582243632
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::compat::arbDrawProgram(wmgl::Context&, unsigned int)",
+        "weight_ns_per_output": 26152.78733654508
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "ext_string",
+        "weight_ns_per_output": 25464.556090846523
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::bindVertexInputs(id<MTLRenderCommandEncoder>, wmgl::PipelineKey&, wmgl::LinkedProgram&, int, int, int, std::__1::vector<unsigned int, wmgl::LinkedProgram&::allocator<unsigned int>> const*)",
+        "weight_ns_per_output": 25464.556090846523
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::executable()",
+        "weight_ns_per_output": 24088.093599449414
+      },
+      {
+        "category": "other_renderer",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::api::VertexAttribPointer(wmgl::Context&, unsigned int, int, unsigned int, unsigned char, int, void const*)",
+        "weight_ns_per_output": 24088.093599449414
+      },
+      {
+        "category": "other_runtime",
+        "image": "libGL.dylib",
+        "symbol": "CGLGetCurrentContext",
+        "weight_ns_per_output": 22711.631108052305
+      },
+      {
+        "category": "map_buffer_bridge",
+        "image": "ocerz",
+        "symbol": "lookup",
+        "weight_ns_per_output": 22711.631108052305
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::validateDraw(unsigned int)",
+        "weight_ns_per_output": 22711.631108052305
+      },
+      {
+        "category": "draw_submission",
+        "image": "libobjc.A.dylib",
+        "symbol": "objc_retain_x28",
+        "weight_ns_per_output": 19958.706125258086
+      },
+      {
+        "category": "draw_submission",
+        "image": "libobjc.A.dylib",
+        "symbol": "_objc_rootRelease",
+        "weight_ns_per_output": 18582.243633860977
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "m32_fastcall",
+        "weight_ns_per_output": 17205.781142463868
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "jit_exec_one",
+        "weight_ns_per_output": 17205.781142463868
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "-[WMGLQueuedRenderEncoder record:]",
+        "weight_ns_per_output": 15829.318651066758
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "trap_dispatch",
+        "weight_ns_per_output": 15141.087405368204
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::samplerState(wmgl::Context&, wmgl::Texture&, wmgl::SamplerParams const&, bool)",
+        "weight_ns_per_output": 14452.856159669649
+      },
+      {
+        "category": "draw_submission",
+        "image": "libwinemetalgl.dylib",
+        "symbol": "wmgl::DrawState::bindTextures(id<MTLRenderCommandEncoder>, wmgl::LinkedProgram&, bool)",
+        "weight_ns_per_output": 14452.856159669649
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "szp_bits",
+        "weight_ns_per_output": 14452.856159669649
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "ocerz_flags_materialize",
+        "weight_ns_per_output": 14452.856159669649
+      },
+      {
+        "category": "other_runtime",
+        "image": "ocerz",
+        "symbol": "ocerz_afp_restore",
+        "weight_ns_per_output": 13764.624913971094
+      },
+      {
+        "category": "other_renderer",
+        "image": "libsystem_platform.dylib",
+        "symbol": "os_unfair_lock_lock",
+        "weight_ns_per_output": 13076.39366827254
+      },
+      {
+        "category": "map_buffer_bridge",
+        "image": "libsystem_c.dylib",
+        "symbol": "__vfprintf",
+        "weight_ns_per_output": 13076.39366827254
+      }
+    ],
+    "matched_late_cpu_intervals": {
+      "draw_split_matched_cpu_p99_pairs": 3,
+      "paired_median_cpu_increase_ns": 3016334,
+      "paired_median_wall_increase_ns": 3165000,
+      "paired_category_sample_weight_change_ns": {
+        "translated_guest": 5000000,
+        "other_runtime": -1000000,
+        "draw_submission": -2000000,
+        "other_renderer": 0,
+        "map_buffer_bridge": 0
+      }
+    }
+  },
+  "current_native_cpu_counters": {
+    "bottlenecks": {
+      "verified_fixture": {
+        "viewport": [
+          0,
+          0,
+          5120,
+          2880
+        ],
+        "multisample_count": 4,
+        "world_readback_sha256": "b29fc4436df8a0490224437781152c154eeeda9f85de5a25dd2e987647884cc2",
+        "graphics": {
+          "captured": true,
+          "actual": {
+            "weatherDensity": "3",
+            "ffxGlow": "1",
+            "projectedTextures": "1",
+            "groundEffectDist": "140",
+            "extShadowQuality": "0",
+            "gxVSync": "0",
+            "baseMip": "0",
+            "shadowLevel": "0",
+            "maxFPSBk": "0",
+            "shadowLimit": 0,
+            "format": 3,
+            "farclip": "1277",
+            "caps": [
+              1,
+              1,
+              1,
+              1,
+              0,
+              16,
+              1
+            ],
+            "gxDepthBits": "24",
+            "gxColorBits": "24",
+            "maxFPS": "0",
+            "formats": [
+              24,
+              24,
+              1,
+              24,
+              24,
+              2,
+              24,
+              24,
+              4
+            ],
+            "gxResolution": "5120x2880",
+            "environmentDetail": "1.5",
+            "terrainDetail": 1,
+            "terrainDetailBefore": 1,
+            "gxMultisample": "4",
+            "ffxDeath": "1",
+            "particleDensity": "1",
+            "marker": "complete",
+            "specular": "1",
+            "componentTextureLevel": "9",
+            "textureFilteringMode": "5",
+            "groundEffectDensity": "64"
+          },
+          "expected": {
+            "farclip": 1277,
+            "terrainDetail": 1,
+            "shadowLevel": 0,
+            "particleDensity": 1,
+            "environmentDetail": 1.5,
+            "groundEffectDensity": 64,
+            "groundEffectDist": 140,
+            "baseMip": 0,
+            "extShadowQuality": 0.0,
+            "textureFilteringMode": 5,
+            "weatherDensity": 3,
+            "componentTextureLevel": 9,
+            "specular": 1,
+            "ffxGlow": 1,
+            "ffxDeath": 1,
+            "projectedTextures": 1,
+            "gxResolution": "5120x2880",
+            "gxVSync": 0,
+            "gxMultisample": 4,
+            "maxFPS": 0,
+            "maxFPSBk": 0
+          },
+          "client_limits": {
+            "extShadowQuality": 0.0
+          },
+          "issues": []
+        },
+        "verified_cast_rows": 26,
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 25042,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 4741,
+          "first_sequence": 4043,
+          "last_sequence": 8783,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 44994749084,
+          "measurement_duration_ns": 45000000000,
+          "average_completed_fps": 105.33333333333333,
+          "p99_gpu_completion_gap_ns": 13370375,
+          "min_draws": 881,
+          "max_draws": 1184
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "2408c087a059ca84e4b26449d3fcd16865daafbdfdea0d8ab1db4be49bb76a92"
+        }
+      },
+      "counters": {
+        "complete_intervals": 44563,
+        "incomplete_or_zero_cycle_intervals": 0,
+        "complete_intervals_by_core_type": {
+          "Performance": 44563
+        },
+        "trace_relative_bounds_ns": [
+          280868041,
+          16773014750
+        ],
+        "complete_interval_duration_ns": 16191932285,
+        "cycles": 61020649780,
+        "cycle_weighted_bandwidth_shares": {
+          "useful": 0.3273335649256153,
+          "delivery": 0.2685004058709633,
+          "processing": 0.3325333256304484,
+          "discarded": 0.06597571008963948
+        }
+      },
+      "scheduling": {
+        "recorded_threads": 16,
+        "main_thread_state_ns": {
+          "Running": 16316848730,
+          "Blocked": 248044488,
+          "Interrupted": 176976369,
+          "Runnable": 20983360,
+          "Preempted": 10202129
+        },
+        "main_thread_state_total_ns": 16773055076,
+        "main_thread_running_percent": 97.28012372264388,
+        "main_thread_running_ns_by_core": {
+          "CPU 1 (E Core)": 14583,
+          "CPU 10 (P Core)": 214652456,
+          "CPU 11 (P Core)": 221144867,
+          "CPU 2 (E Core)": 28334,
+          "CPU 4 (P Core)": 3819543004,
+          "CPU 5 (P Core)": 3780952247,
+          "CPU 6 (P Core)": 3428980714,
+          "CPU 7 (P Core)": 3532527420,
+          "CPU 8 (P Core)": 716040022,
+          "CPU 9 (P Core)": 321206417,
+          "Unknown": 281758666
+        },
+        "other_threads_running_ns": 2748709342
+      }
+    },
+    "processing": {
+      "verified_fixture": {
+        "viewport": [
+          0,
+          0,
+          5120,
+          2880
+        ],
+        "multisample_count": 4,
+        "world_readback_sha256": "1d6f31ca120ee2fe8bf6734c8636651092951d33e39ce9a232535451af51f79a",
+        "graphics": {
+          "captured": true,
+          "actual": {
+            "weatherDensity": "3",
+            "ffxGlow": "1",
+            "projectedTextures": "1",
+            "groundEffectDist": "140",
+            "extShadowQuality": "0",
+            "gxVSync": "0",
+            "baseMip": "0",
+            "shadowLevel": "0",
+            "maxFPSBk": "0",
+            "shadowLimit": 0,
+            "format": 3,
+            "farclip": "1277",
+            "caps": [
+              1,
+              1,
+              1,
+              1,
+              0,
+              16,
+              1
+            ],
+            "gxDepthBits": "24",
+            "gxColorBits": "24",
+            "maxFPS": "0",
+            "formats": [
+              24,
+              24,
+              1,
+              24,
+              24,
+              2,
+              24,
+              24,
+              4
+            ],
+            "gxResolution": "5120x2880",
+            "environmentDetail": "1.5",
+            "terrainDetail": 1,
+            "terrainDetailBefore": 1,
+            "gxMultisample": "4",
+            "ffxDeath": "1",
+            "particleDensity": "1",
+            "marker": "complete",
+            "specular": "1",
+            "componentTextureLevel": "9",
+            "textureFilteringMode": "5",
+            "groundEffectDensity": "64"
+          },
+          "expected": {
+            "farclip": 1277,
+            "terrainDetail": 1,
+            "shadowLevel": 0,
+            "particleDensity": 1,
+            "environmentDetail": 1.5,
+            "groundEffectDensity": 64,
+            "groundEffectDist": 140,
+            "baseMip": 0,
+            "extShadowQuality": 0.0,
+            "textureFilteringMode": 5,
+            "weatherDensity": 3,
+            "componentTextureLevel": 9,
+            "specular": 1,
+            "ffxGlow": 1,
+            "ffxDeath": 1,
+            "projectedTextures": 1,
+            "gxResolution": "5120x2880",
+            "gxVSync": 0,
+            "gxMultisample": 4,
+            "maxFPS": 0,
+            "maxFPSBk": 0
+          },
+          "client_limits": {
+            "extShadowQuality": 0.0
+          },
+          "issues": []
+        },
+        "verified_cast_rows": 26,
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 35748,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 4738,
+          "first_sequence": 4307,
+          "last_sequence": 9044,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 44999561000,
+          "measurement_duration_ns": 45000000000,
+          "average_completed_fps": 105.26666666666667,
+          "p99_gpu_completion_gap_ns": 14066375,
+          "min_draws": 834,
+          "max_draws": 1175
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "2408c087a059ca84e4b26449d3fcd16865daafbdfdea0d8ab1db4be49bb76a92"
+        }
+      },
+      "counters": {
+        "complete_intervals": 44793,
+        "incomplete_or_zero_cycle_intervals": 0,
+        "complete_intervals_by_core_type": {
+          "Performance": 44789,
+          "Efficiency": 4
+        },
+        "trace_relative_bounds_ns": [
+          304443625,
+          16782442750
+        ],
+        "complete_interval_duration_ns": 16253223757,
+        "cycles": 61362270621,
+        "cycle_weighted_shares": {
+          "executing": 0.6222555484695337,
+          "execution_latency": 0.06817834386710962,
+          "memory_miss": 0.2143992220349352,
+          "memory_miss_executing": 0.08587609945363865,
+          "non_critical_memory_miss": 0.009290783673552822
+        }
+      },
+      "scheduling": {
+        "recorded_threads": 16,
+        "main_thread_state_ns": {
+          "Running": 16419637344,
+          "Blocked": 171983487,
+          "Interrupted": 160020746,
+          "Runnable": 19890121,
+          "Preempted": 11738422
+        },
+        "main_thread_state_total_ns": 16783270120,
+        "main_thread_running_percent": 97.8333615952074,
+        "main_thread_running_ns_by_core": {
+          "CPU 0 (E Core)": 37583,
+          "CPU 1 (E Core)": 54499,
+          "CPU 10 (P Core)": 282668044,
+          "CPU 11 (P Core)": 207032467,
+          "CPU 2 (E Core)": 65333,
+          "CPU 3 (E Core)": 64125,
+          "CPU 4 (P Core)": 3545065480,
+          "CPU 5 (P Core)": 3633704281,
+          "CPU 6 (P Core)": 3828765347,
+          "CPU 7 (P Core)": 3514792737,
+          "CPU 8 (P Core)": 611105386,
+          "CPU 9 (P Core)": 486069271,
+          "Unknown": 310212791
+        },
+        "other_threads_running_ns": 2723797296
+      }
+    },
+    "delivery": {
+      "verified_fixture": {
+        "viewport": [
+          0,
+          0,
+          5120,
+          2880
+        ],
+        "multisample_count": 4,
+        "world_readback_sha256": "32ea529cad8ac54a8f363cd2ad6f2f8662ed585f3d1a6bbacb85e1fbf4d37afd",
+        "graphics": {
+          "captured": true,
+          "actual": {
+            "weatherDensity": "3",
+            "ffxGlow": "1",
+            "projectedTextures": "1",
+            "groundEffectDist": "140",
+            "extShadowQuality": "0",
+            "gxVSync": "0",
+            "baseMip": "0",
+            "shadowLevel": "0",
+            "maxFPSBk": "0",
+            "shadowLimit": 0,
+            "format": 3,
+            "farclip": "1277",
+            "caps": [
+              1,
+              1,
+              1,
+              1,
+              0,
+              16,
+              1
+            ],
+            "gxDepthBits": "24",
+            "gxColorBits": "24",
+            "maxFPS": "0",
+            "formats": [
+              24,
+              24,
+              1,
+              24,
+              24,
+              2,
+              24,
+              24,
+              4
+            ],
+            "gxResolution": "5120x2880",
+            "environmentDetail": "1.5",
+            "terrainDetail": 1,
+            "terrainDetailBefore": 1,
+            "gxMultisample": "4",
+            "ffxDeath": "1",
+            "particleDensity": "1",
+            "marker": "complete",
+            "specular": "1",
+            "componentTextureLevel": "9",
+            "textureFilteringMode": "5",
+            "groundEffectDensity": "64"
+          },
+          "expected": {
+            "farclip": 1277,
+            "terrainDetail": 1,
+            "shadowLevel": 0,
+            "particleDensity": 1,
+            "environmentDetail": 1.5,
+            "groundEffectDensity": 64,
+            "groundEffectDist": 140,
+            "baseMip": 0,
+            "extShadowQuality": 0.0,
+            "textureFilteringMode": 5,
+            "weatherDensity": 3,
+            "componentTextureLevel": 9,
+            "specular": 1,
+            "ffxGlow": 1,
+            "ffxDeath": 1,
+            "projectedTextures": 1,
+            "gxResolution": "5120x2880",
+            "gxVSync": 0,
+            "gxMultisample": 4,
+            "maxFPS": 0,
+            "maxFPSBk": 0
+          },
+          "client_limits": {
+            "extShadowQuality": 0.0
+          },
+          "issues": []
+        },
+        "verified_cast_rows": 26,
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 44953,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 4693,
+          "first_sequence": 4307,
+          "last_sequence": 8999,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 44992730666,
+          "measurement_duration_ns": 45000000000,
+          "average_completed_fps": 104.26666666666667,
+          "p99_gpu_completion_gap_ns": 15733834,
+          "min_draws": 895,
+          "max_draws": 1207
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "2408c087a059ca84e4b26449d3fcd16865daafbdfdea0d8ab1db4be49bb76a92"
+        }
+      },
+      "counters": {
+        "complete_intervals": 44614,
+        "incomplete_or_zero_cycle_intervals": 0,
+        "complete_intervals_by_core_type": {
+          "Performance": 44614
+        },
+        "trace_relative_bounds_ns": [
+          287103250,
+          16755084416
+        ],
+        "complete_interval_duration_ns": 16266214457,
+        "cycles": 61360496389,
+        "cycle_weighted_bandwidth_shares": {
+          "delivery_bandwidth": 0.06936383868750663,
+          "delivery_latency_icache": 0.15229502981877993,
+          "delivery_latency_itlb": 0.003536091693065742,
+          "delivery_latency_other": 0.04238254260257025
+        }
+      },
+      "scheduling": {
+        "recorded_threads": 16,
+        "main_thread_state_ns": {
+          "Running": 16402342840,
+          "Interrupted": 172128556,
+          "Blocked": 150192117,
+          "Runnable": 20599562,
+          "Preempted": 10330701
+        },
+        "main_thread_state_total_ns": 16755593776,
+        "main_thread_running_percent": 97.8917432546856,
+        "main_thread_running_ns_by_core": {
+          "CPU 0 (E Core)": 29001,
+          "CPU 10 (P Core)": 192008120,
+          "CPU 11 (P Core)": 109666577,
+          "CPU 4 (P Core)": 3756730667,
+          "CPU 5 (P Core)": 3727277648,
+          "CPU 6 (P Core)": 3593529902,
+          "CPU 7 (P Core)": 3852668855,
+          "CPU 8 (P Core)": 521619713,
+          "CPU 9 (P Core)": 361704774,
+          "Unknown": 287107583
+        },
+        "other_threads_running_ns": 3041902391
+      }
+    }
+  },
+  "earlier_guest_call_ancestry": {
+    "original_guest_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 41477,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 6338,
+      "first_sequence": 4049,
+      "last_sequence": 10386,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 59998906041,
+      "measurement_duration_ns": 60000000000,
+      "average_completed_fps": 105.61666666666666,
+      "p99_gpu_completion_gap_ns": 12538500,
+      "min_draws": 886,
+      "max_draws": 1176
+    },
+    "joined_intervals": 6336,
+    "translated_weight_ns_per_output": {
+      "unresolved_ancestry": 1050252.9987373736,
+      "frame_preparation": 4378147.411616161,
+      "other_edge_in_verified_outer_callers": 750730.2714646464
+    },
+    "highest_weight_nonpreparation_call_sites": [
+      {
+        "caller": "0x622650",
+        "call_site": "0x6227b8",
+        "weight_ns_per_output": 570357.3232323233
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80bf44",
+        "weight_ns_per_output": 44036.77398989899
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80bf68",
+        "weight_ns_per_output": 36646.14898989899
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c831",
+        "weight_ns_per_output": 22605.429292929293
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c9d0",
+        "weight_ns_per_output": 17729.166666666668
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80cd8c",
+        "weight_ns_per_output": 16248.737373737375
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c87a",
+        "weight_ns_per_output": 9009.31186868687
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c33d",
+        "weight_ns_per_output": 5543.560606060606
+      },
+      {
+        "caller": "0x622650",
+        "call_site": "0x6227bd",
+        "weight_ns_per_output": 4299.715909090909
+      },
+      {
+        "caller": "0x622650",
+        "call_site": "0x6227ca",
+        "weight_ns_per_output": 3946.969696969697
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80cd9c",
+        "weight_ns_per_output": 3264.993686868687
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c10d",
+        "weight_ns_per_output": 3094.381313131313
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80cd2c",
+        "weight_ns_per_output": 2472.3800505050503
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c590",
+        "weight_ns_per_output": 1791.3510101010102
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c987",
+        "weight_ns_per_output": 1654.040404040404
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80cce4",
+        "weight_ns_per_output": 1426.45202020202
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c93d",
+        "weight_ns_per_output": 1300.9785353535353
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c85e",
+        "weight_ns_per_output": 986.2689393939394
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c3df",
+        "weight_ns_per_output": 943.9709595959596
+      },
+      {
+        "caller": "0x80bf10",
+        "call_site": "0x80c7d1",
+        "weight_ns_per_output": 931.5025252525253
+      }
+    ]
+  },
+  "native_helper_tso_availability": {
+    "feature_query_available": true,
+    "set_available": true,
+    "reported_support": true,
+    "enable_result": 5,
+    "restore_result": 46
+  },
+  "illustrative_full_instruction_slot_utilization": {
+    "assumptions": "Same useful instruction work, core clock and sustainable bandwidth",
+    "model_cpu_ns_per_output": 3199425.988514569,
+    "cpu_only_fps": 312.5560658661401
+  }
+}

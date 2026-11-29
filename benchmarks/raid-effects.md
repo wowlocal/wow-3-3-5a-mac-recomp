@@ -4337,3 +4337,35 @@ The paired throughput gains were **1.667** and **0.817 FPS**. The control window
 python3 benchmarks/analyze-native-5k-resolve-copy.py FIRST_COPY_TRACE SECOND_COPY_TRACE --legacy-pid EARLIER_TEST_PID > COPY_REPORT_JSON
 python3 benchmarks/analyze-native-5k-resolve-handoff.py CAPTURE_ROOT FIXTURE_LOGS COPY_REPORT_JSON
 ```
+
+### Partition the native 5K game-thread CPU budget after the copy-free handoff
+
+Use the same signed runtime and the tested renderer with `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1`. Keep the original camera and all 26 cast timing rows at native 5120 × 2880, maximum supported graphics, 4× MSAA and VSync off. Log calling-thread CPU and uptime at swap and keep the original GPU submission log. Attach a 14-second Metal System Trace to the warmed verified client. Export the Time Profiler, Metal GPU intervals and actual command-buffer commits. Separately record CPU Bottlenecks, Instruction Processing Bottlenecks and Instruction Delivery Bottlenecks in independent 16-second CPU Counters traces of the same fixture.
+
+The Metal trace joined **1,453** game-thread intervals to consecutive GPU completions. The calling-thread clock measured **9.77 ms** mean CPU per output. The running-sample sum was also **9.77 ms**. Attribute each main-thread sample once, preferring a translated leaf under the guest VM, then the Map/Unmap bridge, then the draw-submission stack, then the remaining renderer or runtime. Worker-thread samples are outside these totals.
+
+| Main-thread scope | Sampled CPU per output |
+| --- | ---: |
+| Translated guest instructions | 6.73 ms |
+| Native draw submission | 1.61 ms |
+| Other runtime | 0.67 ms |
+| Other renderer | 0.42 ms |
+| Map and Unmap buffer bridge | 0.33 ms |
+
+The hottest individual nontranslated leaves were `DrawState::issue` at **0.162 ms**, `memcmp` under draw submission at **0.147 ms**, and `memmove` under the map bridge at **0.133 ms**. These leaf weights are part of the inclusive categories above. Only **three** CPU p99 intervals had matches in the ordinary group with the same draw split. Treat their paired stack weights as exploratory. The collected FPS and p99 include profiler overhead.
+
+The broad counter trace covered **44,563** cycle-weighted intervals on performance cores. The game thread ran **97.28%** of the sampled time. Recorded efficiency-core running time was **42.9 µs**. Useful work accounted for **32.73%** of sustainable instruction bandwidth, delivery bottlenecks **26.85%**, processing bottlenecks **33.25%**, and discarded work **6.60%**. The remaining fraction is outside the reported categories. [Apple's CPU Bottlenecks metrics](https://developer.apple.com/documentation/xcode/addressing-cpu-bottlenecks)
+
+The detailed processing trace attributed **21.44%** of recorded cycles to critical L1D misses with no micro-ops executing, and **8.59%** to critical L1D misses with concurrent execution. The detailed delivery trace attributed **15.23%** of sustainable instruction bandwidth to instruction-cache miss latency and **0.35%** to iTLB latency. These are independent captures with their respective counter denominators.
+
+An illustrative CPU-only model puts the current useful work at **3.20 ms** per output with full utilization of the same sustainable instruction bandwidth at the same clock. The model holds the instruction workload fixed, excludes GPU constraints and combines the measured CPU interval with the independent useful-slot share. The 2 ms target calls for fewer instructions and less work across the hot preparation and submission paths as well as lower GPU service time.
+
+Use the previously verified native 5K i386 stacks to identify call ancestry beyond preparation. The analyzer assigns preparation only when it sees the validated parent or known call site. It ranks other validated edges under the two observed outer callers and keeps incomplete ancestry separate. The largest other edge was **0x6227b8**, the direct call to **0x621b20**, with about **0.57 ms** of sampled CPU per output. This is the earlier guest capture. The fresh native stack run resolves the host cost partition.
+
+An isolated ARM64 helper checked the compatibility calls already used by the runtime. The OS reported support and returned **5** when the helper requested the thread setting. The runtime memory-order policy stayed the same. [Aligned frame samples, hardware counters and earlier guest ancestry](results/raid-native-5k-cpu-partition.json)
+
+```sh
+python3 benchmarks/analyze-native-5k-cpu-partition.py METAL_CASE --legacy-pid EARLIER_TEST_PID \
+  --counters TOP_DOWN_CASE --processing PROCESSING_CASE --delivery DELIVERY_CASE \
+  --guest-profile EARLIER_GUEST_CASE --i386 ORIGINAL_I386_EXECUTABLE --tso-witness NATIVE_HELPER_RESULT
+```
