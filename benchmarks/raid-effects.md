@@ -3867,3 +3867,31 @@ The worker matched **237** complete original calls covering **8,847** particles 
 The observed inputs fit ranges for the emitter, caller arguments, layout, matrix, color keys, particle order and records, renderer mode word and the game image. The model accounted for **286,936** source bytes across the 237 calls, including **708** distinct input byte addresses in the image. Modeled non-image ranges had a median size of **1,036 bytes** and a maximum of **8,908 bytes** per call. The model uses read records from the original execution. Validation still needs to collect these inputs before the game runs the emitter and verify that the worker meets the original Metal submission deadline.
 
 The captures verified **2,782** consecutive GPU completions across their separate windows, the fixed camera and all 26 casts. The diagnostic runtime passed **812** i386 checks. The game used the original emitter during capture. The isolated replay measures result equivalence. Live FPS requires a separate measurement. [Whole-emitter replay and source coverage](results/raid-native-5k-emitter-replay.json)
+
+### Measure input staging before the original emitter call
+
+Apply `patches/aarchx-m32-raid-emitter-early-inputs.patch` after the whole-emitter capture patch. Build the same ARM64 diagnostic runtime and keep the selected color-only MSAA renderer, native 5120 × 2880, supported quality maxima, 4× MSAA, VSync off and all 26 original cast times. Save the artifact hashes and the `i386.log` with the unit test result.
+
+Set `OCERZ_M32_PARTICLE_EARLY_LOG` to a fresh `early-inputs.bin` for each launch. The probe enters immediately before the original emitter call at `0x8831a9`. It copies a bounded descriptor and its source ranges under the guest mapping guard. The capture covers both checked vertex formats. It declines unsupported storage or sorting state. The probe leaves the original call in place.
+
+For `native-5k-early-verify-1` and `native-5k-early-verify-2`, set `OCERZ_M32_PARTICLE_EARLY_VERIFY=1` and enable the previous emitter plans, complete output packets and instruction memory trace. Use the same instruction scope as the whole-emitter replay under `emitter-early-5k/emit-pcs.bin`. Record two verified 45-second windows. Arm the early, plan and memory logs together for 160 ms at 3, 16 and 29 seconds after readiness. Save the original memory gate indices and the early row ranges with raw uptime brackets in `early-gates.json`.
+
+For `native-5k-early-clock-1` and `native-5k-early-clock-2`, leave verification and the plan, memory and replay logs disabled. Enable only the early and Metal submission logs. Record two verified 45-second windows and arm the early recorder for 320 ms at the same three offsets. In both modes, arm or disarm using the aligned word at byte 8 of the early log. Save the verified process mode to `early-mode.txt` as `1` for comparison or `0` for timing.
+
+The timing brackets the bounded copies, mapping checks and guard acquisition on the game thread. It excludes the JIT bridge, ring publication and worker or GPU synchronization. The analyzer charges a recorded call to the interval between two verified final Metal submissions when the entire interval is within a gate. The original game still draws every emitter. These captures measure staging and its input coverage.
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-early-inputs.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE LOCAL_CASE_FILE --runner AARCHX_SOURCE/tests/unit/bin/test_emitter_replay
+```
+
+The pre-call copies matched all required input bytes in **226 of 228** checked calls. Those 226 snapshots reproduced **10,358** particles and **1,324,176 vertex bytes** on the isolated worker, with identical output and checked architectural state. The deliberate one-byte output change failed the expected comparison. Two calls with emitter flags `0x1004286` read **24 bytes** at `0xf4aa60` from another transform branch. The prototype excludes those incomplete inputs from replay.
+
+| Original game-thread capture | First timing window | Second timing window |
+| --- | ---: | ---: |
+| Fully bracketed outputs | 101 | 96 |
+| Median copy and guard time per output | 128.84 µs | 144.79 µs |
+| P99 copy and guard time per output | 188.95 µs | 213.29 µs |
+| Median copy time per output for calls selecting at least 32 particles | 24.25 µs | 26.17 µs |
+| Share of requested particles in successfully staged calls selecting at least 32 | 54.67% | 53.43% |
+
+The subset threshold matches the earlier recorder's large-emitter sampling boundary. The workload share uses original selected counts and can include particles that the emitter later culls. All four windows verified the native 5K target, the fixed camera and all 26 cast times. The original runtime was restored. Live worker execution, synchronization and performance remain separate measurements. [Pre-call input coverage, exact replay and game-thread timings](results/raid-native-5k-early-inputs.json)

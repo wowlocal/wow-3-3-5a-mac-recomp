@@ -1,0 +1,270 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -26813,6 +26813,8 @@
+                             ENV_ON("OCERZ_M32_FORWARD_SUPERBLOCK");
+     const int particle_plan = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                               getenv("OCERZ_M32_PARTICLE_PLAN_LOG") != NULL;
++    const int particle_early = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
++                               getenv("OCERZ_M32_PARTICLE_EARLY_LOG") != NULL;
+     const int particle_memory = particle_plan && getenv("OCERZ_M32_PARTICLE_MEMORY_PCS") != NULL;
+     const int frame_phase_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                                   frame_phase_probe_path() != NULL;
+@@ -26834,7 +26836,7 @@
+         if (sigsetjmp(db, 0) == 0) {
+             ocerz_jit_decode_recover = &db;
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+-                if (vn && particle_plan && m32_particle_plan_site(vpc))
++                if (vn && ((particle_plan && m32_particle_plan_site(vpc)) || (particle_early && vpc == 0x8831a9)))
+                     break;
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+                            (quad_trace && quad_packet_site(vpc)) ||
+@@ -27776,7 +27778,7 @@
+             emit_particle_memory(&b, insn);
+         if (i == 0 && frame_phase_trace && frame_phase_probe_site(rip))
+             emit_frame_phase_probe(&b, rip);
+-        if (i == 0 && particle_plan && m32_particle_plan_instruction(insn)) {
++        if (i == 0 && (particle_plan || particle_early) && m32_particle_plan_instruction(insn)) {
+             emit_slowcall(&b, insn, exit_sites, &n_exits);
+             blk->n_slow++;
+             g_dep_slow[i] = 1;
+diff --git a/src/m32_particle_plan.c b/src/m32_particle_plan.c
+--- a/src/m32_particle_plan.c
++++ b/src/m32_particle_plan.c
+@@ -16,6 +16,8 @@
+ #include <time.h>
+ #include <unistd.h>
+
++extern void m32_particle_early_capture(OcerzCPU *cpu, uint64_t call_tick, int comparison);
++
+ enum {
+     MAP_RETURN = 0x97c8c3, FILL = 0x97c9fb, ADVANCE = 0x97ca30, UNMAP = 0x97c906,
+     TEXTURE_RETURN = 0x88303b, QUAD_CALL = 0x8831a9, QUAD_RETURN = 0x8831ae,
+@@ -139,6 +141,7 @@
+             .memory_first = atomic_load_explicit(&memory[0], memory_order_relaxed),
+         };
+         save_replay_cpu(&active_replay->before, cpu);
++        m32_particle_early_capture(cpu, row->tick, 1);
+         atomic_store_explicit(&memory[2], (uintptr_t)cpu, memory_order_release);
+         return;
+     }
+@@ -454,12 +457,14 @@
+ {
+     if (!insn->mode32 || !m32_particle_plan_site(insn->rip))
+         return 0;
++    if (insn->rip == QUAD_CALL && getenv("OCERZ_M32_PARTICLE_EARLY_LOG")) return 1;
+     const char *path = getenv("OCERZ_M32_PARTICLE_PLAN_LOG");
+     return path && *path;
+ }
+
+ void m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn)
+ {
++    if (insn->rip == QUAD_CALL) m32_particle_early_capture(cpu, 0, 0);
+     _Atomic uint64_t *memory = NULL;
+     int replay_enabled = 0;
+     if (insn->rip == QUAD_CALL || insn->rip == QUAD_RETURN) {
+diff --git a/src/m32_particle_early.c b/src/m32_particle_early.c
+new file mode 100644
+--- /dev/null
++++ b/src/m32_particle_early.c
+@@ -0,0 +1,200 @@
++/* Diagnostic for staging a complete emitter's inputs before its original call. */
++#include "ocerz/cpu.h"
++#include "ocerz/m32.h"
++#include "ocerz/mem.h"
++
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdatomic.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <time.h>
++#include <unistd.h>
++
++enum {
++    EARLY_RANGES = 288, EARLY_BYTES = 20 * 1024, EARLY_LIMIT = 256,
++    EARLY_COMPARE_SLOTS = 1 << 12, EARLY_CLOCK_SLOTS = 1 << 17,
++    EARLY_UNSUPPORTED = 0, EARLY_READY = 1, EARLY_BUSY = 2, EARLY_UNREADABLE = 3,
++};
++
++typedef struct {
++    _Atomic uint64_t count, armed;
++    uint64_t reserved[6];
++} EarlyLog;
++
++typedef struct {
++    uint64_t sequence, call, begin, end, cpu;
++    uint32_t bytes, ranges, selected, flags, stride, status;
++} EarlyRow;
++
++typedef struct {
++    uint32_t guest, size;
++} EarlyRange;
++
++typedef struct {
++    EarlyRange range[EARLY_RANGES];
++    unsigned char data[EARLY_BYTES];
++} EarlyBytes;
++
++typedef struct {
++    EarlyRow row;
++    EarlyBytes inputs;
++} EarlyCompareRow;
++
++_Static_assert(sizeof(EarlyLog) == 64, "emitter snapshot header");
++_Static_assert(sizeof(EarlyRow) == 64, "emitter timing row");
++_Static_assert(sizeof(EarlyCompareRow) == 22848, "emitter snapshot row");
++
++static pthread_once_t open_once = PTHREAD_ONCE_INIT;
++static EarlyLog *log_buffer;
++static int compare_mode;
++static _Atomic uintptr_t producer;
++static _Thread_local EarlyBytes timing_inputs;
++
++static void open_log(void)
++{
++    const char *path = getenv("OCERZ_M32_PARTICLE_EARLY_LOG");
++    if (!path || !*path) return;
++    compare_mode = getenv("OCERZ_M32_PARTICLE_EARLY_VERIFY") != NULL;
++    size_t rows = compare_mode ? EARLY_COMPARE_SLOTS : EARLY_CLOCK_SLOTS;
++    size_t stride = compare_mode ? sizeof(EarlyCompareRow) : sizeof(EarlyRow);
++    size_t bytes = sizeof(EarlyLog) + rows * stride;
++    int fd = open(path, O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC, 0600);
++    if (fd < 0) return;
++    if (!ftruncate(fd, (off_t)bytes)) {
++        void *memory = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        if (memory != MAP_FAILED) log_buffer = memory;
++    }
++    close(fd);
++}
++
++typedef struct {
++    EarlyRow *row;
++    EarlyBytes *out;
++    uint32_t stack, emitter;
++    uint64_t last_page;
++} EarlyRequest;
++
++static const unsigned char *stage(EarlyRequest *request, uint64_t guest, uint32_t size)
++{
++    EarlyRow *row = request->row;
++    if (!size || guest < 4096 || guest + size > (1ull << 32) ||
++        row->ranges >= EARLY_RANGES || size > EARLY_BYTES - row->bytes)
++        return NULL;
++    for (uint64_t page = guest & ~4095ull; page < guest + size; page += 4096) {
++        if (page == request->last_page) continue;
++        if (!ocerz_addr_readable(page)) {
++            row->status = EARLY_UNREADABLE;
++            return NULL;
++        }
++        request->last_page = page;
++    }
++    unsigned char *destination = request->out->data + row->bytes;
++    memcpy(destination, m32_h((uint32_t)guest), size);
++    request->out->range[row->ranges++] = (EarlyRange){(uint32_t)guest, size};
++    row->bytes += size;
++    return destination;
++}
++
++static uint32_t get_word(const unsigned char *bytes, unsigned int offset)
++{
++    uint32_t v;
++    memcpy(&v, bytes + offset, sizeof v);
++    return v;
++}
++
++static int capture_inputs(void *opaque)
++{
++    static const EarlyRange image_inputs[] = {
++        {0xcf2a30, 20}, {0xcf2a50, 4}, {0xd2f8b8, 4}, {0xd2f8c8, 4},
++        {0xd2f8e4, 4}, {0xd2f8f4, 4}, {0xd2f93c, 4}, {0xd2fad4, 8},
++        {0xd2fbc4, 4}, {0xda3660, 4}, {0xf4aaa0, 64}, {0xf4aae0, 128 * 4},
++        {0xf4ad00, 12}, {0x10b4120, 64}, {0x10b417c, 12},
++    };
++    EarlyRequest *request = opaque;
++    EarlyRow *row = request->row;
++    const unsigned char *args = stage(request, request->stack, 16);
++    if (!args) return 0;
++    uint32_t emitter = get_word(args, 0), layout = get_word(args, 4), matrix = get_word(args, 12);
++    row->selected = get_word(args, 8);
++    if (emitter != request->emitter || !row->selected || row->selected > EARLY_LIMIT) return 0;
++    const unsigned char *state = stage(request, emitter, 0x230);
++    const unsigned char *cursor = stage(request, layout, 36);
++    if (!state || !cursor) return 0;
++    row->flags = get_word(state, 0x134);
++    row->stride = get_word(cursor, 16);
++    if (row->flags & 0x20 || row->selected > get_word(state, 0x50) || get_word(cursor, 32))
++        return 0;
++    uint32_t destination = get_word(cursor, 0), normal = get_word(cursor, 4);
++    uint32_t color = get_word(cursor, 8), uv = get_word(cursor, 12);
++    if (destination < 4096 || destination > UINT32_MAX - EARLY_LIMIT * 4 * 36 ||
++        row->stride != get_word(cursor, 24) || row->stride != get_word(cursor, 28) ||
++        uv != color + 4)
++        return 0;
++    const uint32_t normal_stride = get_word(cursor, 20);
++    const int compact = row->stride == 24 && !normal_stride && color == destination + 12;
++    const int with_normals = row->stride == 36 && normal_stride == 36 &&
++                             normal == destination + 12 && color == destination + 24;
++    if ((!compact && !with_normals) || !stage(request, matrix, 64)) return 0;
++    if (compact && !stage(request, normal, 12)) return 0;
++
++    uint32_t colors = get_word(state, 0x11c);
++    if (colors && !stage(request, colors, 0x58)) return 0;
++    uint32_t order = get_word(state, 0x54);
++    const unsigned char *indices = stage(request, order, row->selected * 4);
++    if (!indices) return 0;
++    const int wide = get_word(state, 0x98) != 0;
++    uint32_t particles = get_word(state, wide ? 0x44 : 0x34);
++    if (particles < 4096) return 0;
++    unsigned record_size = wide ? 64 : 32;
++    for (unsigned at = 0; at < row->selected;) {
++        uint32_t index = get_word(indices, at * 4);
++        if (index >= (1u << 20)) return 0;
++        unsigned run = 1;
++        while (at + run < row->selected && get_word(indices, (at + run) * 4) == index + run)
++            run++;
++        if (!stage(request, (uint64_t)particles + (uint64_t)index * record_size, run * record_size))
++            return 0;
++        at += run;
++    }
++
++    const unsigned char *link_bytes = stage(request, 0x112106c, 4);
++    if (!link_bytes) return 0;
++    const unsigned char *device = stage(request, get_word(link_bytes, 0), 4);
++    if (!device || !stage(request, (uint64_t)get_word(device, 0) + 0x228, 4)) return 0;
++    for (unsigned i = 0; i < sizeof image_inputs / sizeof *image_inputs; i++)
++        if (!stage(request, image_inputs[i].guest, image_inputs[i].size))
++            return 0;
++    return 1;
++}
++
++void m32_particle_early_capture(OcerzCPU *cpu, uint64_t call_tick, int comparison)
++{
++    pthread_once(&open_once, open_log);
++    if (!log_buffer || compare_mode != comparison ||
++        !atomic_load_explicit(&log_buffer->armed, memory_order_relaxed))
++        return;
++    uintptr_t owner = atomic_load_explicit(&producer, memory_order_acquire);
++    if (!owner) {
++        atomic_compare_exchange_strong(&producer, &owner, (uintptr_t)cpu);
++        owner = atomic_load_explicit(&producer, memory_order_acquire);
++    }
++    if (owner != (uintptr_t)cpu) return;
++    uint64_t index = atomic_load_explicit(&log_buffer->count, memory_order_relaxed);
++    size_t row_size = comparison ? sizeof(EarlyCompareRow) : sizeof(EarlyRow);
++    if (index >= (comparison ? EARLY_COMPARE_SLOTS : EARLY_CLOCK_SLOTS)) return;
++    EarlyRow *row = (void *)((unsigned char *)(log_buffer + 1) + row_size * index);
++    EarlyBytes *bytes = comparison ? &((EarlyCompareRow *)row)->inputs : &timing_inputs;
++    *row = (EarlyRow){.sequence = index + 1, .call = call_tick, .cpu = owner};
++    EarlyRequest request = {
++        .row = row, .out = bytes, .stack = cpu->gpr[OCERZ_RSP], .emitter = cpu->gpr[OCERZ_RSI],
++    };
++    row->begin = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++    int captured = ocerz_mem_try_snapshot(capture_inputs, &request);
++    row->end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++    if (captured == 1) row->status = EARLY_READY;
++    else if (captured < 0) row->status = EARLY_BUSY;
++    atomic_store_explicit(&log_buffer->count, index + 1, memory_order_release);
++}

@@ -251,6 +251,20 @@ def check_source_layouts(samples):
     }
 
 
+def write_replay_file(guest, samples, output):
+    code_base, code = original_text(guest)
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_CLOEXEC, 0o600)
+    with os.fdopen(fd, "wb") as log:
+        log.write(struct.pack("<4sIII", b"WER2", code_base, len(code), len(samples)))
+        log.write(code)
+        for sample, spans in samples:
+            log.write(sample)
+            log.write(struct.pack("<I", len(spans)))
+            for address, data in spans:
+                log.write(struct.pack("<II", address, len(data)))
+                log.write(data)
+
+
 def export(root, guest, output):
     baseline = load(HERE / "results/raid-native-5k-max-baseline.json")
     reference = load(HERE / "results/raid-native-5k-guest-profile.json")
@@ -282,30 +296,18 @@ def export(root, guest, output):
         runs.append({"case": case.name, "counts": counts, "rejected": rejections, "sources": sizes,
                      "vertex_formats": formats, "emitter_flags": flags, "verified_gpu_window": window,
                      "cast_rows": verified["verified_cast_rows"]})
-    code_base, code = original_text(guest)
-    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_CLOEXEC, 0o600)
-    with os.fdopen(fd, "wb") as log:
-        log.write(struct.pack("<4sIII", b"WER2", code_base, len(code), len(samples)))
-        log.write(code)
-        for sample, spans in samples:
-            log.write(sample)
-            log.write(struct.pack("<I", len(spans)))
-            for address, data in spans:
-                log.write(struct.pack("<II", address, len(data)))
-                log.write(data)
+    write_replay_file(guest, samples, output)
     return {"captures": runs, "guest_image_sha256": sha(guest), "emitter_scope": closures, "artifact_sha256": artifacts,
             "restored_reference_runtime": restored, "replay_file_sha256": sha(output),
             "exported_complete_emitters": len(samples), "general_i386_checks_passed": 812,
             "observed_source_layout_model": check_source_layouts(samples)}
 
 
-def check_runner(report, runner, cases):
+def check_runner(runner, cases, expected_calls, expected_particles, expected_bytes):
     command = [str(runner.resolve()), str(cases)]
     result = subprocess.run(command, check=True, capture_output=True, text=True)
     replay = json.loads(result.stdout)
-    expected_particles = sum(shape["particles"] for run in report["captures"] for shape in run["vertex_formats"].values())
-    expected_bytes = sum(run["counts"]["vertex_bytes"] for run in report["captures"])
-    if (replay["emitter_calls"] != report["exported_complete_emitters"] or replay["particles"] != expected_particles
+    if (replay["emitter_calls"] != expected_calls or replay["particles"] != expected_particles
             or replay["vertex_bytes"] != expected_bytes or replay["output_mismatches"] or replay["cpu_state_mismatches"]
             or any(replay["state_fields"])):
         raise ValueError("The worker did not verify the complete captured result")
@@ -351,6 +353,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     report = export(args.capture_root, args.i386_executable, args.output)
     if args.runner:
-        report["isolated_worker"] = check_runner(report, args.runner, args.output)
+        particles = sum(shape["particles"] for run in report["captures"] for shape in run["vertex_formats"].values())
+        vertex_bytes = sum(run["counts"]["vertex_bytes"] for run in report["captures"])
+        report["isolated_worker"] = check_runner(
+            args.runner, args.output, report["exported_complete_emitters"], particles, vertex_bytes,
+        )
         report["negative_comparison"] = check_changed_vertex(args.runner, args.output, report["exported_complete_emitters"])
     print(json.dumps(report, indent=2))

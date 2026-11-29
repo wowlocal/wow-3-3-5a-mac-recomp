@@ -1,0 +1,360 @@
+{
+  "guest_image_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "28cd76cf213525dd49dea67a1eaa4420e3629962305fa69b71ece66b36289078",
+    "runtime_signed_sha256": "7d957341f51409bbf276f771a8e86e752b42a9cfa250806d444f3482351d26fd",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "i386_checks_passed": 812,
+  "validation_captures": [
+    {
+      "case": "native-5k-early-verify-1",
+      "gpu_window": {
+        "stream": 1,
+        "pid": 57208,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 1417,
+        "first_sequence": 2444,
+        "last_sequence": 3860,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44977620000,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 31.466666666666665,
+        "p99_gpu_completion_gap_ns": 51391375,
+        "min_draws": 861,
+        "max_draws": 1196
+      },
+      "cast_rows": 26,
+      "counts": {
+        "reference_calls": 115,
+        "reference_bytes_for_ready_copies": 158660,
+        "replays_from_exact_early_copies": 115,
+        "reference_bytes_matched": 158660,
+        "ready_bytes_from_early_copy": 365220,
+        "particles": 5323,
+        "vertex_bytes": 698256
+      },
+      "rejected": [],
+      "discrepancies": [],
+      "uncovered_game_image_ranges": []
+    },
+    {
+      "case": "native-5k-early-verify-2",
+      "gpu_window": {
+        "stream": 1,
+        "pid": 16861,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 1402,
+        "first_sequence": 2531,
+        "last_sequence": 3932,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44994897625,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 31.133333333333333,
+        "p99_gpu_completion_gap_ns": 52715250,
+        "min_draws": 877,
+        "max_draws": 1199
+      },
+      "cast_rows": 26,
+      "counts": {
+        "reference_calls": 113,
+        "reference_bytes_for_ready_copies": 152064,
+        "replays_from_exact_early_copies": 111,
+        "reference_bytes_matched": 151128,
+        "ready_bytes_from_early_copy": 349068,
+        "particles": 5035,
+        "vertex_bytes": 625920,
+        "ready_snapshots_with_input_discrepancies": 2
+      },
+      "rejected": [],
+      "discrepancies": [
+        {
+          "kind": "missing_bytes",
+          "flags": "0x1004286",
+          "count": 48
+        }
+      ],
+      "uncovered_game_image_ranges": [
+        {
+          "address": "0xf4aa60",
+          "bytes": 24
+        }
+      ]
+    }
+  ],
+  "timing_captures": [
+    {
+      "case": "native-5k-early-clock-1",
+      "gpu_window": {
+        "stream": 1,
+        "pid": 75901,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4660,
+        "first_sequence": 3958,
+        "last_sequence": 8617,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44994644625,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 103.53333333333333,
+        "p99_gpu_completion_gap_ns": 12803625,
+        "min_draws": 887,
+        "max_draws": 1212
+      },
+      "cast_rows": 26,
+      "complete_metal_output_intervals": 101,
+      "charged_calls_by_status": {
+        "unsupported": 234,
+        "ready": 27315
+      },
+      "copy_and_guard_ns_per_call": {
+        "unsupported": {
+          "mean": 212.9188034188034,
+          "median": 42.0,
+          "p99": 1291
+        },
+        "ready": {
+          "mean": 482.2952590151931,
+          "median": 375,
+          "p99": 2458
+        }
+      },
+      "successful_copy_by_selected_particle_count": {
+        "1\u20137": {
+          "calls": 19634,
+          "ns_per_call": {
+            "mean": 381.0979932769685,
+            "median": 375.0,
+            "p99": 834
+          }
+        },
+        "8\u201331": {
+          "calls": 5646,
+          "ns_per_call": {
+            "mean": 497.65373715905065,
+            "median": 458.0,
+            "p99": 1208
+          }
+        },
+        "32\u2013127": {
+          "calls": 1391,
+          "ns_per_call": {
+            "mean": 1046.5154565061107,
+            "median": 834,
+            "p99": 3458
+          }
+        },
+        "128\u2013256": {
+          "calls": 644,
+          "ns_per_call": {
+            "mean": 2214.2251552795033,
+            "median": 2042.0,
+            "p99": 4625
+          }
+        }
+      },
+      "copy_and_guard_ns_per_output_including_fallbacks": {
+        "mean": 130927.900990099,
+        "median": 128840,
+        "p99": 188952
+      },
+      "emitter_calls_per_output": {
+        "mean": 272.76237623762376,
+        "median": 267,
+        "p99": 406
+      },
+      "successful_copy_ns_per_output": {
+        "mean": 130434.60396039604,
+        "median": 128129,
+        "p99": 188660
+      },
+      "successful_copies_per_output": {
+        "mean": 270.44554455445547,
+        "median": 265,
+        "p99": 399
+      },
+      "copied_calls_with_at_least_32_selected": {
+        "share_of_selected_particles_among_successful_copies": 0.546682050642385,
+        "copy_ns_per_output": {
+          "mean": 28531.326732673268,
+          "median": 24251,
+          "p99": 56044
+        },
+        "copies_per_output": {
+          "mean": 20.14851485148515,
+          "median": 15,
+          "p99": 40
+        }
+      },
+      "ready_selected_particles_per_call": {
+        "mean": 12.914076514735493,
+        "median": 6,
+        "p99": 178
+      },
+      "ready_copy_bytes_per_call": {
+        "mean": 1976.4002196595277,
+        "median": 1728,
+        "p99": 7908
+      },
+      "ready_copy_ranges_per_call": {
+        "mean": 36.13088046860699,
+        "median": 30,
+        "p99": 198
+      }
+    },
+    {
+      "case": "native-5k-early-clock-2",
+      "gpu_window": {
+        "stream": 1,
+        "pid": 34982,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4672,
+        "first_sequence": 4046,
+        "last_sequence": 8717,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44993800250,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 103.8,
+        "p99_gpu_completion_gap_ns": 12877291,
+        "min_draws": 889,
+        "max_draws": 1199
+      },
+      "cast_rows": 26,
+      "complete_metal_output_intervals": 96,
+      "charged_calls_by_status": {
+        "ready": 28945,
+        "unsupported": 477
+      },
+      "copy_and_guard_ns_per_call": {
+        "ready": {
+          "mean": 470.9131801692866,
+          "median": 375,
+          "p99": 2083
+        },
+        "unsupported": {
+          "mean": 127.87002096436059,
+          "median": 42,
+          "p99": 959
+        }
+      },
+      "successful_copy_by_selected_particle_count": {
+        "1\u20137": {
+          "calls": 19943,
+          "ns_per_call": {
+            "mean": 383.5161710875997,
+            "median": 375,
+            "p99": 833
+          }
+        },
+        "8\u201331": {
+          "calls": 6644,
+          "ns_per_call": {
+            "mean": 484.8308248043347,
+            "median": 458.0,
+            "p99": 1125
+          }
+        },
+        "32\u2013127": {
+          "calls": 1653,
+          "ns_per_call": {
+            "mean": 834.9001814882033,
+            "median": 750,
+            "p99": 2083
+          }
+        },
+        "128\u2013256": {
+          "calls": 705,
+          "ns_per_call": {
+            "mean": 1958.6,
+            "median": 1875,
+            "p99": 4625
+          }
+        }
+      },
+      "copy_and_guard_ns_per_output_including_fallbacks": {
+        "mean": 142620.58333333334,
+        "median": 144788.5,
+        "p99": 213290
+      },
+      "emitter_calls_per_output": {
+        "mean": 306.4791666666667,
+        "median": 307.5,
+        "p99": 401
+      },
+      "successful_copy_ns_per_output": {
+        "mean": 141985.22916666666,
+        "median": 144370.0,
+        "p99": 213165
+      },
+      "successful_copies_per_output": {
+        "mean": 301.5104166666667,
+        "median": 304.5,
+        "p99": 399
+      },
+      "copied_calls_with_at_least_32_selected": {
+        "share_of_selected_particles_among_successful_copies": 0.5343091978953705,
+        "copy_ns_per_output": {
+          "mean": 28759.40625,
+          "median": 26165.0,
+          "p99": 67538
+        },
+        "copies_per_output": {
+          "mean": 24.5625,
+          "median": 30.0,
+          "p99": 55
+        }
+      },
+      "ready_selected_particles_per_call": {
+        "mean": 13.316151321471757,
+        "median": 6,
+        "p99": 188
+      },
+      "ready_copy_bytes_per_call": {
+        "mean": 1990.5123510105373,
+        "median": 1728,
+        "p99": 8280
+      },
+      "ready_copy_ranges_per_call": {
+        "mean": 36.42767317325963,
+        "median": 31,
+        "p99": 207
+      }
+    }
+  ],
+  "isolated_worker": {
+    "emitter_calls": 226,
+    "particles": 10358,
+    "vertex_bytes": 1324176,
+    "output_mismatches": 0,
+    "cpu_state_mismatches": 0,
+    "state_fields": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "negative_comparison": {
+    "sample": 1,
+    "changed_output_bytes": 1,
+    "detected_output_mismatches": 1
+  },
+  "early_replay_file_sha256": "f158c3965972989ee79aa50428e5d489833ed84438e39eb64d3f9108bdeeaf35"
+}
