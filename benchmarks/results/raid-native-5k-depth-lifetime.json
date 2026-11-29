@@ -1,0 +1,121 @@
+{
+  "viewport": [
+    5120,
+    2880
+  ],
+  "msaa": 4,
+  "frames": [
+    {
+      "sequence": 6809,
+      "archive_export_mismatch": 0,
+      "pixel_diff": [
+        0,
+        0
+      ],
+      "sample_diff": [
+        0,
+        0
+      ]
+    },
+    {
+      "sequence": 6810,
+      "archive_export_mismatch": 0,
+      "pixel_diff": [
+        0,
+        0
+      ],
+      "sample_diff": [
+        0,
+        0
+      ]
+    },
+    {
+      "sequence": 6811,
+      "archive_export_mismatch": 0,
+      "pixel_diff": [
+        0,
+        0
+      ],
+      "sample_diff": [
+        0,
+        0
+      ]
+    },
+    {
+      "sequence": 6812,
+      "archive_export_mismatch": 0,
+      "pixel_diff": [
+        0,
+        0
+      ],
+      "sample_diff": [
+        0,
+        0
+      ]
+    }
+  ],
+  "private_depth_allocated_bytes": 303300608,
+  "memoryless_allocated_bytes": 0,
+  "stage_timing": {
+    "discard_private_depth_after_last_use": {
+      "vertex": {
+        "median_ms": [
+          0.1275625,
+          0.114625
+        ],
+        "p99_ms": [
+          1.366916,
+          2.151542
+        ],
+        "median_paired_delta_ms": -0.019906499999999994,
+        "median_control_repeat_ms": 0.03564649999999999,
+        "faster_pairs": 25
+      },
+      "fragment": {
+        "median_ms": [
+          2.3631045,
+          2.3440000000000003
+        ],
+        "p99_ms": [
+          9.280541,
+          9.460792
+        ],
+        "median_paired_delta_ms": -0.018093749999999797,
+        "median_control_repeat_ms": 0.10510400000000009,
+        "faster_pairs": 27
+      }
+    },
+    "use_tile_local_depth": {
+      "vertex": {
+        "median_ms": [
+          0.1188125,
+          0.11737500000000001
+        ],
+        "p99_ms": [
+          2.304334,
+          2.787125
+        ],
+        "median_paired_delta_ms": -0.0005727500000000038,
+        "median_control_repeat_ms": 0.035208,
+        "faster_pairs": 24
+      },
+      "fragment": {
+        "median_ms": [
+          2.3434584999999997,
+          2.3437505
+        ],
+        "p99_ms": [
+          9.219458,
+          9.194167
+        ],
+        "median_paired_delta_ms": 0.004271000000000136,
+        "median_control_repeat_ms": 0.26354199999999994,
+        "faster_pairs": 23
+      }
+    }
+  },
+  "isolation": {
+    "legacy_paused": true,
+    "legacy_completed_frames_during_launch": 0
+  }
+}

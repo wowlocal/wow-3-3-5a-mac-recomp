@@ -4152,3 +4152,33 @@ python3 benchmarks/analyze-native-5k-terrain-cache.py TRACE_DIRECTORY UNPROFILED
 ```
 
 For the traced run, set `TERRAIN_CACHE_TRACE_DIR` to a fresh directory. After the probe creates `ready`, attach the Metal System Trace recorder to the probe PID, then create `go`. Export the `metal-gpu-intervals` and `metal-application-encoders-list` tables. Preserve `encoders.xml`, `gpu-intervals.xml`, `replay.json` and the process isolation witness with the trace.
+
+### Join actual Metal commits to the native 5K raid tail
+
+Run the original signed runtime and selected color-only MSAA renderer first for an unprofiled 60-second control. Retain native 5120 × 2880, 4× MSAA, maximum supported quality, VSync off, the saved camera, and the 26 original cast rows. This control verified **6,446** distinct GPU-completed renders, **107.42 FPS** and **12.44 ms p99**. The earlier trial was paused and then resumed. The real raid control uses the original pipeline and the same submission budget.
+
+In separate diagnostic launches, enable the renderer submission log and record Metal System Trace for six and eighteen seconds inside verified 55-second runs. Export `metal-gpu-intervals`, `metal-application-command-buffer-submissions` and `time-profile` as `gpu-intervals.xml`, `gpu-commits.xml` and `gpu-stacks.xml`. Include the original attach PID and clock bounds in `trace-witness.json`. The commit event's interval ends at Metal submission. The analyzer verifies ordering and matches each draw-bearing buffer's hardware start and end to the renderer log. It uses complete adjacent gaps and records the longest contiguous band separately. Incomplete trace rows remain outside the diagnostic attribution.
+
+The two GPU traces matched **649** and **1,866** complete adjacent gaps. The longer trace aligned completion timestamps within **42 ns**. Of the **19** gaps at or above its p99, **10** had the largest relative increase in the final Metal commit interval, **eight** in the change of final GPU span and **one** in the change of queue delay. Median time when the client GPU had no active work or observed pending render commitment rose from **1.51 to 3.30 ms**. In the **18** tail gaps with matching draw splits, final-buffer fragment activity changed by a median **−0.009 ms**, while WindowServer activity overlapping that buffer's hardware span increased **2.06 ms**. Identical draw counts allow this timing comparison and do not establish identical fragment coverage or a scheduler cause. The short combined thread and Metal export retained **34** complete gaps and supplies a limited independent clock check.
+
+Join the exact renderer swap clocks to a separately cloned guest-profile runtime at the same graphics settings and with the original swap path. The guest launch verified **6,338** GPU completions at **105.62 FPS** and **12.54 ms p99**. The analyzer paired **6,336** consecutive game-thread intervals and uses the original image's unwind ranges for stack attribution. In the slowest CPU-tail intervals with equal draw splits, calling-thread wall time rose by **2.99 ms** and calling-thread CPU time rose by **0.86 ms**, both paired medians. Among the **64** slowest GPU-completion gaps with equal draw splits, median paired CPU time changed by **−0.009 ms**. The recorded final GPU span component increased **3.68 ms**.
+
+The game thread averaged **9.26 ms** of CPU time, and the eighteen-second trace averaged **7.99 ms** of client GPU activity per matched gap. As separate fixed-workload estimates, removing all GPU work leaves about **108 FPS**, and removing all CPU work leaves about **125 FPS**. The profiled frame-preparation tree has **4.37 ms** of translated sample weight per interval. Direct guest-state accesses and control transfers in that tree account for **0.963 ms** together. Treating all that sampled weight as removable would yield an illustrative CPU limit near **121 FPS**. Those instructions include work required by the original program, and their sampled weight provides a generous budget. [Verified control, committed work, hardware activity and guest-tail attribution](results/raid-native-5k-live-tail-attribution.json)
+
+```sh
+python3 benchmarks/analyze-native-5k-commit-gaps.py GPU_TRACE_CASE --legacy-pid EARLIER_PID
+python3 benchmarks/analyze-native-5k-commit-gaps.py JOINT_CASE --trace-label joint --legacy-pid EARLIER_PID
+python3 benchmarks/analyze-native-5k-guest-tail.py GUEST_PROFILE_CASE ORIGINAL_I386_IMAGE
+```
+
+### Compare persistent and tile-local depth storage in the native terrain pass
+
+Run the original four-frame terrain replay in depth-lifetime mode. Keep the original 4× depth test and the full native 5120 × 2880 color path. Compare private depth/stencil with store actions against the same private attachments discarded after the pass. Then compare the private-discard policy against memoryless depth/stencil with the same discard actions. The isolated terrain replay ends at the last use of these depth/stencil attachments. [Metal storage modes](https://developer.apple.com/documentation/metal/choosing-a-resource-storage-mode-for-apple-gpus)
+
+Both alternatives matched the original full-resolution resolved color and every MSAA color sample across all four frames. The private depth/stencil reported **303,300,608 allocated bytes**. The memoryless resource reported **zero backing allocation bytes**. Each pair of policies completed **48** alternating four-pass packets. Discarding the stored private attachments changed the fragment stage by **−0.018 ms** at the paired median with **0.105 ms** median control spread. Memoryless depth changed it by **+0.004 ms** versus private discard, with **0.264 ms** median control spread. These timing results cover the original terrain prefix with a known last use of depth. The original storage policy remains the live raid reference. [Exact native color samples and depth-lifetime timings](results/raid-native-5k-depth-lifetime.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-native-terrain-cache.mm -o TERRAIN_PROBE
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --depth-lifetime > DEPTH_REPLAY_JSON
+python3 benchmarks/analyze-native-5k-depth-lifetime.py DEPTH_REPLAY_JSON
+```

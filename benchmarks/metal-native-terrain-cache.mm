@@ -133,6 +133,14 @@ kernel void diff_samples(texture2d_ms<float> before [[texture(0)]], texture2d_ms
     }
     different[pixel.y * before.get_width() + pixel.x] = uchar2(color,depth);
 }
+kernel void diff_colors(texture2d_ms<float> before [[texture(0)]], texture2d_ms<float> after [[texture(1)]],
+                       device uchar2* different [[buffer(0)]], uint2 pixel [[thread_position_in_grid]]) {
+    if (pixel.x >= before.get_width() || pixel.y >= before.get_height()) return;
+    uint count = 0;
+    for (uint sample = 0; sample < 4; ++sample)
+        count += any(before.read(pixel, sample) != after.read(pixel, sample));
+    different[pixel.y * before.get_width() + pixel.x] = uchar2(count, 0);
+}
 )MSL";
 
 static std::vector<uint8_t> readColor(id<MTLTexture> color) {
@@ -163,8 +171,13 @@ static Difference compare(const std::vector<uint8_t>& rendered, NSData* referenc
 
 int main(int argc, char** argv) {
     @autoreleasepool {
-        const bool checkOnly = argc == 4 && std::strcmp(argv[3], "--check-only") == 0;
-        if (argc != (checkOnly ? 4 : 3)) fail("usage: metal-native-terrain-cache MANIFEST OUTPUT_DIRECTORY [--check-only]");
+        bool checkOnly = false, depthLifetime = false;
+        for (int i = 3; i < argc; ++i) {
+            if (std::strcmp(argv[i], "--check-only") == 0) checkOnly = true;
+            else if (std::strcmp(argv[i], "--depth-lifetime") == 0) depthLifetime = true;
+            else fail("Unrecognized native terrain probe argument");
+        }
+        if (argc < 3) fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime]");
         NSError* error = nil;
         NSDictionary* manifest = [NSJSONSerialization JSONObjectWithData:readFile([NSString stringWithUTF8String:argv[1]])
                                                                  options:0 error:&error];
@@ -213,21 +226,29 @@ int main(int argc, char** argv) {
                                     MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
         auto baselineSamples = target(device, MTLPixelFormatRGBA8Unorm, Samples, MTLStorageModePrivate,
                                       MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        auto cacheBlend = target(device, MTLPixelFormatRGBA32Float, 1, MTLStorageModePrivate,
-                                 MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        auto cacheKeys = target(device, MTLPixelFormatRG32Uint, 1, MTLStorageModePrivate,
+        id<MTLTexture> transientDepth = nil, cacheBlend = nil, cacheKeys = nil, cacheDepth = nil;
+        if (depthLifetime) {
+            transientDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModeMemoryless,
+                                    MTLTextureUsageRenderTarget);
+        } else {
+            cacheBlend = target(device, MTLPixelFormatRGBA32Float, 1, MTLStorageModePrivate,
                                 MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        auto cacheDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, 1, MTLStorageModePrivate, MTLTextureUsageRenderTarget);
-
+            cacheKeys = target(device, MTLPixelFormatRG32Uint, 1, MTLStorageModePrivate,
+                               MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+            cacheDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, 1, MTLStorageModePrivate,
+                                MTLTextureUsageRenderTarget);
+        }
         const auto render = [&](id<MTLCommandBuffer> commands, const std::vector<Draw>& draws, unsigned mode,
                                 uint32_t policy, bool captureSamples, id<MTLCounterSampleBuffer> counterBuffer = nil,
                                 NSUInteger counterOffset = 0, NSString* label = nil) {
             auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
-            pass.colorAttachments[0].texture = mode == 1 ? cacheBlend :
+            const bool build = !depthLifetime && mode == 1;
+            const bool read = !depthLifetime && mode == 2;
+            pass.colorAttachments[0].texture = build ? cacheBlend :
                                                  mode == 0 && captureSamples ? baselineSamples : multisample;
             pass.colorAttachments[0].loadAction = MTLLoadActionClear;
             pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
-            if (mode == 1) {
+            if (build) {
                 pass.colorAttachments[0].storeAction = MTLStoreActionStore;
                 pass.colorAttachments[1].texture = cacheKeys;
                 pass.colorAttachments[1].loadAction = MTLLoadActionClear;
@@ -238,11 +259,19 @@ int main(int argc, char** argv) {
                 pass.colorAttachments[0].storeAction = captureSamples ? MTLStoreActionStoreAndMultisampleResolve :
                                                                        MTLStoreActionMultisampleResolve;
             }
-            pass.depthAttachment.texture = pass.stencilAttachment.texture = mode == 1 ? cacheDepth :
-                                                                               mode == 0 && captureSamples ? baselineDepth : depth;
+            auto boundDepth = depth;
+            if (depthLifetime) {
+                if (mode == 2) boundDepth = transientDepth;
+            } else if (build) {
+                boundDepth = cacheDepth;
+            } else if (mode == 0 && captureSamples) {
+                boundDepth = baselineDepth;
+            }
+            pass.depthAttachment.texture = pass.stencilAttachment.texture = boundDepth;
             pass.depthAttachment.loadAction = pass.stencilAttachment.loadAction = MTLLoadActionClear;
-            pass.depthAttachment.storeAction = captureSamples ? MTLStoreActionStore : MTLStoreActionDontCare;
-            pass.stencilAttachment.storeAction = MTLStoreActionDontCare;
+            const bool storeDepth = depthLifetime ? mode == 0 : captureSamples;
+            pass.depthAttachment.storeAction = storeDepth ? MTLStoreActionStore : MTLStoreActionDontCare;
+            pass.stencilAttachment.storeAction = depthLifetime && mode == 0 ? MTLStoreActionStore : MTLStoreActionDontCare;
             if (counterBuffer) {
                 auto counter = pass.sampleBufferAttachments[0];
                 counter.sampleBuffer = counterBuffer;
@@ -257,18 +286,18 @@ int main(int argc, char** argv) {
             [encoder setDepthStencilState:depthState];
             [encoder setFrontFacingWinding:MTLWindingClockwise];
             [encoder setCullMode:MTLCullModeBack];
-            if (mode == 2) {
+            if (read) {
                 [encoder setFragmentTexture:cacheBlend atIndex:5];
                 [encoder setFragmentTexture:cacheKeys atIndex:6];
             }
             for (const auto& draw : draws) {
-                [encoder setRenderPipelineState:draw.pipelines[mode]];
+                [encoder setRenderPipelineState:draw.pipelines[depthLifetime ? 0 : mode]];
                 [encoder setVertexBuffer:draw.vertexUniforms offset:0 atIndex:0];
                 [encoder setVertexBuffer:draw.driver offset:0 atIndex:1];
                 [encoder setVertexBuffer:draw.vertices offset:0 atIndex:20];
                 [encoder setFragmentBuffer:draw.fragmentUniforms offset:0 atIndex:0];
                 [encoder setFragmentBuffer:draw.fixed offset:0 atIndex:2];
-                if (mode) {
+                if (!depthLifetime && mode) {
                     const std::array<uint32_t, 2> options{draw.primitiveBase, policy};
                     [encoder setFragmentBytes:options.data() length:sizeof(options) atIndex:3];
                 }
@@ -294,7 +323,8 @@ int main(int argc, char** argv) {
         auto exportPipeline = [device newComputePipelineStateWithFunction:exportFunction error:&error];
         auto exportBuffer = [device newBufferWithLength:ImageBytes options:MTLResourceStorageModeShared];
         if (!exportPipeline || !exportBuffer) fail("Unable to compare the original debugger sample view", error);
-        auto compareFunction = compile(device,[NSString stringWithUTF8String:debugExport],@"diff_samples");
+        auto compareFunction = compile(device, [NSString stringWithUTF8String:debugExport],
+                                       depthLifetime ? @"diff_colors" : @"diff_samples");
         auto comparePipeline = [device newComputePipelineStateWithFunction:compareFunction error:&error];
         auto mismatchBuffer = [device newBufferWithLength:Width * Height * 2 options:MTLResourceStorageModeShared];
         if (!comparePipeline || !mismatchBuffer) fail("Unable to compare native multisample color and depth", error);
@@ -304,8 +334,10 @@ int main(int argc, char** argv) {
             [encoder setComputePipelineState:comparePipeline];
             [encoder setTexture:baselineSamples atIndex:0];
             [encoder setTexture:multisample atIndex:1];
-            [encoder setTexture:baselineDepth atIndex:2];
-            [encoder setTexture:depth atIndex:3];
+            if (!depthLifetime) {
+                [encoder setTexture:baselineDepth atIndex:2];
+                [encoder setTexture:depth atIndex:3];
+            }
             [encoder setBuffer:mismatchBuffer offset:0 atIndex:0];
             [encoder dispatchThreads:MTLSizeMake(Width,Height,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];
             [encoder endEncoding];
@@ -336,7 +368,8 @@ int main(int argc, char** argv) {
                 draw.program = [row[@"program"] unsignedIntValue];
                 if (!vertexCode[vertex]) vertexCode[vertex] = compile(device, readSource(vertex), @"main0");
                 NSArray<NSString*>* stages = @[@"fragment_sources", @"writer_sources", @"reader_sources"];
-                for (unsigned mode = 0; mode < stages.count; ++mode) {
+                const unsigned programsNeeded = depthLifetime ? 1 : 3;
+                for (unsigned mode = 0; mode < programsNeeded; ++mode) {
                     NSString* key = [NSString stringWithFormat:@"%@-%@-%u", vertex.lastPathComponent, program, mode];
                     auto pipeline = pipelines[key];
                     if (!pipeline) {
@@ -380,7 +413,7 @@ int main(int argc, char** argv) {
                 draws.push_back(draw);
             }
             if (draws.size() != 131) fail("The original terrain prefix is incomplete");
-            if (!counter) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
+            if (!counter && !depthLifetime) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
             renderOne(draws, 0, 0, true);
             const auto colors = readColor(resolved);
             const auto originalImage = readFile(frame[@"resolved_reference"]);
@@ -407,6 +440,22 @@ int main(int argc, char** argv) {
             NSString* file = [output stringByAppendingPathComponent:[NSString stringWithFormat:@"ref-%lu.rgba", sequence]];
             NSData* captured = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(colors.data()) length:colors.size() freeWhenDone:NO];
             if (![captured writeToFile:file options:NSDataWritingAtomic error:&error]) fail("Unable to save exact replay readback",error);
+            if (depthLifetime) {
+                std::array<uint64_t, 2> sampleDiff{};
+                std::array<size_t, 2> pixels{};
+                for (unsigned policy : {1u, 2u}) {
+                    renderOne(draws, policy, 0, true);
+                    pixels[policy - 1] = compare(readColor(resolved), captured).pixels;
+                    sampleDiff[policy - 1] = mismatchedSamples()[0];
+                    if (pixels[policy - 1] || sampleDiff[policy - 1])
+                        fail("Attachment storage changed the original native per-sample color");
+                }
+                std::printf("%s{\"sequence\":%lu,\"archive_export_mismatch\":%zu,\"pixel_diff\":[%zu,%zu],"
+                            "\"sample_diff\":[%llu,%llu]}", counter++ ? "," : "", sequence, comparison.pixels,
+                            pixels[0], pixels[1], sampleDiff[0], sampleDiff[1]);
+                scenes.push_back(std::move(draws));
+                continue;
+            }
             renderOne(draws, 2, 0, true);
             const auto replay = readColor(resolved);
             const Difference optimized = compare(replay,captured);
@@ -437,9 +486,14 @@ int main(int argc, char** argv) {
                         fallbackSamples[1]);
             scenes.push_back(std::move(draws));
         }
-        std::printf("],\"cache_construction_ms\":%.6f,\"hit_pixels\":%zu,\"poisoned_pixels\":%zu,"
-                    "\"optimized_mismatches\":%llu,\"forced_fallback_mismatches\":%llu",
-                    buildMs, hitPixels, poisonedPixels, mismatch, forcedFallbackMismatch);
+        if (depthLifetime) {
+            std::printf("],\"private_depth_allocated_bytes\":%lu,\"memoryless_allocated_bytes\":%lu",
+                        depth.allocatedSize, transientDepth.allocatedSize);
+        } else {
+            std::printf("],\"cache_construction_ms\":%.6f,\"hit_pixels\":%zu,\"poisoned_pixels\":%zu,"
+                        "\"optimized_mismatches\":%llu,\"forced_fallback_mismatches\":%llu",
+                        buildMs, hitPixels, poisonedPixels, mismatch, forcedFallbackMismatch);
+        }
         if (checkOnly) {
             std::printf("}\n");
             return 0;
@@ -456,11 +510,16 @@ int main(int argc, char** argv) {
         description.sampleCount = 16;
         auto counters = [device newCounterSampleBufferWithDescriptor:description error:&error];
         if (!counters) fail("Unable to create native stage counters",error);
-        constexpr std::array<unsigned,4> originalFirst{0,2,2,0}, cacheFirst{2,0,0,2};
+        const auto orderOf = [depthLifetime](unsigned batch) {
+            const unsigned reference = depthLifetime && batch >= 48 ? 1 : 0;
+            const unsigned optimized = depthLifetime ? reference + 1 : 2;
+            return batch % 2 ? std::array<unsigned, 4>{optimized, reference, reference, optimized}
+                             : std::array<unsigned, 4>{reference, optimized, optimized, reference};
+        };
         for (unsigned warm = 0; warm < 12; ++warm) {
             @autoreleasepool {
                 auto commands = [queue commandBuffer];
-                for (unsigned mode : originalFirst) render(commands,scenes[warm%scenes.size()],mode,0,false);
+                for (unsigned mode : orderOf(warm)) render(commands, scenes[warm % scenes.size()], mode, 0, false);
                 [commands commit];
                 [commands waitUntilCompleted];
                 if (commands.status != MTLCommandBufferStatusCompleted) fail("Native paired warmup failed",commands.error);
@@ -478,15 +537,16 @@ int main(int argc, char** argv) {
             if (::access(go.fileSystemRepresentation, F_OK) != 0)
                 fail("The Metal System Trace recorder did not become ready");
         }
-        constexpr unsigned batches = 48;
-        std::array<std::array<std::array<double,2>,4>,batches> stages{};
+        const unsigned batches = depthLifetime ? 96 : 48;
+        std::vector<std::array<std::array<double, 2>, 4>> stages(batches);
         for (unsigned batch = 0; batch < batches; ++batch) {
             @autoreleasepool {
-                const auto& order = batch%2 ? cacheFirst : originalFirst;
+                const auto order = orderOf(batch);
                 const auto& frame = scenes[(batch/2)%scenes.size()];
                 auto commands = [queue commandBuffer];
                 for (unsigned i = 0; i < order.size(); ++i) {
-                    NSString* label = tracePath ? [NSString stringWithFormat:@"terrain-cache %u %u %u",batch,i,order[i]] : nil;
+                    NSString* label = tracePath ? [NSString stringWithFormat:@"%@ %u %u %u", depthLifetime ? @"terrain-depth" : @"terrain-cache",
+                                                                               batch, i, order[i]] : nil;
                     render(commands,frame,order[i],0,false,counters,i*4,label);
                 }
                 MTLTimestamp cpuBefore, gpuBefore, cpuAfter, gpuAfter;
@@ -514,7 +574,7 @@ int main(int argc, char** argv) {
         }
         std::printf(",\"stage_batches_ms\":[");
         for (unsigned batch = 0; batch < batches; ++batch) {
-            const auto& order = batch%2 ? cacheFirst : originalFirst;
+            const auto order = orderOf(batch);
             std::printf("%s[",batch ? "," : "");
             for (unsigned i = 0; i < order.size(); ++i)
                 std::printf("%s[%u,%.6f,%.6f]",i ? "," : "",order[i],stages[batch][i][0],stages[batch][i][1]);

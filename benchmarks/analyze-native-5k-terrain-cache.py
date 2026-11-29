@@ -91,17 +91,17 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def paired(raw, column):
+def paired(raw, column, original=0, trial=2):
     samples = [[], []]
     deltas, spreads = [], []
     rows = raw["stage_batches_ms"]
     if len(rows) != 48:
         raise ValueError("Expected all 48 native timestamp packets")
     for index, packet in enumerate(rows):
-        modes = [0, 2, 2, 0] if index % 2 == 0 else [2, 0, 0, 2]
+        modes = [original, trial, trial, original] if index % 2 == 0 else [trial, original, original, trial]
         if [row[0] for row in packet] != modes:
             raise ValueError("The native timestamp packet was not paired")
-        reference, cache = ([row[column] for row in packet if row[0] == mode] for mode in (0, 2))
+        reference, cache = ([row[column] for row in packet if row[0] == mode] for mode in (original, trial))
         samples[0].extend(reference)
         samples[1].extend(cache)
         deltas.append(median(cache) - median(reference))

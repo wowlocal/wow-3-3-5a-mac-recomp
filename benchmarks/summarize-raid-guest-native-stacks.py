@@ -29,7 +29,7 @@ class Sample(NamedTuple):
     returns: tuple
 
 
-def read_samples(capture):
+def read_timestamped_samples(capture):
     _, start, stop = GUEST["read_stack_window_bounds"](capture)
     first = None
     last = None
@@ -52,10 +52,14 @@ def read_samples(capture):
                 first = timestamp
             last = timestamp
             if start <= timestamp < stop:
-                samples.append(sample)
+                samples.append((timestamp, sample))
     if not samples or first > start or last < stop:
         raise ValueError(f"CPU samples do not cover the GPU measurement in {capture}")
     return samples
+
+
+def read_samples(capture):
+    return [sample for _, sample in read_timestamped_samples(capture)]
 
 
 def guest_instructions(binary, addresses):
