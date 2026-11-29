@@ -4039,3 +4039,12 @@ python3 benchmarks/summarize-raid-native-5k-terrain-primitive.py CAPTURE_ROOT --
 The guarded native probe matched all **58,982,400 bytes** twice with different inputs at 5120 × 2880 and 4× MSAA. Disabling the guard left **120** pixels different along the sliver. An intentionally wrong flag changed the guarded image. Both WineMetalGL modes passed **346** tests and returned the same focused RGBA checksum, including classification, cache reuse and invalidation.
 
 The live diagnostic linked the one-, two- and three-layer shaders. It tied **606,006** classifications to **4,626** verified GPU completions. The median active output received **40,379** per-triangle layer flags. The recorded classifications reused an existing proof for every draw in that window. The full-size readback retained the raid camera, terrain and overlapping spell effects. The same fixture verified its 25 actors and 26 cast timing rows. [Native readbacks and live activation](results/raid-native-5k-terrain-primitive-ab.json)
+
+| 60-second timing arm | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original terrain pipeline | 105.24 | 12.65 ms |
+| Guarded primitive masks | 104.68 | 12.76 ms |
+
+The two enabled windows changed throughput by **+0.77** and **−1.88 FPS**. P99 increased by **0.044** and **0.177 ms**. The original windows differed by **1.45 FPS** and **0.218 ms** p99. All four windows verified **25,195** consecutive GPU completions across their respective launches with the same 5K render target and cast schedule. The native world readbacks retained terrain detail and the active raid effects.
+
+The separate Metal traces matched **665** control and **620** candidate completions within **42 ns**. The median fragment activity was **6.60 ms** in the control and **6.88 ms** with the flags. Median overall client GPU activity was **7.55** and **7.85 ms**. These traces describe one pair outside the timing windows. The repeated timing comparison gives no throughput gain from this candidate. Use the original terrain pipeline as the performance reference. [Paired timing and post-window GPU stage evidence](results/raid-native-5k-terrain-primitive-ab.json)
