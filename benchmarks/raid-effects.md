@@ -3987,3 +3987,10 @@ For timing, use `native-5k-icb-timed-ORDER-MODE` in modes 0, 2, 2 and 0, without
 xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -DWMGL_PROBE_QUEUED_ICB=1 -I RENDERER_SOURCE/src -framework Foundation -framework Metal benchmarks/metal-icb-rebind-probe.mm RENDERER_SOURCE/src/core/metal/queued_render_encoder.mm -o CAPTURE_ROOT/native-icb-5k/renderer-icb-rebind-probe
 python3 benchmarks/summarize-raid-native-5k-icb.py CAPTURE_ROOT --include-timings
 ```
+
+| 60-second timing arm | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original encoding | 104.56 | 12.71 ms |
+| Indirect draw groups | 103.01 | 12.87 ms |
+
+The two indirect runs lost **0.35 FPS** and **2.75 FPS** in paired order. P99 increased by **0.053 ms** and **0.265 ms**. The repeated original controls differed by **0.25 FPS** and **0.005 ms** p99. The four windows verified **24,912** consecutive GPU completions across their launches, the same native graphics settings and all **26** cast rows. Keep the original encoding as the performance reference. [Paired native 5K timing evidence](results/raid-native-5k-icb-ab.json)
