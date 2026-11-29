@@ -1,0 +1,405 @@
+{
+  "build": 12340,
+  "date_utc": "2026-11-29",
+  "order": [
+    "strict_aot",
+    "jit"
+  ],
+  "runtime_sha256": "6177d8c1c36acf4dacb7df6e4798bf57c1a52af92b4200a7383f7aba5ef15a05",
+  "wmgl_sha256": "89b4a032b95b9de1c2205aad24bffb783d349a6c7a4efcb1642c7c3a214f62cb",
+  "artifact": {
+    "format": 3,
+    "native_bytes": 14757620,
+    "sites": 3127630,
+    "images": [
+      {
+        "role": "client",
+        "image": "client",
+        "sha256": "704a1b0d5e8692b2088bb671818593146462455378a9362da4502b1ea1b25d38",
+        "roots": 15047,
+        "instructions": 2911344,
+        "covered_bytes": 11012360,
+        "section_bytes": 12057024,
+        "frontier": 148,
+        "import_stubs": 1089
+      },
+      {
+        "role": "library",
+        "image": "libgcc_s.1.1.dylib",
+        "sha256": "425fee2a2efade32648e9b5372fe23af11d0834a51f999df762d57b4a2c76e33",
+        "roots": 181,
+        "instructions": 21495,
+        "covered_bytes": 69937,
+        "section_bytes": 81318,
+        "frontier": 57,
+        "import_stubs": 18
+      },
+      {
+        "role": "library",
+        "image": "libstdc++.6.dylib",
+        "sha256": "3a8658d3e53216b6ca96f3ee2bd14dd303427e0d884615ea8df3f6d8ebf255c1",
+        "roots": 6900,
+        "instructions": 192419,
+        "covered_bytes": 521108,
+        "section_bytes": 645321,
+        "frontier": 292,
+        "import_stubs": 1265
+      }
+    ],
+    "artifact_sha256": "aad6522e9efd78151753533657ce7d4a57c59668aa119735beaae0ceac32af4a"
+  },
+  "graphics": {
+    "captured": true,
+    "actual": {
+      "weatherDensity": "3",
+      "ffxGlow": "1",
+      "projectedTextures": "1",
+      "groundEffectDist": "140",
+      "extShadowQuality": "0",
+      "gxVSync": "0",
+      "baseMip": "0",
+      "shadowLevel": "0",
+      "maxFPSBk": "0",
+      "shadowLimit": 0,
+      "format": 3,
+      "farclip": "1277",
+      "caps": [
+        1,
+        1,
+        1,
+        1,
+        0,
+        16,
+        1
+      ],
+      "gxDepthBits": "24",
+      "gxColorBits": "24",
+      "maxFPS": "0",
+      "formats": [
+        24,
+        24,
+        1,
+        24,
+        24,
+        2,
+        24,
+        24,
+        4
+      ],
+      "gxResolution": "5120x2880",
+      "environmentDetail": "1.5",
+      "terrainDetail": 1,
+      "terrainDetailBefore": 1,
+      "gxMultisample": "4",
+      "ffxDeath": "1",
+      "particleDensity": "1",
+      "marker": "complete",
+      "specular": "1",
+      "componentTextureLevel": "9",
+      "textureFilteringMode": "5",
+      "groundEffectDensity": "64"
+    },
+    "expected": {
+      "farclip": 1277,
+      "terrainDetail": 1,
+      "shadowLevel": 0,
+      "particleDensity": 1,
+      "environmentDetail": 1.5,
+      "groundEffectDensity": 64,
+      "groundEffectDist": 140,
+      "baseMip": 0,
+      "extShadowQuality": 0.0,
+      "textureFilteringMode": 5,
+      "weatherDensity": 3,
+      "componentTextureLevel": 9,
+      "specular": 1,
+      "ffxGlow": 1,
+      "ffxDeath": 1,
+      "projectedTextures": 1,
+      "gxResolution": "5120x2880",
+      "gxVSync": 0,
+      "gxMultisample": 4,
+      "maxFPS": 0,
+      "maxFPSBk": 0
+    },
+    "client_limits": {
+      "extShadowQuality": 0.0
+    },
+    "issues": []
+  },
+  "strict_aot": {
+    "private_run": "build/astra-raid/private/a6",
+    "prelaunch_utc": "2026-11-29 15:39:35",
+    "before_input_utc": "2026-11-29 15:41:17",
+    "world_online_utc": "2026-11-29T15:43:38.069511+00:00",
+    "fixture_before": [
+      "2026-11-29 15:45:02\t1\t1\t1\t1",
+      "1\t1\t1\t1\t1\t1\t0",
+      "25\t1\t24\t25",
+      "25\t25\t25",
+      "25\t25\t25",
+      "25",
+      "26\t25\t1"
+    ],
+    "fixture_after": [
+      "2026-11-29 15:46:14\t1\t1\t1\t1",
+      "1\t1\t1\t1\t1\t1\t0",
+      "25\t1\t24\t25",
+      "25\t25\t25",
+      "25\t25\t25",
+      "25",
+      "26\t25\t1"
+    ],
+    "scenario": [
+      "525667175831333 verified world frame sha256=69a3f48f9890f923c6eaf22a401d2f83411b298ac3e151eea3e7f57ae4bd3c06",
+      "525739381625500 60-second interval ended",
+      "525777892867958 CPU and GPU frame join complete"
+    ],
+    "combat": {
+      "complete_events": {
+        "SPELL_HEAL": 2565
+      },
+      "fixture_sources": 5,
+      "fixture_recipients": 25,
+      "all_numbered_casters_present": true,
+      "boss_present": true
+    },
+    "witnesses_sha256": {
+      "raid.ppm": "69a3f48f9890f923c6eaf22a401d2f83411b298ac3e151eea3e7f57ae4bd3c06",
+      "raid-after.ppm": "d0684522404ca62aaa2a676040dcc6ecf3e4c8d9ebb484770731b94a79933948",
+      "raid-combat.log": "04fb7e0b774c98ca1ae72da556b3829f67dd5ae52c8958cba59326fc56eab9e5",
+      "raid-scenario.log": "3adc211073c6f1eb310e67364a2aab92dff16cc9f9920a4705437888be399a73",
+      "gpu.ns": "e4ed0e5479f7ab78144f75e676875c9606b8f67822fb6ab78e7e2c4322f40cc2",
+      "cpu.ns": "1578da59d6c118dcc653aa68cd49571fc178573be0c70e8e9449eb1b974eb8f1"
+    },
+    "window": {
+      "pid": 64131,
+      "begin_ns": 525679372296083,
+      "end_ns": 525739379731916
+    },
+    "timing": {
+      "pid": 64131,
+      "surface": 1,
+      "thread": 207445250,
+      "sequence": [
+        935,
+        1068
+      ],
+      "gpu_completions": 134,
+      "intervals": 133,
+      "elapsed_s": 59.665811,
+      "fps": 2.2290822461124344,
+      "thread_cpu_ms": {
+        "median": 369.132625,
+        "p99": 809.018125
+      },
+      "swap_wall_ms": {
+        "median": 399.078458,
+        "p99": 833.328792
+      },
+      "gpu_completion_gap_ms": {
+        "median": 392.89775,
+        "p99": 838.665625
+      },
+      "draws_range": [
+        859,
+        1126
+      ]
+    },
+    "after_window": {
+      "client_steps": 35236874211,
+      "library_steps": 26948974,
+      "abi_traps": 97340166,
+      "runtime_translations": 0,
+      "forbidden_tier_entries": 0,
+      "jit_created": 0,
+      "import_stub_steps": 98381792,
+      "cpuid_calls": 8
+    },
+    "startup": {
+      "first_client_pc": 13829056,
+      "entry_reached": 1,
+      "initializers_returned": 625,
+      "guest_threads": 8
+    }
+  },
+  "jit": {
+    "private_run": "build/astra-raid/private/j1",
+    "prelaunch_utc": "2026-11-29 15:48:06",
+    "before_input_utc": "2026-11-29 15:48:15",
+    "world_online_utc": "2026-11-29T15:48:28.363082+00:00",
+    "fixture_before": [
+      "2026-11-29 15:48:53\t1\t1\t1\t1",
+      "1\t1\t1\t1\t1\t1\t0",
+      "25\t1\t24\t25",
+      "25\t25\t25",
+      "25\t25\t25",
+      "25",
+      "26\t25\t1"
+    ],
+    "fixture_after": [
+      "2026-11-29 15:50:05\t1\t1\t1\t1",
+      "1\t1\t1\t1\t1\t1\t0",
+      "25\t1\t24\t25",
+      "25\t25\t25",
+      "25\t25\t25",
+      "25",
+      "26\t25\t1"
+    ],
+    "scenario": [
+      "525898114669500 verified world frame sha256=436c5ca3727303040a6dbc6f1a63e1609fed37998a9440b67b9fcdef8d32d71b",
+      "525970338994250 60-second interval ended",
+      "525972573983083 CPU and GPU frame join complete"
+    ],
+    "combat": {
+      "complete_events": {
+        "SPELL_HEAL": 2280
+      },
+      "fixture_sources": 5,
+      "fixture_recipients": 25,
+      "all_numbered_casters_present": true,
+      "boss_present": true
+    },
+    "witnesses_sha256": {
+      "raid.ppm": "436c5ca3727303040a6dbc6f1a63e1609fed37998a9440b67b9fcdef8d32d71b",
+      "raid-after.ppm": "6f2a1f4d63de6d4b75a5a963c85de92110f90ee65dcddcd05bf7fa0b3739e2f8",
+      "raid-combat.log": "6ebb5f84107259829fda83f87b8346893f8baef61e9bac955bf60281909de034",
+      "raid-scenario.log": "84d81adc8704e0be87121713f98c2c366f60096082425386e476d07be02377f4",
+      "gpu.ns": "60cb509909c9965c90a7b8f8fddca54df9d83d80e0a4e1cef06c762adf94b221",
+      "cpu.ns": "a941f16ed8da90d4584f39645b4b372979287a5f45873af1cc68221713112aa8"
+    },
+    "window": {
+      "pid": 88420,
+      "begin_ns": 525910330854708,
+      "end_ns": 525970338049750
+    },
+    "timing": {
+      "pid": 88420,
+      "surface": 1,
+      "thread": 207504715,
+      "sequence": [
+        4762,
+        8868
+      ],
+      "gpu_completions": 4107,
+      "intervals": 4106,
+      "elapsed_s": 59.99726025,
+      "fps": 68.43645831311106,
+      "thread_cpu_ms": {
+        "median": 14.5253955,
+        "p99": 16.797291
+      },
+      "swap_wall_ms": {
+        "median": 14.563500000000001,
+        "p99": 16.857125
+      },
+      "gpu_completion_gap_ms": {
+        "median": 14.5594375,
+        "p99": 17.477834
+      },
+      "draws_range": [
+        829,
+        1193
+      ]
+    },
+    "mode_witness": "-native; ocerz_jit_exec_run_at and jit_exec_one on a private process sample before timing"
+  },
+  "previous_stops": [
+    {
+      "run": "a1",
+      "diagnostic": "reason=instruction lacks AOT image=World of Warcraft pc=0x5cc307 unslid=0x5cc307 previous=World of Warcraft+0x5cc305",
+      "fix": "c35ec47",
+      "counters": {
+        "client_steps": 32999222327,
+        "library_steps": 28041442,
+        "abi_traps": 91989470,
+        "runtime_translations": 0,
+        "forbidden_tier_entries": 0,
+        "jit_created": 0,
+        "import_stub_steps": 92951593,
+        "cpuid_calls": 8
+      }
+    },
+    {
+      "run": "a2",
+      "diagnostic": "reason=instruction lacks AOT image=World of Warcraft pc=0x91bbcf unslid=0x91bbcf previous=World of Warcraft+0x91bbcb",
+      "fix": "1051770",
+      "counters": {
+        "client_steps": 21999473491,
+        "library_steps": 24390207,
+        "abi_traps": 74605361,
+        "runtime_translations": 0,
+        "forbidden_tier_entries": 0,
+        "jit_created": 0,
+        "import_stub_steps": 75441435,
+        "cpuid_calls": 8
+      }
+    },
+    {
+      "run": "a3",
+      "diagnostic": "reason=instruction lacks AOT image=World of Warcraft pc=0x1af2e0 unslid=0x1af2e0 previous=World of Warcraft+0x4397a3",
+      "fix": "0f18ae7",
+      "counters": {
+        "client_steps": 21928326796,
+        "library_steps": 24399294,
+        "abi_traps": 74605171,
+        "runtime_translations": 0,
+        "forbidden_tier_entries": 0,
+        "jit_created": 0,
+        "import_stub_steps": 75441721,
+        "cpuid_calls": 8
+      }
+    },
+    {
+      "run": "a4",
+      "diagnostic": "reason=instruction lacks AOT image=World of Warcraft pc=0x702308 unslid=0x702308 previous=World of Warcraft+0x702305",
+      "fix": "9a174ea",
+      "counters": {
+        "client_steps": 22684356456,
+        "library_steps": 24534623,
+        "abi_traps": 75165845,
+        "runtime_translations": 0,
+        "forbidden_tier_entries": 0,
+        "jit_created": 0,
+        "import_stub_steps": 76007427,
+        "cpuid_calls": 8
+      }
+    },
+    {
+      "run": "a5",
+      "diagnostic": "reason=instruction lacks AOT image=World of Warcraft pc=0x977b8e unslid=0x977b8e previous=World of Warcraft+0x977b8b",
+      "fix": "14f5acd",
+      "counters": {
+        "client_steps": 22457225232,
+        "library_steps": 24585407,
+        "abi_traps": 74971537,
+        "runtime_translations": 0,
+        "forbidden_tier_entries": 0,
+        "jit_created": 0,
+        "import_stub_steps": 75817587,
+        "cpuid_calls": 8
+      }
+    }
+  ],
+  "host": {
+    "cpu": "Apple M4 Pro",
+    "macos": "27.2.1"
+  },
+  "offline_rebuild": {
+    "byte_identical": true,
+    "sha256": "aad6522e9efd78151753533657ce7d4a57c59668aa119735beaae0ceac32af4a",
+    "verified_after_both_clients_exited": true
+  },
+  "postflight": {
+    "observed_utc": "2026-11-29 15:51:25",
+    "trial_pids_exited": [
+      64131,
+      88420
+    ],
+    "online_accounts": 0,
+    "online_characters": 0,
+    "matching_positions": 25,
+    "exact_cast_schedules": 25,
+    "exact_boss_animations": 1
+  }
+}
