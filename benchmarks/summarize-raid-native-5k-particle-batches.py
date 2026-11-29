@@ -224,7 +224,7 @@ def capture_gate(layout, phase, gate, storage, ticks, submits, frames, counts, s
     }
 
 
-def read_case(case, baseline, artifacts, observe=None):
+def read_case(case, baseline, artifacts, observe=None, gate_indices=None):
     full = VERIFY(case, baseline, artifacts, "color-only-msaa-mode.txt", 1, 0,
                   measurement_seconds=45, submission_logging=True)
     if (case / "particle-storage-mode.txt").read_text().split() != [
@@ -247,7 +247,9 @@ def read_case(case, baseline, artifacts, observe=None):
                 if (len(gates) != 3 or heads != ((gates[-1]["phase"][1], 0), (gates[-1]["layout"][1], 0))
                         or not storage):
                     raise ValueError("The native particle record did not finish")
-                for gate in gates:
+                for index, gate in enumerate(gates):
+                    if gate_indices is not None and index not in gate_indices:
+                        continue
                     reports.append(capture_gate(layout, phase, gate, storage, ticks, submits, frames,
                                                 counts, sizes, paths, failures, observe))
     if counts["matched_m32_mapping_pairs"] < 50:

@@ -1,0 +1,574 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -2326,7 +2326,7 @@
+ extern int m32_particle_replay_values(void);
+ extern int m32_particle_plan_site(uint64_t pc);
+ extern int m32_particle_plan_instruction(const X86Insn *insn);
+-extern void m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn);
++extern int m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn);
+ static int raid_batch_instruction(const X86Insn *insn);
+ static void raid_batch_prepare(OcerzCPU *cpu);
+ static int jit_exec_one(struct OcerzVM *vm, OcerzCPU *cpu, const X86Insn *insn);
+@@ -2382,8 +2382,8 @@
+         form = (uint64_t)insn->op | (uint64_t)(uint32_t)cpu->gpr[OCERZ_RAX] << 32;
+     cpu->slow_op = form;
+     if (raid_batch_instruction(insn)) raid_batch_prepare(cpu);
+-    if (m32_particle_plan_instruction(insn)) m32_particle_plan_hook(cpu, insn);
+-    int r = ocerz_interp_exec(vm, cpu, insn);
++    int handled = m32_particle_plan_instruction(insn) && m32_particle_plan_hook(cpu, insn);
++    int r = handled ? OCERZ_STEP_OK : ocerz_interp_exec(vm, cpu, insn);
+     cpu->slow_op = prev_op;
+     cpu->rip &= cpu->mode32 ? 0xffffffffull : ~0ull;
+     ocerz_jit_exec_state = prev;
+@@ -26815,6 +26815,8 @@
+                               getenv("OCERZ_M32_PARTICLE_PLAN_LOG") != NULL;
+     const int particle_early = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                                getenv("OCERZ_M32_PARTICLE_EARLY_LOG") != NULL;
++    const int particle_publish = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
++                                  getenv("OCERZ_M32_PARTICLE_PUBLISH") != NULL;
+     const int particle_memory = particle_plan && getenv("OCERZ_M32_PARTICLE_MEMORY_PCS") != NULL;
+     const int frame_phase_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF &&
+                                   frame_phase_probe_path() != NULL;
+@@ -26836,7 +26838,8 @@
+         if (sigsetjmp(db, 0) == 0) {
+             ocerz_jit_decode_recover = &db;
+             for (; vn < JIT_MAX_BLOCK_INSNS; ) {
+-                if (vn && ((particle_plan && m32_particle_plan_site(vpc)) || (particle_early && vpc == 0x8831a9)))
++                if (vn && ((particle_plan && m32_particle_plan_site(vpc)) || (particle_early && vpc == 0x8831a9) ||
++                           (particle_publish && (vpc == 0x8831a9 || vpc == 0x97c9fb))))
+                     break;
+                 if (vn && ((prep_trace && (raid_desc_marker(vpc) || (vpc == RAID_BATCH_ENTRY && raid_batch_enabled()))) ||
+                            (quad_trace && quad_packet_site(vpc)) ||
+@@ -27778,7 +27781,7 @@
+             emit_particle_memory(&b, insn);
+         if (i == 0 && frame_phase_trace && frame_phase_probe_site(rip))
+             emit_frame_phase_probe(&b, rip);
+-        if (i == 0 && (particle_plan || particle_early) && m32_particle_plan_instruction(insn)) {
++        if (i == 0 && (particle_plan || particle_early || particle_publish) && m32_particle_plan_instruction(insn)) {
+             emit_slowcall(&b, insn, exit_sites, &n_exits);
+             blk->n_slow++;
+             g_dep_slow[i] = 1;
+diff --git a/src/m32_gl.c b/src/m32_gl.c
+--- a/src/m32_gl.c
++++ b/src/m32_gl.c
+@@ -35,6 +35,7 @@
+ #include "ocerz/m32.h"
+ #include "ocerz/m32_wmgl.h"
+ #include "ocerz/mem.h"
++#include "m32_particle_shadow.h"
+
+ #define GL_LIB "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL"
+
+@@ -46,6 +47,7 @@
+     uint32_t bufsize, mirror;      /* the buffer's size (0: not known); whether the copy is the buffer's mirror */
+     uint32_t alias;                /* an isolated guest range while a native PBO map is live */
+     int direct;                    /* the last mapping used renderer-owned guest pages */
++    uint64_t particle_generation;  /* whole write-only small vertex storage */
+ } Shadow;
+ static Shadow g_shadows[256];
+ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+@@ -494,6 +496,17 @@
+ }
+
+ /* whole: the mapping is the whole buffer, of size bytes, and the shadow may be (or become) its mirror */
++uint64_t m32_gl_particle_destination(uint32_t guest, uint32_t bytes)
++{
++    Shadow *entry = mapped(0x8892 /* GL_ARRAY_BUFFER */);
++    if (!entry || !entry->host || !entry->direct || !entry->particle_generation || !bytes)
++        return 0;
++    uint32_t first = m32_g(entry->host);
++    if (guest < first || bytes > entry->size || guest - first > entry->size - bytes)
++        return 0;
++    return entry->particle_generation;
++}
++
+ static int map_common(struct OcerzVM *vm, OcerzCPU *cpu, unsigned target, uint32_t buffer, void *group,
+                       uint8_t *host, uint32_t size, int whole, int write_only)
+ {
+@@ -511,6 +524,8 @@
+             entry->flushed = 0;
+             entry->mirror = 0;
+             entry->direct = 1;
++            entry->particle_generation = whole && write_only && target == 0x8892 ?
++                                         m32_wmgl_particle_generation(direct, size) : 0;
+             if (whole)
+                 entry->bufsize = size;
+             particle_storage_event(cpu, 'M', target, entry, direct, whole ? 0 : m32_arg(cpu, 1),
+@@ -531,6 +546,7 @@
+     }
+     /* A successful new driver map proves that any previous mapping ended. */
+     s->direct = 0;
++    s->particle_generation = 0;
+     if (s->alias)
+         release_alias(vm, s);
+     if (alias) {
+diff --git a/src/m32_wmgl.m b/src/m32_wmgl.m
+--- a/src/m32_wmgl.m
++++ b/src/m32_wmgl.m
+@@ -16,6 +16,7 @@
+ #include <unistd.h>
+
+ #include "ocerz/m32_wmgl.h"
++#include "m32_particle_shadow.h"
+ #include "ocerz/m32.h"
+ #include "ocerz/mem.h"
+ #include "winemetalgl/driver.h"
+@@ -106,8 +107,11 @@
+     uint32_t base;
+     uint64_t occupied;
+     uint8_t starts[vertexSlabPages];
++    uint64_t generation[vertexSlabPages];
+ } vertexSlabs[vertexSlabLimit];
+ static unsigned vertexSlabsUsed;
++static int particlePublication;
++static uint64_t vertexGeneration;
+
+ static uint32_t claim_vertex_pages(unsigned pages)
+ {
+@@ -120,6 +124,7 @@
+         const uint64_t mask = ((UINT64_C(1) << pages) - 1) << first;
+         vertexSlabs[i].occupied |= mask;
+         vertexSlabs[i].starts[first] = pages;
++        vertexSlabs[i].generation[first] = ++vertexGeneration;
+         return vertexSlabs[i].base + first * OCERZ_HOST_PAGE_SIZE;
+     }
+     return 0;
+@@ -156,7 +161,7 @@
+     return address ? m32_h(address) : NULL;
+ }
+
+-static int small_vertex_contains_locked(uint64_t guest, size_t size)
++static uint64_t small_vertex_generation_locked(uint64_t guest, size_t size)
+ {
+     const size_t length = vertexSlabPages * OCERZ_HOST_PAGE_SIZE;
+     for (unsigned i = 0; i < vertexSlabsUsed; ++i) {
+@@ -167,7 +172,8 @@
+             const unsigned first = page - delta;
+             const unsigned pages = vertexSlabs[i].starts[first];
+             if (!pages || first + pages <= page) continue;
+-            return size <= (first + pages) * OCERZ_HOST_PAGE_SIZE - offset;
++            return size <= (first + pages) * OCERZ_HOST_PAGE_SIZE - offset ?
++                   vertexSlabs[i].generation[first] : 0;
+         }
+         return 0;
+     }
+@@ -179,7 +185,7 @@
+     if ((uintptr_t)host < ocerz_guest_base || !size) return 0;
+     const uint64_t guest = (uintptr_t)host - ocerz_guest_base;
+     pthread_mutex_lock(&guestBuffersLock);
+-    const int owned = small_vertex_contains_locked(guest, size);
++    const int owned = small_vertex_generation_locked(guest, size) != 0;
+     pthread_mutex_unlock(&guestBuffersLock);
+     return owned;
+ }
+@@ -197,12 +203,34 @@
+         if (pages && size == pages * OCERZ_HOST_PAGE_SIZE) {
+             vertexSlabs[i].occupied &= ~(((UINT64_C(1) << pages) - 1) << first);
+             vertexSlabs[i].starts[first] = 0;
++            vertexSlabs[i].generation[first] = 0;
+         }
+         break;
+     }
+     pthread_mutex_unlock(&guestBuffersLock);
+ }
+
++uint64_t m32_wmgl_particle_generation(uint32_t guest, size_t size)
++{
++    if (!particlePublication) return 0;
++    pthread_mutex_lock(&guestBuffersLock);
++    uint64_t generation = size ? small_vertex_generation_locked(guest, size) : 0;
++    pthread_mutex_unlock(&guestBuffersLock);
++    return generation;
++}
++
++int m32_wmgl_particle_write(uint32_t guest, uint32_t size, uint64_t generation,
++                            const void *bytes, int compare_original)
++{
++    pthread_mutex_lock(&guestBuffersLock);
++    int live = generation && size && small_vertex_generation_locked(guest, size) == generation;
++    void *destination = live ? m32_h(guest) : NULL;
++    if (live && compare_original && memcmp(destination, bytes, size)) live = 0;
++    if (live) memcpy(destination, bytes, size);
++    pthread_mutex_unlock(&guestBuffersLock);
++    return live;
++}
++
+ int m32_wmgl_guest_storage_enabled(void) { return guestBufferStorage || guestUnpackStorage; }
+
+ uint32_t m32_wmgl_guest_buffer(const void *host, size_t size)
+@@ -223,7 +251,7 @@
+             break;
+         }
+     }
+-    if (!found && small_vertex_contains_locked(guest, size))
++    if (!found && small_vertex_generation_locked(guest, size))
+         found = (uint32_t)guest;
+     pthread_mutex_unlock(&guestBuffersLock);
+     return found;
+@@ -336,6 +364,16 @@
+         fprintf(stderr, "ocerz: trial WineMetalGL guest buffer storage (vertex=%d, unpack=%d)\n",
+                 guestBufferStorage, guestUnpackStorage);
+     }
++    if (getenv("OCERZ_M32_PARTICLE_PUBLISH")) {
++        void (*set_ready)(void (*)(const void *)) =
++            (__typeof__(set_ready))dlsym(handle, "wmgl_set_particle_ready_callback");
++        if (!set_ready) {
++            fprintf(stderr, "ocerz: particle publication callback unavailable\n");
++            exit(2);
++        }
++        particlePublication = 1;
++        set_ready(m32_particle_before_vertex_use);
++    }
+     fprintf(stderr, "ocerz: trial WineMetalGL core enabled (format %d)\n", format);
+ }
+
+@@ -1111,6 +1149,15 @@
+     if (!ctx)
+         return 0;
+     const int has_drawable = ctx->layer || (m32_headless_trial && ctx->carbon);
++    static int particle_frame_captured;
++    if (has_drawable && !particle_frame_captured && m32_headless_trial) {
++        const char *request = getenv("OCERZ_HEADLESS_PARTICLE_FRAME_REQUEST");
++        const char *output = getenv("OCERZ_HEADLESS_PARTICLE_FRAME_READBACK");
++        if (request && output && access(request, F_OK) == 0) {
++            particle_frame_captured = 1;
++            capture_frame(ctx, output);
++        }
++    }
+     if (has_drawable && ctx->swaps == 239) {
+         const char *path = getenv("OCERZ_WMGL_READBACK");
+         if (path && *path)
+diff --git a/src/m32_particle_shadow.h b/src/m32_particle_shadow.h
+--- a/src/m32_particle_shadow.h
++++ b/src/m32_particle_shadow.h
+@@ -3,12 +3,15 @@
+
+ #include "m32_particle_early.h"
+ #include <stdatomic.h>
++#include <stddef.h>
+
+ enum { SHADOW_CAPACITY = 4096 };
+
+ typedef struct {
+     _Atomic uint64_t produced, completed, armed, shutdown, worker_ready;
+     _Atomic uint64_t attempts, declined, full, notification_errors;
++    _Atomic uint64_t mode, reclaimed, skipped, applied, retained_original, waited;
++    _Atomic uint64_t maximum_wait_ns, bytes_applied;
+ } ShadowHeader;
+
+ typedef struct {
+@@ -25,6 +28,8 @@
+     uint64_t enqueued, started, copied, computed, published;
+     _Atomic uint64_t original_done;
+     uint32_t worker_status, original_status;
++    uint64_t buffer_generation, applied_at;
++    uint32_t skipped, disposition;
+     ShadowOutput actual, original;
+ } ShadowSlot;
+
+@@ -33,6 +38,12 @@
+     ShadowSlot slots[SHADOW_CAPACITY];
+ } ShadowQueue;
+
+-void m32_particle_shadow_boundary(OcerzCPU *cpu, int before);
++int m32_particle_shadow_boundary(OcerzCPU *cpu, int before);
++void m32_particle_before_vertex_use(const void *pointer);
++void m32_particle_before_emitter_use(uint32_t emitter);
++uint64_t m32_gl_particle_destination(uint32_t guest, uint32_t bytes);
++uint64_t m32_wmgl_particle_generation(uint32_t guest, size_t size);
++int m32_wmgl_particle_write(uint32_t guest, uint32_t size, uint64_t generation,
++                            const void *bytes, int compare_original);
+
+ #endif
+diff --git a/src/m32_particle_shadow.c b/src/m32_particle_shadow.c
+--- a/src/m32_particle_shadow.c
++++ b/src/m32_particle_shadow.c
+@@ -4,6 +4,8 @@
+ #include "ocerz/mem.h"
+
+ #include <fcntl.h>
++#include <math.h>
++#include <stdio.h>
+ #include <pthread.h>
+ #include <semaphore.h>
+ #include <stdlib.h>
+@@ -18,6 +20,7 @@
+ static sem_t *notification;
+ static _Atomic uintptr_t producer;
+ static _Thread_local ShadowSlot *active;
++static _Thread_local int is_producer;
+
+ static void open_queue(void)
+ {
+@@ -65,8 +68,144 @@
+     return !output->bytes || read_guest(output->vertex, slot->destination, output->bytes);
+ }
+
+-void m32_particle_shadow_boundary(OcerzCPU *cpu, int before)
++#if !defined(OCERZ_WMGL_TRIAL)
++uint64_t m32_wmgl_particle_generation(uint32_t guest, size_t size)
+ {
++    (void)guest; (void)size; return 0;
++}
++int m32_wmgl_particle_write(uint32_t guest, uint32_t size, uint64_t generation,
++                            const void *bytes, int compare_original)
++{
++    (void)guest; (void)size; (void)generation; (void)bytes; (void)compare_original; return 0;
++}
++#endif
++
++static void rejected_after_skip(const char *reason, const ShadowSlot *slot)
++{
++    fprintf(stderr, "ocerz: particle replacement terminated before submission; %s in job %llu\n",
++            reason, (unsigned long long)slot->capture.sequence);
++    _exit(4);
++}
++
++static int predict_count_cursor(ShadowSlot *slot, OcerzCPU *cpu)
++{
++    // Exact mode and no-culling branch observed for these five admitted layouts.
++    if (cpu->mxcsr != 0x1f80 || cpu->fcw != 0x37f || cpu->fsw != 0x20 ||
++        cpu->ftw != 0xef || cpu->ftop != 5 || cpu->fpr_x_ok)
++        return 0;
++    float threshold, gate = NAN;
++    memcpy(&threshold, slot->inputs.data + 16 + 0x140, 4);
++    size_t offset = 0;
++    for (unsigned i = 0; i < slot->capture.ranges; i++) {
++        const EarlyRange *range = &slot->inputs.range[i];
++        if (range->guest == 0xd2f8b8 && range->size == 4) {
++            memcpy(&gate, slot->inputs.data + offset, 4);
++            break;
++        }
++        offset += range->size;
++    }
++    if (!isfinite(threshold) || !isfinite(gate) || threshold < gate)
++        return 0;
++    ShadowOutput *prediction = &slot->original;
++    memcpy(prediction->layout, slot->inputs.data + 16 + 0x230, sizeof prediction->layout);
++    memcpy(prediction->bounds, slot->inputs.data + 16 + 0x218, sizeof prediction->bounds);
++    prediction->count = slot->capture.selected;
++    prediction->bytes = prediction->count * 4 * slot->capture.stride;
++    prediction->layout[8] = prediction->count * 4;
++    for (unsigned i = 0; i < 4; i++)
++        prediction->layout[i] += prediction->layout[i + 4] * prediction->layout[8];
++    return 1;
++}
++
++static void publish_pending(const void *pointer, uint32_t emitter)
++{
++    if (!queue || !is_producer) return;
++    uint64_t mode = atomic_load_explicit(&queue->header.mode, memory_order_relaxed);
++    if (!mode) return;
++    uint64_t first = atomic_load_explicit(&queue->header.reclaimed, memory_order_relaxed);
++    uint64_t end = atomic_load_explicit(&queue->header.produced, memory_order_relaxed);
++    if (first == end) return;
++    uint64_t only_generation = 0;
++    if (pointer) {
++        if (!m32_in_window(pointer)) return;
++        only_generation = m32_wmgl_particle_generation(m32_g(pointer), 1);
++        if (!only_generation) return;
++    }
++    for (uint64_t index = first; index < end; index++) {
++        ShadowSlot *slot = &queue->slots[index % SHADOW_CAPACITY];
++        if (slot->disposition || (only_generation && only_generation != slot->buffer_generation) ||
++            (emitter && emitter != slot->emitter))
++            continue;
++        const uint64_t sequence = index + 1;
++        uint64_t completed = atomic_load_explicit(&queue->header.completed, memory_order_acquire);
++        if (slot->skipped && completed < sequence) {
++            uint64_t begin = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++            const struct timespec delay = {.tv_nsec = 50000};
++            do {
++                if (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - begin > 20000000)
++                    rejected_after_skip("worker result timed out", slot);
++                nanosleep(&delay, NULL);
++                completed = atomic_load_explicit(&queue->header.completed, memory_order_acquire);
++            } while (completed < sequence);
++            uint64_t waited = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - begin;
++            atomic_fetch_add_explicit(&queue->header.waited, 1, memory_order_relaxed);
++            if (waited > atomic_load_explicit(&queue->header.maximum_wait_ns, memory_order_relaxed))
++                atomic_store_explicit(&queue->header.maximum_wait_ns, waited, memory_order_relaxed);
++        }
++        ShadowOutput *actual = &slot->actual, *expected = &slot->original;
++        int agreed = completed >= sequence && slot->worker_status && actual->bytes &&
++                     actual->bytes == expected->bytes && actual->count == expected->count &&
++                     !memcmp(actual->layout, expected->layout, sizeof actual->layout);
++        if (slot->skipped) {
++            if (!agreed || actual->cpu.fsw != 0x20 || actual->cpu.mxcsr != slot->before.mxcsr ||
++                actual->cpu.fcw != slot->before.fcw || actual->cpu.ftw != slot->before.ftw ||
++                actual->cpu.ftop != slot->before.ftop || actual->cpu.fpr_x_ok != slot->before.fpr_x_ok ||
++                (slot->capture.stride == 24 &&
++                 memcmp(actual->normal, slot->inputs.data + 16 + 0x230 + 36 + 64, sizeof actual->normal)) ||
++                m32_rd(slot->emitter + 0x1c) != expected->count ||
++                memcmp(m32_h(slot->emitter + 0x218), expected->bounds, sizeof expected->bounds))
++                rejected_after_skip("emitter state or layout changed", slot);
++        } else {
++            agreed = agreed && slot->original_status &&
++                     !memcmp(actual->bounds, expected->bounds, sizeof actual->bounds) &&
++                     !memcmp(actual->normal, expected->normal, sizeof actual->normal) &&
++                     !memcmp(actual->vertex, expected->vertex, actual->bytes);
++        }
++        if (agreed && m32_wmgl_particle_write(slot->destination, actual->bytes,
++                                              slot->buffer_generation, actual->vertex, !slot->skipped)) {
++            if (slot->skipped)
++                memcpy(m32_h(slot->emitter + 0x218), actual->bounds, sizeof actual->bounds);
++            slot->disposition = 1;
++            slot->applied_at = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++            atomic_fetch_add_explicit(&queue->header.applied, 1, memory_order_relaxed);
++            atomic_fetch_add_explicit(&queue->header.bytes_applied, actual->bytes, memory_order_relaxed);
++        } else if (slot->skipped) {
++            rejected_after_skip("renderer recycled or changed its backing storage", slot);
++        } else {
++            slot->disposition = 2;
++            atomic_fetch_add_explicit(&queue->header.retained_original, 1, memory_order_relaxed);
++        }
++        // Advance the producer's reuse prefix after all earlier jobs are resolved
++        // and their private worker has finished touching those slots.
++    }
++    uint64_t complete = atomic_load_explicit(&queue->header.completed, memory_order_acquire);
++    while (first < complete && queue->slots[first % SHADOW_CAPACITY].disposition)
++        first++;
++    atomic_store_explicit(&queue->header.reclaimed, first, memory_order_release);
++}
++
++void m32_particle_before_vertex_use(const void *pointer)
++{
++    publish_pending(pointer, 0);
++}
++
++void m32_particle_before_emitter_use(uint32_t emitter)
++{
++    if (emitter) publish_pending(NULL, emitter);
++}
++
++int m32_particle_shadow_boundary(OcerzCPU *cpu, int before)
++{
+     if (!before && active) {
+         ShadowSlot *slot = active;
+         active = NULL;
+@@ -74,45 +213,69 @@
+         slot->original_status = ocerz_mem_try_snapshot(capture_original, slot) == 1;
+         atomic_store_explicit(&slot->original_done, clock_gettime_nsec_np(CLOCK_UPTIME_RAW), memory_order_release);
+     }
+-    if (!before) return;
++    if (!before) return 0;
+     pthread_once(&open_once, open_queue);
+     if (!queue || active || !atomic_load_explicit(&queue->header.armed, memory_order_relaxed) ||
+         !atomic_load_explicit(&queue->header.worker_ready, memory_order_acquire))
+-        return;
++        return 0;
+     uintptr_t owner = atomic_load_explicit(&producer, memory_order_acquire);
+     if (!owner) {
+         atomic_compare_exchange_strong(&producer, &owner, (uintptr_t)cpu);
+         owner = atomic_load_explicit(&producer, memory_order_acquire);
+     }
+-    if (owner != (uintptr_t)cpu) return;
++    if (owner != (uintptr_t)cpu) return 0;
++    is_producer = 1;
++    const uint64_t mode = atomic_load_explicit(&queue->header.mode, memory_order_relaxed);
++    if (mode >= 2) m32_particle_before_emitter_use((uint32_t)cpu->gpr[OCERZ_RSI]);
+     atomic_fetch_add_explicit(&queue->header.attempts, 1, memory_order_relaxed);
+     uint64_t index = atomic_load_explicit(&queue->header.produced, memory_order_relaxed);
+-    if (index >= SHADOW_CAPACITY) {
++    uint64_t claimed = mode == 3 ? atomic_load_explicit(&queue->header.reclaimed, memory_order_acquire) : 0;
++    if (index - claimed >= SHADOW_CAPACITY) {
+         atomic_fetch_add_explicit(&queue->header.full, 1, memory_order_relaxed);
+-        return;
++        return 0;
+     }
+-    ShadowSlot *slot = &queue->slots[index];
++    ShadowSlot *slot = &queue->slots[index % SHADOW_CAPACITY];
+     slot->capture = (EarlyRow){
+         .sequence = index + 1, .call = clock_gettime_nsec_np(CLOCK_UPTIME_RAW), .cpu = owner,
+     };
++    slot->disposition = slot->skipped = slot->original_status = slot->worker_status = 0;
++    slot->buffer_generation = slot->applied_at = 0;
++    atomic_store_explicit(&slot->original_done, 0, memory_order_relaxed);
+     m32_particle_stage_inputs(cpu, &slot->capture, &slot->inputs, 1);
+-    if (slot->capture.status != EARLY_READY) {
++    if (slot->capture.status != EARLY_READY || slot->inputs.range[0].size != 16 ||
++        slot->inputs.range[1].size != 0x230 || slot->inputs.range[2].size != 36) {
+         atomic_fetch_add_explicit(&queue->header.declined, 1, memory_order_relaxed);
+-        return;
++        return 0;
+     }
+-    if (slot->inputs.range[0].size != 16 || slot->inputs.range[1].size != 0x230 ||
+-        slot->inputs.range[2].size != 36)
+-        abort();
+     uint32_t cursor[9];
+     memcpy(cursor, slot->inputs.data + 16 + 0x230, sizeof cursor);
+     slot->emitter = slot->inputs.range[1].guest;
+     slot->layout = slot->inputs.range[2].guest;
+     slot->destination = cursor[0];
+     slot->normal = cursor[1];
++    uint32_t bytes = slot->capture.selected * 4 * slot->capture.stride;
++    if (mode) slot->buffer_generation = m32_gl_particle_destination(slot->destination, bytes);
++    if ((mode && !slot->buffer_generation) || (mode >= 2 && !predict_count_cursor(slot, cpu))) {
++        atomic_fetch_add_explicit(&queue->header.declined, 1, memory_order_relaxed);
++        return 0;
++    }
+     m32_particle_save_cpu(&slot->before, cpu);
+-    active = slot;
+     slot->enqueued = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+     atomic_store_explicit(&queue->header.produced, index + 1, memory_order_release);
+-    if (sem_post(notification))
++    if (sem_post(notification)) {
+         atomic_fetch_add_explicit(&queue->header.notification_errors, 1, memory_order_relaxed);
++        if (mode < 2) active = slot;
++        else slot->disposition = 2;
++        return 0;
++    }
++    if (mode < 2) {
++        active = slot;
++        return 0;
++    }
++    slot->skipped = 1;
++    m32_wr(slot->emitter + 0x1c, slot->original.count);
++    memcpy(m32_h(slot->layout), slot->original.layout, sizeof slot->original.layout);
++    atomic_fetch_add_explicit(&queue->header.skipped, 1, memory_order_relaxed);
++    cpu->rip = 0x8831ae;
++    return 1;
+ }
+diff --git a/src/m32_particle_plan.c b/src/m32_particle_plan.c
+--- a/src/m32_particle_plan.c
++++ b/src/m32_particle_plan.c
+@@ -457,14 +457,21 @@
+     if (!insn->mode32 || !m32_particle_plan_site(insn->rip))
+         return 0;
+     if (insn->rip == QUAD_CALL && getenv("OCERZ_M32_PARTICLE_EARLY_LOG")) return 1;
++    if ((insn->rip == QUAD_CALL || insn->rip == FILL) && getenv("OCERZ_M32_PARTICLE_PUBLISH")) return 1;
+     const char *path = getenv("OCERZ_M32_PARTICLE_PLAN_LOG");
+     return path && *path;
+ }
+
+-void m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn)
++int m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn)
+ {
++    int handled = 0;
+     if (insn->rip == QUAD_CALL || insn->rip == QUAD_RETURN)
+-        m32_particle_shadow_boundary(cpu, insn->rip == QUAD_CALL);
++        if (insn->rip == QUAD_RETURN ||
++            (insn->op == OCERZ_OP_CALL && insn->nops == 1 && insn->ops[0].kind == OCERZ_OPK_IMM &&
++             insn->ops[0].imm == 0x882c80))
++            handled = m32_particle_shadow_boundary(cpu, insn->rip == QUAD_CALL);
++    if (insn->rip == FILL && getenv("OCERZ_M32_PARTICLE_PUBLISH"))
++        m32_particle_before_emitter_use((uint32_t)cpu->gpr[OCERZ_RDI]);
+     if (insn->rip == QUAD_CALL) m32_particle_early_capture(cpu, 0, 0);
+     _Atomic uint64_t *memory = NULL;
+     int replay_enabled = 0;
+@@ -481,7 +488,7 @@
+             active_replay = NULL;
+             atomic_store_explicit(&memory[2], 0, memory_order_release);
+         }
+-        return;
++        return handled;
+     }
+     Capture capture;
+     capture.boundary = (Row){
+@@ -504,4 +511,5 @@
+     append(capture.boundary);
+     for (uint32_t i = 0; i < capture.records; i++)
+         append(capture.plans[i]);
++    return handled;
+ }

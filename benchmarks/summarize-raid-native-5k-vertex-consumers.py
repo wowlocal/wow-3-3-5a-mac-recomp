@@ -136,7 +136,7 @@ def measure_frame(frame_submit, ranges, events, addresses, by_serial, counts, cp
     }
 
 
-def read_case(case, baseline, artifacts, observe=None):
+def read_case(case, baseline, artifacts, observe=None, gate_indices=None):
     if (case / "small-vertex-mode.txt").read_text().split() != ["1", "1"]:
         raise ValueError("The audit did not enable the previously validated pooled vertex storage")
     frames = defaultdict(list)
@@ -145,7 +145,7 @@ def read_case(case, baseline, artifacts, observe=None):
         if mapped.storage == 1:
             frames[frame.final].append(ParticleRange(mapped, unmapped, start, end, quads))
 
-    verified = STORAGE["read_case"](case, baseline, artifacts, observe=record)
+    verified = STORAGE["read_case"](case, baseline, artifacts, observe=record, gate_indices=gate_indices)
     window = verified["gpu_window"]
     _, submissions = LIFE["render_submissions"](case / "submissions.ns", window["pid"])
     by_serial = {row.serial: row for row in submissions[window["stream"]]}

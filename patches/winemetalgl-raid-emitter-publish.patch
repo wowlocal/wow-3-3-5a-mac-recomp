@@ -1,0 +1,59 @@
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -18,8 +18,24 @@
+ #include "core/metal/queued_render_encoder.h"
+ #include "core/util/log.h"
+
++namespace {
++std::atomic<void (*)(const void*)> particleConsumer{};
++}
++
++extern "C" __attribute__((visibility("default"))) void wmgl_set_particle_ready_callback(void (*callback)(const void*));
++void wmgl_set_particle_ready_callback(void (*callback)(const void*)) {
++    particleConsumer.store(callback, std::memory_order_release);
++}
++
+ namespace wmgl {
+
++void readyParticleVertexStorage(const void* pointer);
++void readyParticleVertexStorage(const void* pointer) {
++    if (auto callback = particleConsumer.load(std::memory_order_acquire))
++        callback(pointer);
++}
++
++
+ namespace {
+ constexpr NSUInteger kVisibilitySlots = 4096;
+
+@@ -690,6 +706,7 @@
+ }
+
+ uint64_t CommandStream::flush(bool keepPendingClear) {
++    readyParticleVertexStorage(nullptr);
+     flushDeferred_ = false;
+     if (__builtin_expect(deferred_ != nullptr, 0)) runDeferred();
+     if (!keepPendingClear) resolvePendingClear();
+diff --git a/src/core/objects.h b/src/core/objects.h
+--- a/src/core/objects.h
++++ b/src/core/objects.h
+@@ -32,6 +32,7 @@
+
+ // Diagnostic for guest-backed small vertex allocations. A CPU view is
+ // recorded even when its caller only gains access to a pointer.
++void readyParticleVertexStorage(const void* pointer);
+ void probeSmallVertexAccess(const char* event, const void* pointer, uint64_t serial = 0);
+
+ // ---------------------------------------------------------------- buffers
+diff --git a/src/core/api/buffer.mm b/src/core/api/buffer.mm
+--- a/src/core/api/buffer.mm
++++ b/src/core/api/buffer.mm
+@@ -937,6 +937,8 @@
+ namespace wmgl {
+
+ void probeSmallVertexAccess(const char* event, const void* pointer, uint64_t serial) {
++    if (pointer && (event[0] == 'c' || event[0] == 'm'))
++        readyParticleVertexStorage(pointer);
+     if (!pointer || !api::g_smallVertexOwns) return;
+     struct Trace {
+         const uint64_t* gate = nullptr;

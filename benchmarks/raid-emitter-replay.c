@@ -348,6 +348,11 @@ static void write_shadow_report(Replay *replay, ShadowQueue *queue, uint64_t com
                slot->capture.flags, slot->capture.stride, slot->actual.bytes,
                slot->original_status, slot->worker_status, result, state);
         printf("VERIFY %" PRIu64 " %" PRIu64 "\n", slot->capture.sequence, original_done);
+#if defined(OCERZ_EMITTER_PUBLISH)
+        if (atomic_load(&queue->header.mode))
+            printf("APPLY %" PRIu64 " %u %u %" PRIu64 "\n",
+                   slot->capture.sequence, slot->skipped, slot->disposition, slot->applied_at);
+#endif
     }
     printf("{\"pid\":%d,\"produced\":%" PRIu64 ",\"completed\":%" PRIu64
            ",\"attempts\":%" PRIu64 ",\"declined\":%" PRIu64 ",\"full\":%" PRIu64
@@ -372,6 +377,12 @@ static int shadow_command(const char *path, const char *semaphore, const char *w
     if (queue == MAP_FAILED) fail("cannot map shadow queue");
     sem_t *notify = sem_open(semaphore, O_CREAT | O_EXCL, 0600, 0);
     if (notify == SEM_FAILED) fail("cannot open shadow notification");
+#if defined(OCERZ_EMITTER_PUBLISH)
+    const uint64_t mode = atomic_load_explicit(&queue->header.mode, memory_order_acquire);
+#else
+    const uint64_t mode = 0;
+#endif
+    if (mode > 3) fail("unsupported live replacement mode");
     atomic_store_explicit(&queue->header.worker_ready, (uint64_t)getpid(), memory_order_release);
     uint64_t index = 0;
     for (;;) {
@@ -379,12 +390,13 @@ static int shadow_command(const char *path, const char *semaphore, const char *w
         do { rc = sem_wait(notify); } while (rc && errno == EINTR);
         if (rc) fail("shadow notification failed");
         uint64_t produced = atomic_load_explicit(&queue->header.produced, memory_order_acquire);
-        if (produced > SHADOW_CAPACITY) fail("shadow queue overflow");
+        if ((mode != 3 && produced > SHADOW_CAPACITY) || produced - index > SHADOW_CAPACITY)
+            fail("shadow queue overflow");
         if (index == produced) {
             if (atomic_load_explicit(&queue->header.shutdown, memory_order_acquire)) break;
             continue;
         }
-        ShadowSlot *slot = &queue->slots[index];
+        ShadowSlot *slot = &queue->slots[index % SHADOW_CAPACITY];
         if (slot->capture.sequence != index + 1) fail("out-of-order shadow packet");
         execute_shadow(&replay, slot);
         while (replay.page_count) {
@@ -393,7 +405,22 @@ static int shadow_command(const char *path, const char *semaphore, const char *w
         }
         atomic_store_explicit(&queue->header.completed, ++index, memory_order_release);
     }
-    write_shadow_report(&replay, queue, index);
+    if (mode != 3) write_shadow_report(&replay, queue, index);
+#if defined(OCERZ_EMITTER_PUBLISH)
+    if (mode) {
+        printf("{\"mode\":%" PRIu64 ",\"worker_pid\":%d,\"produced\":%" PRIu64
+               ",\"completed\":%" PRIu64 ",\"reclaimed\":%" PRIu64 ",\"skipped\":%" PRIu64
+               ",\"applied\":%" PRIu64 ",\"used_original\":%" PRIu64 ",\"waited\":%" PRIu64
+               ",\"maximum_wait_ns\":%" PRIu64 ",\"bytes_applied\":%" PRIu64
+               ",\"declined\":%" PRIu64 ",\"full\":%" PRIu64 ",\"notify_errors\":%" PRIu64 "}\n",
+               mode, getpid(), atomic_load(&queue->header.produced), index, atomic_load(&queue->header.reclaimed),
+               atomic_load(&queue->header.skipped), atomic_load(&queue->header.applied),
+               atomic_load(&queue->header.retained_original), atomic_load(&queue->header.waited),
+               atomic_load(&queue->header.maximum_wait_ns), atomic_load(&queue->header.bytes_applied),
+               atomic_load(&queue->header.declined), atomic_load(&queue->header.full),
+               atomic_load(&queue->header.notification_errors));
+    }
+#endif
     sem_close(notify);
     sem_unlink(semaphore);
     munmap(queue, sizeof *queue);

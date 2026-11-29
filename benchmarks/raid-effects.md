@@ -3923,3 +3923,21 @@ The original mapping and renderer audit provided the first associated Metal subm
 | P99 enqueue to published result | 589.17 µs | 1,841.92 µs |
 
 No matched emitter was filled again before its first observed Metal submission. The renderer audit recorded no CPU access to the matching direct vertex storage before submission. The scope covers the verified mappings and observed consumers. A live replacement still needs to publish count and cursor state on the game thread, preserve the fallback, and put the completed vertex bytes into the renderer's storage before the first consumer. These measurements establish comparison and scheduling evidence. Throughput and frame-time A/B still require a live replacement. [Linked worker comparisons and Metal deadlines](results/raid-native-5k-emitter-shadow.json)
+
+### Publish linked-worker vertices into the live native 5K renderer
+
+Apply `patches/aarchx-m32-raid-emitter-publish.patch` after the shadow worker, and `patches/winemetalgl-raid-emitter-publish.patch` after the vertex-consumer renderer. Build one signed runtime and one ARM64 PGO renderer. Build the worker with `PGO_LINK_FLAGS='-Isrc -DOCERZ_EMITTER_SHADOW=1 -DOCERZ_EMITTER_PUBLISH=1'`. Use the same verified offline input package to warm the linked worker.
+
+Enable `OCERZ_M32_PARTICLE_PUBLISH=1` only in the particle publication arms. Use the previous queue and semaphore setup. Its mode word is at byte 72. Mode 1 retains the original i386 call and copies the worker bytes into the existing vertex storage only after an exact comparison. Mode 2 uses the guarded no-culling branch, publishes the predicted count and cursor immediately, and skips the original call for admitted jobs. Mode 3 uses the same replacement with bounded slot reuse during continuous timing. Mode 0 runs the original work with the publication environment and helper absent.
+
+Require a whole write-only promoted vertex map and verify its allocation generation at publication. The callbacks run before the original Metal flush and at the existing buffer-access observation sites for CPU consumers. A subsequent traced fill of the same emitter also drains its older pending result. Unsupported calls take the original path before committing to the replacement. If a result required by a skipped call fails validation or its wait exceeds the diagnostic limit, the opt-in client stops before submitting that result. The experiment does not yet recover the original state for a job whose live inputs changed after the call was skipped.
+
+Collect the two diagnostic launches as `native-5k-emitter-publish-verify-1` and `native-5k-emitter-publish-verify-2` with the previous three 320 ms gates. For the active image, set `OCERZ_HEADLESS_PARTICLE_FRAME_REQUEST` and `OCERZ_HEADLESS_PARTICLE_FRAME_READBACK`, and create the request during the first gate. Use the other two gates for the Metal submission audit because the readback can interrupt a full preparation interval. Save mode and queue counts in `publish-mode.txt` and `publish-counts.json`.
+
+For the four warmed 60-second timing runs, use modes 0, 3, 3 and 0 in `native-5k-emitter-publish-timed-ORDER-MODE`. Arm mode 3 before the warmup ends and keep it armed throughout the measured window. Save the bracketing activity counters to `active-window.json`. Disable the output comparison journal, submission, vertex and particle storage logs in the timing arms.
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-emitter-publish.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --include-timings
+```
+
+Mode 1 published **189** results after exact comparison. Mode 2 skipped and published **212** calls, with one observed wait of **199 µs**. For **158** and **168** publications respectively, the second and third gates tied the write to the originating buffer's first Metal submission. All of those writes occurred after the original unmap and before that submission. The active readbacks showed the original camera and overlapping spell effects. Both native launches verified all **26** cast times and **9,048** GPU completions across their separate windows. The runtime passed **812** i386 checks and the renderer passed **345** GPU checks. [Diagnostic publication and readback witnesses](results/raid-native-5k-emitter-publish.json)
