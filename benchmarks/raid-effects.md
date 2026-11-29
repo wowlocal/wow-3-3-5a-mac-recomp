@@ -3994,3 +3994,24 @@ python3 benchmarks/summarize-raid-native-5k-icb.py CAPTURE_ROOT --include-timing
 | Indirect draw groups | 103.01 | 12.87 ms |
 
 The two indirect runs lost **0.35 FPS** and **2.75 FPS** in paired order. P99 increased by **0.053 ms** and **0.265 ms**. The repeated original controls differed by **0.25 FPS** and **0.005 ms** p99. The four windows verified **24,912** consecutive GPU completions across their launches, the same native graphics settings and all **26** cast rows. Keep the original encoding as the performance reference. [Paired native 5K timing evidence](results/raid-native-5k-icb-ab.json)
+
+### Classify whole terrain triangles before fragment sampling
+
+Open the verified `native-5k-arb-alpha-audit/raid-frame.gputrace` and use its corrected terrain bindings and weight-mask images. Export the full 131-draw terrain group with `collect-raid-native-5k-terrain-geometry.py`. This reads the original indexed draw parameters, confirms the vertex binding offsets against the Metal API journal, and saves only referenced vertex tuples and the original inline constants. Keep the captured shader text and raw buffers local.
+
+Run `metal-terrain-vertex-probe.mm` on the captured inputs. It executes the five original vertex shader bodies, including their final clip-space adjustments, on the native vertex stage with rasterization disabled. Run the analysis over those outputs at the archive's 5120 × 2880 viewport. The projected area uses the six Metal clip planes and the recorded clockwise front-face convention. It is measured before depth or stencil rejection and includes overlapping triangle areas. [Metal viewport and facing conventions](https://developer.apple.com/library/archive/documentation/Miscellaneous/Conceptual/MetalProgrammingGuide/Render-Ctx/Render-Ctx.html)
+
+The audit clamps the full triangle's mask-UV bounds to each one-level RGBA8 weight texture and checks its bilinear support with one additional texel of margin. It counts a layer only if all covered texels are zero in both possible row orientations of the exported image. A triangle with any nonpositive original clip W follows the ordinary layer path. The model retains both the base terrain read and the weight read.
+
+The replay reproduced **28,243** referenced vertices across **49,856** original triangles. The three-vector float32 mask formula matched all **56,486** native UV components bit for bit. The viewport projection retained **23,733** front-facing triangles. Their weighted conservative omissions cover **32.42%** of additional-layer sample area and **18.43%** of total modeled terrain sampling area. These ratios describe the projected geometry, before depth rejection. None of the 131 draws had a layer that could be omitted across the whole draw. Splitting at in-order mask changes would produce **5,292** ranges.
+
+Run `metal-terrain-primitive-probe.mm` separately on the same GPU and save its output as `primitive-probe.json`. At 5120 × 2880 and four samples, the fixture uses two indexed draws, perspective interpolation, overlapping depth-tested geometry, a linear weight mask and 16× anisotropic color sampling with mipmaps. The primitive-ID path omitted the color lookup for **80 of 192** triangles and matched all **58,982,400 bytes** in two comparisons with different color inputs. A deliberately invalid classification changed the output image. This test establishes a path that preserves the original render-command count. Live raid throughput still requires its own A/B. [Native geometry coverage and primitive-ID readback](results/raid-native-5k-terrain-geometry.json)
+
+```sh
+python3 benchmarks/collect-raid-native-5k-terrain-geometry.py CAPTURE_DIR DEBUGGER_SESSION PRIVATE_INPUTS
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-vertex-probe.mm -o TERRAIN_VERTEX_PROBE
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-primitive-probe.mm -o TERRAIN_PRIMITIVE_PROBE
+TERRAIN_VERTEX_PROBE PRIVATE_INPUTS REPLAY_ROOT/projected > REPLAY_ROOT/vertex-run.json
+TERRAIN_PRIMITIVE_PROBE > REPLAY_ROOT/primitive-probe.json
+python3 benchmarks/summarize-raid-native-5k-terrain-geometry.py CAPTURE_DIR PRIVATE_INPUTS REPLAY_ROOT/projected
+```

@@ -1,0 +1,101 @@
+{
+  "archive_viewport": [
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "verified_cast_rows": 26,
+  "captured_gpu_output": 6247,
+  "native_vertex_replay": {
+    "draws": 131,
+    "programs": 5,
+    "replayed_vertices": 28243
+  },
+  "weight_textures": 131,
+  "bilinear_filter_additional_halo_texels": 1,
+  "native_primitive_flag_comparison": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "triangles": 192,
+    "classified_zero": 80,
+    "complete_image_comparisons": 2,
+    "bytes_per_image": 58982400,
+    "invalid_classification_changed_image": true
+  },
+  "geometry_and_area": {
+    "native_mask_components": 56486,
+    "bitwise_matched_by_mask_transform_formula": 56486,
+    "source_triangles": 49856,
+    "triangles_with_any_layer_proven_zero_in_both_row_orders": 22923,
+    "projected_front_triangles": 23733,
+    "front_projected_area_px2": 16238721.181119025,
+    "projected_original_extra_layer_sampling_area": 42755564.79291988,
+    "projected_all_original_sampling_area": 75233007.1551579,
+    "projected_area_with_any_omission": 11437153.546999078,
+    "projected_omitted_layer_sampling_area": 13863342.24710951,
+    "projected_omitted_layer_sampling_area_assuming_top_row": 19090501.56439422,
+    "native_in_order_mask_runs": 5292,
+    "native_in_order_mask_runs_with_omissions": 3307,
+    "draws_omitting_layers_without_splitting": 0,
+    "omitted_layer_area_in_single_draw_specialization": 0.0
+  },
+  "geometry_by_layer_count": {
+    "1": {
+      "native_mask_components": 11020,
+      "bitwise_matched_by_mask_transform_formula": 11020,
+      "source_triangles": 9728,
+      "triangles_with_any_layer_proven_zero_in_both_row_orders": 792,
+      "projected_front_triangles": 3423,
+      "front_projected_area_px2": 1159439.5427861928,
+      "projected_original_extra_layer_sampling_area": 1159439.5427861928,
+      "projected_all_original_sampling_area": 3478318.6283585783,
+      "projected_area_with_any_omission": 12602.807008820935,
+      "projected_omitted_layer_sampling_area": 12602.807008820935,
+      "projected_omitted_layer_sampling_area_assuming_top_row": 63744.882797636674,
+      "native_in_order_mask_runs": 203,
+      "native_in_order_mask_runs_with_omissions": 92,
+      "draws_omitting_layers_without_splitting": 0,
+      "omitted_layer_area_in_single_draw_specialization": 0.0
+    },
+    "2": {
+      "native_mask_components": 24328,
+      "bitwise_matched_by_mask_transform_formula": 24328,
+      "source_triangles": 21472,
+      "triangles_with_any_layer_proven_zero_in_both_row_orders": 10199,
+      "projected_front_triangles": 9866,
+      "front_projected_area_px2": 3641719.6648648004,
+      "projected_original_extra_layer_sampling_area": 7283439.329729601,
+      "projected_all_original_sampling_area": 14566878.659459202,
+      "projected_area_with_any_omission": 1930457.6251384877,
+      "projected_omitted_layer_sampling_area": 1950968.845263176,
+      "projected_omitted_layer_sampling_area_assuming_top_row": 2518933.4481593175,
+      "native_in_order_mask_runs": 2082,
+      "native_in_order_mask_runs_with_omissions": 1192,
+      "draws_omitting_layers_without_splitting": 0,
+      "omitted_layer_area_in_single_draw_specialization": 0.0
+    },
+    "3": {
+      "native_mask_components": 21138,
+      "bitwise_matched_by_mask_transform_formula": 21138,
+      "source_triangles": 18656,
+      "triangles_with_any_layer_proven_zero_in_both_row_orders": 11932,
+      "projected_front_triangles": 10444,
+      "front_projected_area_px2": 11437561.973468032,
+      "projected_original_extra_layer_sampling_area": 34312685.92040407,
+      "projected_all_original_sampling_area": 57187809.867340125,
+      "projected_area_with_any_omission": 9494093.114851769,
+      "projected_omitted_layer_sampling_area": 11899770.594837513,
+      "projected_omitted_layer_sampling_area_assuming_top_row": 16507823.233437277,
+      "native_in_order_mask_runs": 3007,
+      "native_in_order_mask_runs_with_omissions": 2023,
+      "draws_omitting_layers_without_splitting": 0,
+      "omitted_layer_area_in_single_draw_specialization": 0.0
+    }
+  },
+  "longest_contiguous_triangle_run_with_guaranteed_zero_layer": 325,
+  "potential_fraction_of_extra_layer_samples": 0.32424650017499507,
+  "potential_fraction_of_all_terrain_samples": 0.1842720738055604
+}
