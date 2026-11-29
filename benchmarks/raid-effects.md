@@ -4515,7 +4515,21 @@ cmake -S RENDERER_SOURCE -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DWMGL_HOS
 ninja -C BUILD libwinemetalgl.dylib wmgl_gpu_tests
 ```
 
-With the handoff enabled, the trial library passed all **346** GPU tests with the cap unset and with `WINEMETALGL_MAX_ANISOTROPY=8`. With `WINEMETALGL_LOG=info` the test process loaded the trial library (SHA-256 prefix `490c4b0faaf27441`) and logged `maxAnisotropy=8`. The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness, so it also needs a copy that forwards and verifies `WINEMETALGL_MAX_ANISOTROPY`. Treat the result as a quality-tradeoff measurement.
+With the handoff enabled, the trial library passed all **346** GPU tests with the cap unset and with `WINEMETALGL_MAX_ANISOTROPY=8`. With `WINEMETALGL_LOG=info` the test process loaded the trial library (SHA-256 prefix `490c4b0faaf27441`) and logged `maxAnisotropy=8`. The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness. `benchmarks/native-5k-anisotropy-ab` holds a private copy of the scene-prefetch launcher chain that forwards `WINEMETALGL_MAX_ANISOTROPY` and witnesses it. Both arms use handoff 1, scene prefetch 0, budget 2048, the deferred queue and color-only MSAA, as the last timed reference did. The control arm also removes any inherited cap before `open`. `run-ab.py` records the earlier FPS client's state around each window and never suspends or signals it. Treat the result as a quality-tradeoff measurement.
+
+The dry run replaces `open` and the client with `stub-client.py`. The stub receives exactly the `--env` list that `open` would pass, holds the trial library open for the renderer mapping check, and writes the GPU log row that the case runner uses to find the PID. It never reads credentials, starts the client or contacts the realm. The run produced every original process witness file for all four arms, in order unset, 8, 8, unset, with handoff 1.
+
+The dry test also covered these cases:
+
+- A caller environment holding `WINEMETALGL_MAX_ANISOTROPY=8` still produced an unset control.
+- The witness rejected a wrong cap, a cap in the control, a missing cap, a disabled handoff and a noncanonical requested value.
+- The launcher refused caps 0, 17, 08 and `x` before creating a case.
+- No stub process remained afterward.
+
+```sh
+zsh benchmarks/native-5k-anisotropy-ab/dry-test.zsh EMPTY_PRIVATE_DIR TRIAL_LIBRARY
+python3 benchmarks/native-5k-anisotropy-ab/run-ab.py PRIVATE_CAPTURE_ROOT TRIAL_LIBRARY   # live, coordinated window only
+```
 
 #### Half precision in generated shaders
 

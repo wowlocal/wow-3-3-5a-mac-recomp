@@ -1,0 +1,24 @@
+#!/bin/zsh
+# usage: launch-case.zsh CASE_DIR WINDOW_SECONDS MONITOR_SECONDS CAP
+# Private copy of launch-case-native-scene-prefetch.zsh for the anisotropy-cap A/B. Both arms keep the copy-free
+# scene-resolve handoff and the original JIT (scene prefetch 0). CAP is `unset` or 1-16. The environment is cleared,
+# so only the variables listed here reach the case runner; OCERZ_AB_DRY_RUN selects the offline stub launch.
+set -eu
+out=${1:?}
+cap=${4:?}
+case $cap in unset|[1-9]|1[0-6]) ;; *) exit 2 ;; esac
+library=${OCERZ_ANISOTROPY_LIBRARY:?}
+[[ "$library" == /* && -f "$library" ]]
+MINIMAL_PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin
+exec env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH="$MINIMAL_PATH" \
+  OCERZ_ANISOTROPY_CAP="$cap" OCERZ_AB_DRY_RUN="${OCERZ_AB_DRY_RUN:-0}" \
+  OCERZ_PREFETCH_MODE=0 OCERZ_PREFETCH_LOG=0 OCERZ_SCENE_HANDOFF_MODE=1 OCERZ_SCENE_HANDOFF_AUDIT=0 OCERZ_TAIL_DRAW_SETTING=2048 OCERZ_PASS_SUBMISSION_TRACE=0 COLOR_ONLY_MSAA_MODE=1 COLOR_ONLY_MSAA_LOG=0 DEFER_SWAP_MODE=0 DEFER_SWAP_LOG=0 OCERZ_QUEUED_RENDER_CHOICE=deferred OCERZ_QUEUED_RENDER_TRACE=0 OCERZ_RUNTIME_PGO_KIND=candidate OCERZ_SHADOW_BUCKET_MODE=0 OCERZ_SHADOW_BUCKET_LOG=0 \
+  OCERZ_TAIL_LIBRARY="$library" \
+  OCERZ_ARB_BRANCHLESS=1 OCERZ_ARB_PADDING=0 OCERZ_ARB_PACKED=1 \
+  OCERZ_IDLE_FIRST_DRAWS=256 OCERZ_PREFIX_MODE=1 OCERZ_PREFIX_LOG=0 \
+  OCERZ_SHARED_BASE_MODE=1 OCERZ_SHARED_BASE_LOG=0 \
+  OCERZ_BASE_HANDOFF_MODE=0 OCERZ_BASE_HANDOFF_LOG=0 OCERZ_BASE_HANDOFF_VERIFY=0 \
+  OCERZ_POOL_MODE=1 OCERZ_POOL_LOG=0 OCERZ_POOL_MEMORY=0 \
+  OCERZ_CLIENT_INDEX_MODE=1 OCERZ_CLIENT_INDEX_LOG=0 \
+  OCERZ_SHARE_LOCK_MODE=1 OCERZ_SHARE_LOCK_LOG=0 \
+  OCERZ_MAP_SHADOW_REUSE=1 OCERZ_MAP_SHADOW_LOG=0 OCERZ_ARB_WINDOW="${2:?}" OCERZ_ARB_MONITOR="${3:?}" zsh "${0:A:h}/run.zsh" "$out"
