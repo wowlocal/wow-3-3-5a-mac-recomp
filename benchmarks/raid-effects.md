@@ -3941,3 +3941,10 @@ python3 benchmarks/summarize-raid-native-5k-emitter-publish.py CAPTURE_ROOT LOCA
 ```
 
 Mode 1 published **189** results after exact comparison. Mode 2 skipped and published **212** calls, with one observed wait of **199 µs**. For **158** and **168** publications respectively, the second and third gates tied the write to the originating buffer's first Metal submission. All of those writes occurred after the original unmap and before that submission. The active readbacks showed the original camera and overlapping spell effects. Both native launches verified all **26** cast times and **9,048** GPU completions across their separate windows. The runtime passed **812** i386 checks and the renderer passed **345** GPU checks. [Diagnostic publication and readback witnesses](results/raid-native-5k-emitter-publish.json)
+
+| 60-second timing arm | Median GPU-completed FPS | Median p99 completion gap |
+| --- | ---: | ---: |
+| Original emitter | 106.86 | 12.61 ms |
+| Live worker replacement | 103.31 | 12.98 ms |
+
+The worker lost **5.45 FPS** in the first pair and **1.65 FPS** in the second. P99 increased by **0.600 ms** and **0.137 ms**. The two original windows differed by **1.88 FPS** and **0.002 ms** p99. The four windows verified **25,224** consecutive GPU completions across their launches at the same native 5K settings and raid timings. The candidate's publication counters advanced by **25,304** and **22,598** calls between the bracketing checks for the measured windows. Across the entire armed intervals, it recorded **1,042** and **778** waits, with maxima of **19.29 ms** and **4.01 ms**. Keep the original emitter as the performance reference. [Paired timing, activity and fallback evidence](results/raid-native-5k-emitter-publish.json)

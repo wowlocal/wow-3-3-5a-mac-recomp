@@ -109,5 +109,155 @@
       "median_worker_ready_after_unmap_ns_when_later": 158896.0,
       "active_render_readback_sha256": "a5679b249b790795b6bf9e837e45b4e4af25f1eca93c3cfac73a859f28033534"
     }
-  ]
+  ],
+  "timing_cases": [
+    {
+      "mode": 0,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 27603,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 6469,
+        "first_sequence": 4129,
+        "last_sequence": 10597,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59993521625,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 107.8,
+        "p99_gpu_completion_gap_ns": 12613375,
+        "min_draws": 880,
+        "max_draws": 1195
+      },
+      "cast_rows": 26,
+      "overall_worker_counts": null,
+      "applied_in_measured_window_bracket": null
+    },
+    {
+      "mode": 3,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 94757,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 6142,
+        "first_sequence": 4043,
+        "last_sequence": 10184,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59999855250,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 102.35,
+        "p99_gpu_completion_gap_ns": 13212875,
+        "min_draws": 904,
+        "max_draws": 1202
+      },
+      "cast_rows": 26,
+      "overall_worker_counts": {
+        "mode": 3,
+        "worker_pid": 94135,
+        "produced": 31375,
+        "completed": 31375,
+        "reclaimed": 31375,
+        "skipped": 31375,
+        "applied": 31375,
+        "used_original": 0,
+        "waited": 1042,
+        "maximum_wait_ns": 19288000,
+        "bytes_applied": 371604528,
+        "declined": 2417965,
+        "full": 0,
+        "notify_errors": 0
+      },
+      "applied_in_measured_window_bracket": 25304
+    },
+    {
+      "mode": 3,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 63965,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 6257,
+        "first_sequence": 4049,
+        "last_sequence": 10305,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59992211125,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 104.26666666666667,
+        "p99_gpu_completion_gap_ns": 12752250,
+        "min_draws": 877,
+        "max_draws": 1194
+      },
+      "cast_rows": 26,
+      "overall_worker_counts": {
+        "mode": 3,
+        "worker_pid": 63741,
+        "produced": 27791,
+        "completed": 27791,
+        "reclaimed": 27791,
+        "skipped": 27791,
+        "applied": 27791,
+        "used_original": 0,
+        "waited": 778,
+        "maximum_wait_ns": 4007083,
+        "bytes_applied": 317275488,
+        "declined": 2462944,
+        "full": 0,
+        "notify_errors": 0
+      },
+      "applied_in_measured_window_bracket": 22598
+    },
+    {
+      "mode": 0,
+      "gpu_window": {
+        "stream": 1,
+        "pid": 31883,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 6356,
+        "first_sequence": 4042,
+        "last_sequence": 10397,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 59997353125,
+        "measurement_duration_ns": 60000000000,
+        "average_completed_fps": 105.91666666666667,
+        "p99_gpu_completion_gap_ns": 12615166,
+        "min_draws": 861,
+        "max_draws": 1209
+      },
+      "cast_rows": 26,
+      "overall_worker_counts": null,
+      "applied_in_measured_window_bracket": null
+    }
+  ],
+  "paired_timings": {
+    "control_repeat_difference_fps": 1.8833333333333258,
+    "control_repeat_difference_p99_ns": 1791,
+    "pairs": [
+      {
+        "candidate_minus_original_fps": -5.450000000000003,
+        "candidate_minus_original_p99_ns": 599500
+      },
+      {
+        "candidate_minus_original_fps": -1.6500000000000057,
+        "candidate_minus_original_p99_ns": 137084
+      }
+    ],
+    "median_fps": {
+      "0": 106.85833333333333,
+      "3": 103.30833333333334
+    },
+    "median_p99_ns": {
+      "0": 12614270.5,
+      "3": 12982562.5
+    }
+  }
 }
