@@ -1,0 +1,295 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "artifacts": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "0b6d97605a5813325053d5e089f8871177eee8149d6b18994feadf6b7acce4cf"
+  },
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "gpu_checks_passed": 344,
+  "captures": [
+    {
+      "case": "native-5k-draw-state-1",
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 75229,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4703,
+        "first_sequence": 4131,
+        "last_sequence": 8833,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44997704500,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 104.4888888888889,
+        "p99_gpu_completion_gap_ns": 12784000,
+        "min_draws": 905,
+        "max_draws": 1180
+      },
+      "cast_rows": 26,
+      "encoder_coverage": {
+        "recorded_native_4x_encoders": 161,
+        "observation_in_complete_verified_output": 156,
+        "verified_outputs_with_audited_native_pass": 78,
+        "compared_adjacent_native_frames": 75
+      },
+      "opaque_operations": {},
+      "native_state_metrics": {
+        "recorded_draws": {
+          "mean": 944.3974358974359,
+          "median": 957.5,
+          "p99": 975
+        },
+        "adjacent_draw_pairs": {
+          "mean": 943.3974358974359,
+          "median": 956.5,
+          "p99": 974
+        },
+        "same_raster_adjacent_pairs": {
+          "mean": 760.3589743589744,
+          "median": 767.0,
+          "p99": 788
+        },
+        "same_recorded_state_pairs_without_hazards": {
+          "mean": 0,
+          "median": 0.0,
+          "p99": 0
+        },
+        "contiguous_native_index_pairs": {
+          "mean": 0,
+          "median": 0.0,
+          "p99": 0
+        },
+        "longest_identical_recorded_state_run": {
+          "mean": 1,
+          "median": 1.0,
+          "p99": 1
+        },
+        "same_raster_and_texture_pairs_allowing_buffer_changes": {
+          "mean": 392.4230769230769,
+          "median": 392.5,
+          "p99": 410
+        },
+        "indexed_triangle_pairs_allowing_buffer_changes": {
+          "mean": 370.5128205128205,
+          "median": 372.5,
+          "p99": 382
+        },
+        "longest_run_allowing_buffer_binding_changes": {
+          "mean": 44,
+          "median": 45.0,
+          "p99": 45
+        },
+        "adjacent_frame_same_draw_bindings": {
+          "mean": 0,
+          "median": 0,
+          "p99": 0
+        },
+        "adjacent_frame_same_raster": {
+          "mean": 897.88,
+          "median": 900,
+          "p99": 957
+        },
+        "adjacent_frame_same_vertex_bindings": {
+          "mean": 72.16,
+          "median": 0,
+          "p99": 214
+        },
+        "adjacent_frame_same_fragment_buffers": {
+          "mean": 0,
+          "median": 0,
+          "p99": 0
+        },
+        "adjacent_frame_same_fragment_textures": {
+          "mean": 862.9866666666667,
+          "median": 884,
+          "p99": 942
+        },
+        "adjacent_frame_matching_prefix": {
+          "mean": 0,
+          "median": 0,
+          "p99": 0
+        }
+      },
+      "native_draw_pairs": {
+        "recorded_draws": 73663,
+        "adjacent_draw_pairs": 73585,
+        "same_raster_adjacent_pairs": 59308,
+        "same_recorded_state_pairs_without_hazards": 0,
+        "contiguous_native_index_pairs": 0,
+        "same_raster_and_texture_pairs_allowing_buffer_changes": 30609,
+        "indexed_triangle_pairs_allowing_buffer_changes": 28900
+      },
+      "binding_changes_in_same_raster_pairs": {
+        "vertex_bindings": 59308,
+        "fragment_buffers": 25120,
+        "fragment_textures_and_samplers": 28699
+      },
+      "setters": {
+        "raster_and_pipeline": 22922,
+        "vertex_bindings": 124184,
+        "fragment_buffers": 35359,
+        "fragment_textures_and_samplers": 66701
+      },
+      "repeated_setters": {
+        "raster_and_pipeline": 0,
+        "vertex_bindings": 468,
+        "fragment_buffers": 0,
+        "fragment_textures_and_samplers": 0
+      }
+    },
+    {
+      "case": "native-5k-draw-state-2",
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 33813,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4818,
+        "first_sequence": 4214,
+        "last_sequence": 9031,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44997284459,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 107.04444444444445,
+        "p99_gpu_completion_gap_ns": 12634334,
+        "min_draws": 905,
+        "max_draws": 1235
+      },
+      "cast_rows": 26,
+      "encoder_coverage": {
+        "recorded_native_4x_encoders": 174,
+        "observation_in_complete_verified_output": 170,
+        "verified_outputs_with_audited_native_pass": 85,
+        "compared_adjacent_native_frames": 82
+      },
+      "opaque_operations": {},
+      "native_state_metrics": {
+        "recorded_draws": {
+          "mean": 884.5529411764705,
+          "median": 889,
+          "p99": 957
+        },
+        "adjacent_draw_pairs": {
+          "mean": 883.5529411764705,
+          "median": 888,
+          "p99": 956
+        },
+        "same_raster_adjacent_pairs": {
+          "mean": 713.7529411764706,
+          "median": 718,
+          "p99": 754
+        },
+        "same_recorded_state_pairs_without_hazards": {
+          "mean": 0,
+          "median": 0,
+          "p99": 0
+        },
+        "contiguous_native_index_pairs": {
+          "mean": 0,
+          "median": 0,
+          "p99": 0
+        },
+        "longest_identical_recorded_state_run": {
+          "mean": 1,
+          "median": 1,
+          "p99": 1
+        },
+        "same_raster_and_texture_pairs_allowing_buffer_changes": {
+          "mean": 367.56470588235294,
+          "median": 373,
+          "p99": 397
+        },
+        "indexed_triangle_pairs_allowing_buffer_changes": {
+          "mean": 347.4470588235294,
+          "median": 352,
+          "p99": 369
+        },
+        "longest_run_allowing_buffer_binding_changes": {
+          "mean": 52,
+          "median": 52,
+          "p99": 52
+        },
+        "adjacent_frame_same_draw_bindings": {
+          "mean": 0,
+          "median": 0.0,
+          "p99": 0
+        },
+        "adjacent_frame_same_raster": {
+          "mean": 859.6829268292682,
+          "median": 876.0,
+          "p99": 938
+        },
+        "adjacent_frame_same_vertex_bindings": {
+          "mean": 90.10975609756098,
+          "median": 0.0,
+          "p99": 214
+        },
+        "adjacent_frame_same_fragment_buffers": {
+          "mean": 0,
+          "median": 0.0,
+          "p99": 0
+        },
+        "adjacent_frame_same_fragment_textures": {
+          "mean": 841.9512195121952,
+          "median": 866.0,
+          "p99": 920
+        },
+        "adjacent_frame_matching_prefix": {
+          "mean": 0,
+          "median": 0.0,
+          "p99": 0
+        }
+      },
+      "native_draw_pairs": {
+        "recorded_draws": 75187,
+        "adjacent_draw_pairs": 75102,
+        "same_raster_adjacent_pairs": 60669,
+        "same_recorded_state_pairs_without_hazards": 0,
+        "contiguous_native_index_pairs": 0,
+        "same_raster_and_texture_pairs_allowing_buffer_changes": 31243,
+        "indexed_triangle_pairs_allowing_buffer_changes": 29533
+      },
+      "binding_changes_in_same_raster_pairs": {
+        "vertex_bindings": 60669,
+        "fragment_buffers": 25685,
+        "fragment_textures_and_samplers": 29426
+      },
+      "setters": {
+        "raster_and_pipeline": 22692,
+        "vertex_bindings": 126004,
+        "fragment_buffers": 35821,
+        "fragment_textures_and_samplers": 67883
+      },
+      "repeated_setters": {
+        "raster_and_pipeline": 0,
+        "vertex_bindings": 510,
+        "fragment_buffers": 0,
+        "fragment_textures_and_samplers": 0
+      }
+    }
+  ],
+  "native_indirect_rebinding_probe": {
+    "width": 5120,
+    "height": 2880,
+    "samples": 4,
+    "indexed_commands": 45,
+    "render_comparisons": 2,
+    "bytes_matched_per_comparison": 58982400,
+    "changed_pixels_after_buffer_update": 14713620,
+    "separate_texture_bindings_supported_by_icb": false
+  }
+}

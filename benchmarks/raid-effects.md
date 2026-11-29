@@ -3948,3 +3948,23 @@ Mode 1 published **189** results after exact comparison. Mode 2 skipped and publ
 | Live worker replacement | 103.31 | 12.98 ms |
 
 The worker lost **5.45 FPS** in the first pair and **1.65 FPS** in the second. P99 increased by **0.600 ms** and **0.137 ms**. The two original windows differed by **1.88 FPS** and **0.002 ms** p99. The four windows verified **25,224** consecutive GPU completions across their launches at the same native 5K settings and raid timings. The candidate's publication counters advanced by **25,304** and **22,598** calls between the bracketing checks for the measured windows. Across the entire armed intervals, it recorded **1,042** and **778** waits, with maxima of **19.29 ms** and **4.01 ms**. Keep the original emitter as the performance reference. [Paired timing, activity and fallback evidence](results/raid-native-5k-emitter-publish.json)
+
+### Audit effective native draw bindings across raid frames
+
+Apply `patches/winemetalgl-native-5k-draw-state-audit.patch` to the selected color-only MSAA renderer. Use its original PGO profile and the original signed runtime. Record `native-5k-draw-state-1` and `native-5k-draw-state-2` with native 5120 × 2880, maximum supported quality, four samples, VSync off, budget 2048 and the original 26 cast times.
+
+Set `OCERZ_WMGL_DRAW_STATE_LOG` to a fresh `draw-state.tsv` and `OCERZ_WMGL_DRAW_STATE_GATE` to a 64-byte file. Use queued rendering and the Metal submission log. Arm the aligned first word for 280 ms at 3, 16 and 29 seconds after each warmed fixture. Save the raw uptime brackets as `draw-state-gates.json`. Record two verified 45-second windows and the GPU suite result.
+
+The audit records effective raster and pipeline state, vertex buffers and offsets, fragment buffers and offsets, textures and samplers, and the original indexed draw arguments. It hashes the inline constant bytes as recorded. It reports unrecognized encoder operations and excludes such passes from state matching. The report uses the largest native 4× pass in each completely bracketed GPU output. Across frames it compares draws at the same position in the pass. Resource identity and binding fingerprints do not establish invariant resource contents for a cache.
+
+The captures verified **9,521** unique GPU completions across their windows. The joined audit covered **148,850 draws** in **163** completed outputs. Of **148,687** adjacent pairs, **119,977** had the same raster and pipeline fingerprint. Every one of those pairs changed its vertex bindings. No pair had all recorded state unchanged or formed a contiguous native index range with the required unchanged state. Across **157** adjacent frame pairs, no draw at the same ordinal repeated its complete recorded bindings and draw arguments.
+
+Keeping the raster, pipeline, texture and sampler state common while allowing different buffers admitted **61,852** adjacent pairs before indirect-command-specific checking. **58,433** of those pairs were indexed triangles. The median longest run was **45** and **52** draws in the two captures. Indirect render commands can represent distinct vertex and fragment buffer bindings in one sequence. Native shader support and unchanged residency and ordering still need checking in the live renderer. [Metal indirect render commands](https://developer.apple.com/documentation/metal/MTLIndirectRenderCommand?language=objc)
+
+Build and run the independent native 5K `metal-icb-rebind-probe.mm` with the earlier trial client paused. The tested shader with separate texture and sampler bindings could open the original pipeline. Metal declined that shader when indirect support was requested. Packing the same texture and sampler in a fragment argument buffer allowed **45 indexed draws** to execute through one indirect command buffer. The checker compared all **58,982,400 bytes** with the original direct renderer, twice with different per-draw buffer values. The update changed **14,713,620** resolved pixels and each indirect image matched its corresponding direct image. This test establishes API and output equivalence on that fixture. The live raid captures measure binding structure rather than throughput with indirect drawing. [Native binding and indirect rendering evidence](results/raid-native-5k-draw-state.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-icb-rebind-probe.mm -o CAPTURE_ROOT/native-draw-state-5k/icb-rebind-probe
+CAPTURE_ROOT/native-draw-state-5k/icb-rebind-probe > CAPTURE_ROOT/native-draw-state-5k/icb-rebind.json
+python3 benchmarks/summarize-raid-native-5k-draw-state.py CAPTURE_ROOT
+```

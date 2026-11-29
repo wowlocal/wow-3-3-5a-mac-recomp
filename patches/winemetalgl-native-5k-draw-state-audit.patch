@@ -1,0 +1,332 @@
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -280,7 +280,9 @@
+         if (!renderQueue_)
+             renderQueue_ = dispatch_queue_create("winemetalgl.render", dispatch_queue_attr_make_with_qos_class(
+                                                      DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+-        render_ = makeQueuedRenderEncoder(render_, renderQueue_);
++        const uint64_t auditSerial = target.width == 5120 && target.height == 2880 && target.samples == 4
++                                         ? serial_ : 0;
++        render_ = makeQueuedRenderEncoder(render_, renderQueue_, auditSerial);
+     }
+     stats::passStarted(target.width, target.height);
+     target_ = target;
+diff --git a/src/core/metal/queued_render_encoder.mm b/src/core/metal/queued_render_encoder.mm
+--- a/src/core/metal/queued_render_encoder.mm
++++ b/src/core/metal/queued_render_encoder.mm
+@@ -7,6 +7,14 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <memory>
++#include <string>
++#include <unordered_map>
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <time.h>
++#include <unistd.h>
++#include <objc/runtime.h>
+ #include <utility>
+ #include <vector>
+
+@@ -53,6 +61,8 @@
+     std::vector<MTLScissorRect> scissors;
+ };
+
++#include "core/metal/draw_state_audit.inc"
++
+ struct BatchReleaser {
+     void operator()(Batch* batch) const {
+         if (!batch->occupied) {
+@@ -196,7 +206,7 @@
+ }  // namespace
+
+ @interface WMGLQueuedRenderEncoder : NSProxy
+-- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue;
++- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue auditRenderSerial:(uint64_t)serial;
+ - (dispatch_block_t)deferredEndEncoding;
+ @end
+
+@@ -205,15 +215,17 @@
+     dispatch_queue_t queue_;
+     BatchPool* pool_;
+     BatchPtr pending_;
++    std::unique_ptr<DrawStateAudit> drawState_;
+     FILE* log_;
+     size_t batches_, commands_, bytes_, synchronous_, reused_, unpooled_;
+ }
+
+-- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue {
++- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue auditRenderSerial:(uint64_t)serial {
+     encoder_ = encoder;
+     queue_ = queue;
+     pool_ = batchPool(queue);
+     log_ = encoderLog();
++    if (serial && drawStateLog() && drawStateArmed()) drawState_ = std::make_unique<DrawStateAudit>(serial);
+     return self;
+ }
+
+@@ -244,6 +256,7 @@
+
+ - (void)record:(Command)command {
+     auto& batch = [self batch];
++    if (drawState_) drawState_->record(command, batch);
+     batch.commands.push_back(std::move(command));
+     if (batch.commands.size() == kCommandsPerBatch) [self flushPending];
+ }
+@@ -254,6 +267,7 @@
+
+ - (void)forwardInvocation:(NSInvocation*)invocation {
+     if (log_) ++synchronous_;
++    if (drawState_) drawState_->forward(invocation.selector);
+     [self flushPending];
+     dispatch_sync(queue_, ^{ [invocation invokeWithTarget:encoder_]; });
+ }
+@@ -268,6 +282,7 @@
+ }
+
+ - (void)reportEncoding {
++    if (drawState_) drawState_->finish();
+     if (log_) std::fprintf(log_, "%zu %zu %zu %zu %zu %zu\n",
+                            commands_, batches_, bytes_, synchronous_, reused_, unpooled_);
+ }
+@@ -324,14 +339,14 @@
+ - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state { [self record:Command{Op::Pipeline, state}]; }
+ - (void)setDepthStencilState:(id<MTLDepthStencilState>)state { [self record:Command{Op::DepthStencil, state}]; }
+ - (void)setViewports:(const MTLViewport*)viewports count:(NSUInteger)count {
+-    if (!count) { [self flushPending]; dispatch_sync(queue_, ^{ [encoder_ setViewports:viewports count:count]; }); return; }
++    if (!count) { if (drawState_) ++drawState_->opaqueCalls["zero-viewport-or-scissor"]; [self flushPending]; dispatch_sync(queue_, ^{ [encoder_ setViewports:viewports count:count]; }); return; }
+     auto& saved = [self batch].viewports;
+     const size_t offset = saved.size();
+     saved.insert(saved.end(), viewports, viewports + count);
+     [self record:Command{Op::Viewports, nil, {offset, count}}];
+ }
+ - (void)setScissorRects:(const MTLScissorRect*)rects count:(NSUInteger)count {
+-    if (!count) { [self flushPending]; dispatch_sync(queue_, ^{ [encoder_ setScissorRects:rects count:count]; }); return; }
++    if (!count) { if (drawState_) ++drawState_->opaqueCalls["zero-viewport-or-scissor"]; [self flushPending]; dispatch_sync(queue_, ^{ [encoder_ setScissorRects:rects count:count]; }); return; }
+     auto& saved = [self batch].scissors;
+     const size_t offset = saved.size();
+     saved.insert(saved.end(), rects, rects + count);
+@@ -397,8 +412,8 @@
+     return enabled;
+ }
+
+-id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder, dispatch_queue_t queue) {
+-    return (id<MTLRenderCommandEncoder>)[[WMGLQueuedRenderEncoder alloc] initWithEncoder:encoder queue:queue];
++id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder, dispatch_queue_t queue, uint64_t auditRenderSerial) {
++    return (id<MTLRenderCommandEncoder>)[[WMGLQueuedRenderEncoder alloc] initWithEncoder:encoder queue:queue auditRenderSerial:auditRenderSerial];
+ }
+
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder) {
+diff --git a/src/core/metal/queued_render_encoder.h b/src/core/metal/queued_render_encoder.h
+--- a/src/core/metal/queued_render_encoder.h
++++ b/src/core/metal/queued_render_encoder.h
+@@ -8,7 +8,7 @@
+ bool queuedRenderEnabled();
+ bool deferredRenderEndEnabled();
+ id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder,
+-                                                     dispatch_queue_t queue);
++                                                     dispatch_queue_t queue, uint64_t auditRenderSerial = 0);
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder);
+
+ }  // namespace wmgl
+diff --git a/src/core/metal/draw_state_audit.inc b/src/core/metal/draw_state_audit.inc
+new file mode 100644
+--- /dev/null
++++ b/src/core/metal/draw_state_audit.inc
+@@ -0,0 +1,194 @@
++// Optional producer-side audit of effective recorded encoder state.
++constexpr size_t kDrawStateFields = 4;
++enum Field : size_t { Raster, Vertex, Fragment, Texture };
++
++uint64_t stateHash(const void* data, size_t bytes) {
++    auto* source = static_cast<const uint8_t*>(data);
++    uint64_t hash = UINT64_C(0xcbf29ce484222325);
++    for (size_t i = 0; i < bytes; i++) {
++        hash ^= source[i];
++        hash *= UINT64_C(0x100000001b3);
++    }
++    return hash;
++}
++
++uint64_t stateMix(uint64_t value) {
++    value ^= value >> 30;
++    value *= UINT64_C(0xbf58476d1ce4e5b9);
++    value ^= value >> 27;
++    value *= UINT64_C(0x94d049bb133111eb);
++    return value ^ (value >> 31);
++}
++
++FILE* drawStateLog() {
++    static FILE* file = []() -> FILE* {
++        auto* logPath = std::getenv("OCERZ_WMGL_DRAW_STATE_LOG");
++        return logPath && *logPath ? std::fopen(logPath, "wx") : nullptr;
++    }();
++    return file;
++}
++
++const uint64_t* drawStateGate() {
++    static const uint64_t* gate = []() -> const uint64_t* {
++        auto* name = std::getenv("OCERZ_WMGL_DRAW_STATE_GATE");
++        if (!name || !*name) return nullptr;
++        const int fd = open(name, O_RDONLY | O_CLOEXEC);
++        if (fd < 0) return nullptr;
++        struct stat file;
++        void* page = MAP_FAILED;
++        if (fstat(fd, &file) == 0 && S_ISREG(file.st_mode) && file.st_size == 64)
++            page = mmap(nullptr, 64, PROT_READ, MAP_SHARED, fd, 0);
++        close(fd);
++        return page == MAP_FAILED ? nullptr : static_cast<const uint64_t*>(page);
++    }();
++    return gate;
++}
++
++bool drawStateArmed() {
++    const auto* gate = drawStateGate();
++    return gate && __atomic_load_n(gate, __ATOMIC_ACQUIRE) == 1;
++}
++
++struct DrawStateRow {
++    std::array<uint64_t, kDrawStateFields> state;
++    uint64_t indexObject;
++    std::array<NSUInteger, 7> args;
++    bool indexed;
++    bool triangleList;
++    bool visibility;
++    bool writesResource;
++};
++
++struct DrawStateAudit {
++    uint64_t serial, begin;
++    std::vector<DrawStateRow> draws;
++    std::array<uint64_t, kDrawStateFields> state{};
++    std::array<uint64_t, kDrawStateFields> sets{}, unchanged{};
++    struct Binding {
++        uintptr_t object = 0;
++        uint64_t value = 0;
++        bool buffer = false;
++    };
++    std::unordered_map<uint32_t, Binding> current;
++    std::unordered_map<std::string, unsigned> opaqueCalls;
++    bool visibility = false, writesResource = false;
++
++    explicit DrawStateAudit(uint64_t renderSerial)
++        : serial(renderSerial), begin(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) {
++        draws.reserve(1024);
++    }
++
++    void set(Field field, Op op, uint32_t index, uint64_t hash, uintptr_t object = 0, bool buffer = false) {
++        if (index >= 256) {
++            ++opaqueCalls["invalid-slot"];
++            return;
++        }
++        const uint32_t key = uint32_t(op) * 256 + index;
++        hash = stateMix(hash ^ stateMix(key + UINT64_C(0x9e3779b97f4a7c15)));
++        auto found = current.find(key);
++        ++sets[field];
++        if (found != current.end()) {
++            if (found->second.value == hash) ++unchanged[field];
++            state[field] ^= found->second.value;
++        }
++        current[key] = {object, hash, buffer};
++        state[field] ^= hash;
++    }
++
++    void record(const Command& command, const Batch& batch) {
++        auto op = command.op;
++        const auto& a = command.args;
++        auto object = reinterpret_cast<uintptr_t>((__bridge void*) command.object);
++        switch (op) {
++        case Op::VertexBuffer: case Op::FragmentBuffer:
++            set(op == Op::VertexBuffer ? Vertex : Fragment, op, a[1],
++                stateMix(object) ^ stateMix(a[0]) ^ 1, object, true);
++            return;
++        case Op::VertexOffset: case Op::FragmentOffset: {
++            bool vertex = op == Op::VertexOffset;
++            auto binding = vertex ? Op::VertexBuffer : Op::FragmentBuffer;
++            auto old = current.find(uint32_t(binding) * 256 + a[1]);
++            if (old == current.end() || !old->second.buffer) {
++                ++opaqueCalls["untracked-buffer-offset"];
++                return;
++            }
++            object = old->second.object;
++            set(vertex ? Vertex : Fragment, binding, a[1],
++                stateMix(object) ^ stateMix(a[0]) ^ 1, object, true);
++            return;
++        }
++        case Op::VertexBytes: case Op::FragmentBytes: {
++            bool vertex = op == Op::VertexBytes;
++            auto* bytes = a[1] ? batch.payload.data() + a[0] : nullptr;
++            set(vertex ? Vertex : Fragment, vertex ? Op::VertexBuffer : Op::FragmentBuffer,
++                a[2], stateMix(stateHash(bytes, a[1])) ^ stateMix(a[1]) ^ 2);
++            return;
++        }
++        case Op::VertexTexture: case Op::VertexSampler:
++            set(Vertex, op, a[0], object);
++            return;
++        case Op::FragmentTexture: case Op::FragmentSampler:
++            set(Texture, op, a[0], object);
++            return;
++        case Op::Viewports:
++            set(Raster, op, 0, stateHash(batch.viewports.data() + a[0], sizeof(MTLViewport) * a[1]));
++            return;
++        case Op::Scissors:
++            set(Raster, op, 0, stateHash(batch.scissors.data() + a[0], sizeof(MTLScissorRect) * a[1]));
++            return;
++        case Op::Pipeline: case Op::DepthStencil:
++            set(Raster, op, 0, object);
++            return;
++        case Op::Resource:
++            writesResource |= (a[0] & MTLResourceUsageWrite) != 0;
++            return;
++        case Op::Visibility:
++            visibility = a[0] != MTLVisibilityResultModeDisabled;
++            break;
++        case Op::Draw: case Op::Indexed:
++            draws.push_back({state, object, a, op == Op::Indexed, a[0] == MTLPrimitiveTypeTriangle,
++                             visibility, writesResource});
++            return;
++        case Op::ColorStore: case Op::DepthStore: case Op::StencilStore:
++            return;
++        default:
++            break;
++        }
++        set(Raster, op, 0, stateHash(a.data(), sizeof(a)));
++    }
++
++    void forward(SEL selector) {
++        if (selector == @selector(setLabel:) || selector == @selector(label) ||
++            selector == @selector(pushDebugGroup:) || selector == @selector(popDebugGroup) ||
++            selector == @selector(insertDebugSignpost:))
++            return;
++        ++opaqueCalls[sel_getName(selector)];
++    }
++
++    void finish() const {
++        if (draws.empty()) return;
++        FILE* log = drawStateLog();
++        static std::atomic<uint64_t> next{1};
++        const uint64_t identifier = next.fetch_add(1, std::memory_order_relaxed);
++        // Keep a whole encoder together even if another renderer thread is active.
++        flockfile(log);
++        std::fprintf(log, "B %llu %llu %llu %zu %zu",
++                     (unsigned long long)identifier, (unsigned long long)serial, (unsigned long long)begin,
++                     draws.size(), opaqueCalls.size());
++        for (size_t i = 0; i < kDrawStateFields; i++)
++            std::fprintf(log, " %llu %llu", (unsigned long long)sets[i], (unsigned long long)unchanged[i]);
++        std::fprintf(log, "\n");
++        for (const auto& [name, count] : opaqueCalls)
++            std::fprintf(log, "X %s %u\n", name.c_str(), count);
++        for (const auto& draw : draws) {
++            std::fprintf(log, "D");
++            for (auto value : draw.state) std::fprintf(log, " %llu", (unsigned long long)value);
++            std::fprintf(log, " %u %u %u %u %llu", unsigned(draw.indexed), unsigned(draw.triangleList),
++                         unsigned(draw.visibility), unsigned(draw.writesResource), (unsigned long long)draw.indexObject);
++            for (auto value : draw.args) std::fprintf(log, " %llu", (unsigned long long)value);
++            std::fprintf(log, "\n");
++        }
++        std::fflush(log);
++        funlockfile(log);
++    }
++};
