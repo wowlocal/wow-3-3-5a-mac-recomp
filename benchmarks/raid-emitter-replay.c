@@ -17,6 +17,15 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#if defined(OCERZ_EMITTER_SHADOW)
+#include "m32_particle_shadow.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <semaphore.h>
+#include <sys/stat.h>
+#include <time.h>
+#endif
+
 enum {
     CALL = 0x8831a9, RETURN = 0x8831ae, CS32 = 0x0f,
     STACK_SIZE = 8192, MAX_JOB_PAGES = 512, MAX_ACTIVE_SPANS = 65536,
@@ -253,8 +262,154 @@ static void *replay_calls(void *opaque)
     return (void *)(uintptr_t)(mismatched_outputs || mismatched_state);
 }
 
+#if defined(OCERZ_EMITTER_SHADOW)
+static void assign_shadow_range(Replay *replay, uint32_t where, const unsigned char *data, uint32_t bytes)
+{
+    map_span(replay, where, bytes, 0);
+    uint64_t end = (uint64_t)where + bytes;
+    if (where < replay->code_end && replay->code_first < end) {
+        if (where < replay->text || end > (uint64_t)replay->text + replay->text_size ||
+            memcmp(m32_h(where), data, bytes))
+            fail("the live input disagrees with original guest text");
+    } else {
+        memcpy(m32_h(where), data, bytes);
+    }
+}
+
+static void execute_shadow(Replay *replay, ShadowSlot *slot)
+{
+    slot->started = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    const EarlyRow *captured = &slot->capture;
+    const uint32_t stack = (uint32_t)slot->before.gpr[OCERZ_RSP];
+    if (captured->status != EARLY_READY || captured->selected < 32 || captured->selected > EARLY_LIMIT ||
+        (captured->stride != 24 && captured->stride != 36) || stack < STACK_SIZE + 4096 ||
+        stack > UINT32_MAX - 32 || captured->ranges > EARLY_RANGES || captured->bytes > EARLY_BYTES)
+        fail("invalid queued shadow call");
+    map_span(replay, stack - STACK_SIZE, STACK_SIZE + 32, 1);
+    map_span(replay, slot->emitter, 0x230, 1);
+    map_span(replay, slot->layout, sizeof slot->actual.layout, 1);
+    if (captured->stride == 24)
+        map_span(replay, slot->normal, sizeof slot->actual.normal, 1);
+    uint32_t reserved = captured->selected * 4 * captured->stride;
+    map_span(replay, slot->destination, reserved, 1);
+    memset(m32_h(slot->destination), 0xa5, reserved);
+    size_t offset = 0;
+    for (unsigned i = 0; i < captured->ranges; i++) {
+        EarlyRange range = slot->inputs.range[i];
+        if (!range.size || range.size > captured->bytes - offset)
+            fail("invalid queued source extent");
+        assign_shadow_range(replay, range.guest, slot->inputs.data + offset, range.size);
+        offset += range.size;
+    }
+    if (offset != captured->bytes) fail("incomplete shadow input");
+    restore_cpu(&replay->vm.cpu, &slot->before);
+    slot->copied = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    if (!run_emitter(&replay->vm)) fail("the queued original emitter did not return");
+    slot->computed = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    ShadowOutput *output = &slot->actual;
+    m32_particle_save_cpu(&output->cpu, &replay->vm.cpu);
+    memcpy(output->layout, m32_h(slot->layout), sizeof output->layout);
+    memcpy(output->bounds, m32_h(slot->emitter + 0x218), sizeof output->bounds);
+    if (captured->stride == 24)
+        memcpy(output->normal, m32_h(slot->normal), sizeof output->normal);
+    output->count = m32_rd(slot->emitter + 0x1c);
+    if (output->count > captured->selected || output->count * 4 != output->layout[8])
+        fail("queued emitter wrote an invalid vertex count");
+    output->bytes = output->count * 4 * captured->stride;
+    memcpy(output->vertex, m32_h(slot->destination), output->bytes);
+    slot->worker_status = 1;
+    slot->published = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+}
+
+static void write_shadow_report(Replay *replay, ShadowQueue *queue, uint64_t completed)
+{
+    OcerzCPU expected_cpu;
+    for (uint64_t i = 0; i < completed; i++) {
+        ShadowSlot *slot = &queue->slots[i];
+        uint64_t original_done = atomic_load_explicit(&slot->original_done, memory_order_acquire);
+        unsigned result = 0, state = 0;
+        if (slot->worker_status && original_done && slot->original_status) {
+            const ShadowOutput *actual = &slot->actual, *original = &slot->original;
+            if (actual->bytes != original->bytes || actual->count != original->count) result |= 1;
+            if (actual->bytes == original->bytes && memcmp(actual->vertex, original->vertex, actual->bytes))
+                result |= 2;
+            if (memcmp(actual->bounds, original->bounds, sizeof actual->bounds)) result |= 4;
+            if (memcmp(actual->layout, original->layout, sizeof actual->layout)) result |= 8;
+            if (slot->capture.stride == 24 && memcmp(actual->normal, original->normal, sizeof actual->normal))
+                result |= 16;
+            restore_cpu(&replay->vm.cpu, &actual->cpu);
+            state = compare_cpu(&replay->vm.cpu, &original->cpu, &expected_cpu);
+        }
+        printf("ROW %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64
+               " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %u %u %u %u %u %u %u %u %u %u\n",
+               slot->capture.sequence, slot->capture.cpu, slot->capture.call, slot->capture.begin,
+               slot->capture.end, slot->enqueued, slot->started, slot->copied, slot->computed,
+               slot->published, slot->emitter, slot->destination, slot->capture.selected,
+               slot->capture.flags, slot->capture.stride, slot->actual.bytes,
+               slot->original_status, slot->worker_status, result, state);
+        printf("VERIFY %" PRIu64 " %" PRIu64 "\n", slot->capture.sequence, original_done);
+    }
+    printf("{\"pid\":%d,\"produced\":%" PRIu64 ",\"completed\":%" PRIu64
+           ",\"attempts\":%" PRIu64 ",\"declined\":%" PRIu64 ",\"full\":%" PRIu64
+           ",\"notification_errors\":%" PRIu64 "}\n", getpid(), atomic_load(&queue->header.produced),
+           completed, atomic_load(&queue->header.attempts), atomic_load(&queue->header.declined),
+           atomic_load(&queue->header.full), atomic_load(&queue->header.notification_errors));
+}
+
+static int shadow_command(const char *path, const char *semaphore, const char *warm)
+{
+    static Replay replay;
+    replay.input = fopen(warm, "rb");
+    if (!replay.input || setenv("OCERZ_TCACHE", "off", 1) || replay_calls(&replay))
+        fail("the linked worker did not pass warmup");
+    fclose(replay.input);
+    int fd = open(path, O_RDWR | O_CLOEXEC);
+    struct stat file;
+    if (fd < 0 || fstat(fd, &file) || file.st_size != sizeof(ShadowQueue))
+        fail("invalid shadow queue backing file");
+    ShadowQueue *queue = mmap(NULL, sizeof *queue, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (queue == MAP_FAILED) fail("cannot map shadow queue");
+    sem_t *notify = sem_open(semaphore, O_CREAT | O_EXCL, 0600, 0);
+    if (notify == SEM_FAILED) fail("cannot open shadow notification");
+    atomic_store_explicit(&queue->header.worker_ready, (uint64_t)getpid(), memory_order_release);
+    uint64_t index = 0;
+    for (;;) {
+        int rc;
+        do { rc = sem_wait(notify); } while (rc && errno == EINTR);
+        if (rc) fail("shadow notification failed");
+        uint64_t produced = atomic_load_explicit(&queue->header.produced, memory_order_acquire);
+        if (produced > SHADOW_CAPACITY) fail("shadow queue overflow");
+        if (index == produced) {
+            if (atomic_load_explicit(&queue->header.shutdown, memory_order_acquire)) break;
+            continue;
+        }
+        ShadowSlot *slot = &queue->slots[index];
+        if (slot->capture.sequence != index + 1) fail("out-of-order shadow packet");
+        execute_shadow(&replay, slot);
+        while (replay.page_count) {
+            uint32_t page = replay.pages[--replay.page_count];
+            if (ocerz_unmap(page, replay.page_size) != OCERZ_OK) fail("cannot release shadow input pages");
+        }
+        atomic_store_explicit(&queue->header.completed, ++index, memory_order_release);
+    }
+    write_shadow_report(&replay, queue, index);
+    sem_close(notify);
+    sem_unlink(semaphore);
+    munmap(queue, sizeof *queue);
+    return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
+ #if defined(OCERZ_EMITTER_SHADOW)
+    if (argc == 2 && !strcmp(argv[1], "--shadow-size")) {
+        printf("%zu\n", sizeof(ShadowQueue));
+        return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "--shadow")) return shadow_command(argv[2], argv[3], argv[4]);
+ #endif
     if (argc != 2) fail("usage: test_emitter_replay CAPTURE_FILE");
     if (setenv("OCERZ_NO_CHAIN", "1", 1) || setenv("OCERZ_NO_RAS", "1", 1) ||
         setenv("OCERZ_TCACHE", "off", 1))

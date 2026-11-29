@@ -3895,3 +3895,31 @@ The pre-call copies matched all required input bytes in **226 of 228** checked c
 | Share of requested particles in successfully staged calls selecting at least 32 | 54.67% | 53.43% |
 
 The subset threshold matches the earlier recorder's large-emitter sampling boundary. The workload share uses original selected counts and can include particles that the emitter later culls. All four windows verified the native 5K target, the fixed camera and all 26 cast times. The original runtime was restored. Live worker execution, synchronization and performance remain separate measurements. [Pre-call input coverage, exact replay and game-thread timings](results/raid-native-5k-early-inputs.json)
+
+### Compare a live producer with a linked emitter worker
+
+Apply `patches/aarchx-m32-raid-emitter-shadow.patch` after the early-inputs patch. Install the diagnostic ARM64 runtime and use the vertex-consumer renderer with `OCERZ_M32_SMALL_VERTEX_STORAGE=1`. Verify the same native 5120 × 2880 maximum-quality raid and original 26 cast times. Enable the previous particle plans, storage, render phases, vertex audit and Metal submission logs. Leave the original emitter and rendering active.
+
+Build `benchmarks/raid-emitter-replay.c` as `tests/unit/test_emitter_replay.c`. Pass `PGO_LINK_FLAGS='-Isrc -DOCERZ_EMITTER_SHADOW=1'`. Use `--shadow-size` to size a fresh private shared queue file. Start the helper with `--shadow QUEUE_FILE SEMAPHORE_NAME EARLY_REPLAY_CASES`, using the verified early-capture package for warmup. Wait for its PID at byte 32 of the queue header. Give the client the same paths via `OCERZ_M32_PARTICLE_SHADOW_QUEUE` and `OCERZ_M32_PARTICLE_SHADOW_SEMAPHORE`. Verify both process settings and save `1` to `shadow-mode.txt`.
+
+Record `native-5k-emitter-shadow-1` and `native-5k-emitter-shadow-2` as verified 45-second launches. In each run, arm the vertex, particle-plan, phase and queue logs for 320 ms at 3, 16 and 29 seconds after readiness. The queue's aligned arm word sits at byte 16. Record the producer's start and end indices as `jobs` beside the phase and layout indices in `storage-gates.json`. After the original game exits and the queue drains, set its shutdown word at byte 24 to 1 and post the semaphore. Save helper stdout as `worker.log` and stderr as `worker.stderr`.
+
+The producer copies inputs before `0x8831a9` and queues only the five previously checked heavy layouts. Their selected particle count is between 32 and 256. The worker runs the complete linked i386 call in its own AArchX process, preserving original logical addresses, and writes its own vertex payload and CPU state. The original call records the independent reference result. Neither process waits on the other before publishing its result. The timing includes notifications, queueing, private guest memory staging, the linked JIT call and publication into the shared queue. It ends before a live copy into the renderer's vertex buffer.
+
+```sh
+python3 benchmarks/summarize-raid-native-5k-emitter-shadow.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
+```
+
+The two captures compared **1,510** calls with zero vertex, metadata or checked CPU-state differences. Both queues drained without dropping a packet. The content checks verified **9,038** consecutive GPU completions across the two runs and the original camera and cast timings.
+
+The original mapping and renderer audit provided the first associated Metal submission for **532** calls. Every matched result was published before that submission. Only **six** were ready before the original unmap. In **118** output batches, every matched result was ready before their earliest matched submission. The smallest measured margin after the final result in such a batch was **122.75 µs**.
+
+| Shadow worker timing | First launch | Second launch |
+| --- | ---: | ---: |
+| Median notification and queue time | 25.88 µs | 130.33 µs |
+| Median private-address-space staging time | 39.88 µs | 65.04 µs |
+| Median linked i386 call time | 13.17 µs | 24.17 µs |
+| Median enqueue to published result | 108.08 µs | 230.63 µs |
+| P99 enqueue to published result | 589.17 µs | 1,841.92 µs |
+
+No matched emitter was filled again before its first observed Metal submission. The renderer audit recorded no CPU access to the matching direct vertex storage before submission. The scope covers the verified mappings and observed consumers. A live replacement still needs to publish count and cursor state on the game thread, preserve the fallback, and put the completed vertex bytes into the renderer's storage before the first consumer. These measurements establish comparison and scheduling evidence. Throughput and frame-time A/B still require a live replacement. [Linked worker comparisons and Metal deadlines](results/raid-native-5k-emitter-shadow.json)

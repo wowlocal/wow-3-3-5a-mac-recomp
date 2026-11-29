@@ -1,0 +1,283 @@
+{
+  "guest_image_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "22f7bab1b1173c81027eba9386b694fa826f8364fd40717856fbb01d0e63382a",
+    "runtime_signed_sha256": "38827bfaf13134750825708eca7dd70a1e84afe724b8adba0bc462147a568367",
+    "renderer_sha256": "2ed430ccba0f6645a6305d4ea24b4274cb42fc24a537f64f8ca9bfac6995ee71"
+  },
+  "worker_sha256": "02c400171ac4d564d458d198b6294086e6d87983aabc61d3270bba5ea42da999",
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "i386_checks_passed": 812,
+  "warm_input_sha256": "f158c3965972989ee79aa50428e5d489833ed84438e39eb64d3f9108bdeeaf35",
+  "captures": [
+    {
+      "case": "native-5k-emitter-shadow-1",
+      "gpu_window": {
+        "stream": 1,
+        "pid": 2003,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4479,
+        "first_sequence": 4647,
+        "last_sequence": 9125,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44996851250,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 99.5111111111111,
+        "p99_gpu_completion_gap_ns": 14244625,
+        "min_draws": 877,
+        "max_draws": 1185
+      },
+      "cast_rows": 26,
+      "queue": {
+        "pid": 1952,
+        "produced": 636,
+        "completed": 636,
+        "attempts": 18012,
+        "declined": 17376,
+        "full": 0,
+        "notification_errors": 0
+      },
+      "correctness_and_first_submit": {
+        "verified_original_outputs": 636,
+        "output_mismatches": 0,
+        "cpu_state_mismatches": 0,
+        "missing_original_outputs": 0,
+        "exact_jobs_with_first_metal_submission": 265,
+        "exact_jobs_ready_before_first_metal_submit": 265,
+        "exact_jobs_missing_first_metal_submit": 0,
+        "exact_jobs_without_qualified_first_submit": 371,
+        "exact_jobs_ready_before_original_unmap": 3,
+        "matched_emitters_filled_again_before_first_metal_submit": 0,
+        "matched_emitters_filled_again_before_worker_publish": 0
+      },
+      "differences": [],
+      "observed_latency": {
+        "producer_capture_ns": {
+          "mean": 2332.396226415094,
+          "median": 1667,
+          "p99": 10875
+        },
+        "capture_to_queue_publication_ns": {
+          "mean": 3825.181132075472,
+          "median": 2666,
+          "p99": 15792
+        },
+        "notification_and_queue_ns": {
+          "mean": 61827.03773584906,
+          "median": 25875,
+          "p99": 361333
+        },
+        "private_address_space_staging_ns": {
+          "mean": 55128.750943396226,
+          "median": 39875,
+          "p99": 169667
+        },
+        "whole_linked_i386_call_ns": {
+          "mean": 18209.30566037736,
+          "median": 13166,
+          "p99": 79625
+        },
+        "publish_complete_result_ns": {
+          "mean": 6061.950943396227,
+          "median": 1708,
+          "p99": 50750
+        },
+        "enqueue_to_published_ns": {
+          "mean": 141227.04528301887,
+          "median": 108083,
+          "p99": 589166
+        },
+        "enqueue_to_first_metal_submit_ns": {
+          "mean": 2412560.762264151,
+          "median": 2293416,
+          "p99": 4714000
+        },
+        "published_to_first_metal_submit_ns": {
+          "mean": 2271333.716981132,
+          "median": 2159541,
+          "p99": 4634958
+        },
+        "published_to_original_unmap_ns": {
+          "mean": -109262.74339622642,
+          "median": -80708,
+          "p99": 1334
+        },
+        "original_call_and_validation_ns": {
+          "mean": 19177.18490566038,
+          "median": 16542,
+          "p99": 46375
+        }
+      },
+      "matched_output_batches": {
+        "with_matched_jobs": 58,
+        "all_matched_results_before_the_earliest_matched_submission": 58,
+        "last_result_to_earliest_matching_submission_ns": {
+          "mean": 1119507.1551724137,
+          "median": 902521.0,
+          "p99": 4888916
+        },
+        "minimum_last_result_to_earliest_matching_submission_ns": 574041,
+        "jobs_per_batch": {
+          "mean": 4.568965517241379,
+          "median": 5.0,
+          "p99": 8
+        },
+        "vertices_per_batch": {
+          "mean": 1481.1724137931035,
+          "median": 1222.0,
+          "p99": 3872
+        }
+      },
+      "renderer_vertex_consumers": {
+        "matched_promoted_groups": 3077,
+        "groups_with_observed_vertex_binding": 3077,
+        "groups_with_verified_render_submission": 3077,
+        "groups_without_observed_cpu_access_or_remap_before_submit": 3077,
+        "groups_with_observed_cpu_events_in_lifetime": 0,
+        "groups_with_cpu_event_before_first_gpu_submit": 0,
+        "observed_overlapping_map_before_final_submit": 0,
+        "groups_without_observed_vertex_binding": 0,
+        "groups_without_verified_render_submission": 0
+      }
+    },
+    {
+      "case": "native-5k-emitter-shadow-2",
+      "gpu_window": {
+        "stream": 1,
+        "pid": 61331,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4559,
+        "first_sequence": 4630,
+        "last_sequence": 9188,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44997979125,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 101.28888888888889,
+        "p99_gpu_completion_gap_ns": 14103125,
+        "min_draws": 873,
+        "max_draws": 1222
+      },
+      "cast_rows": 26,
+      "queue": {
+        "pid": 61310,
+        "produced": 874,
+        "completed": 874,
+        "attempts": 18630,
+        "declined": 17756,
+        "full": 0,
+        "notification_errors": 0
+      },
+      "correctness_and_first_submit": {
+        "verified_original_outputs": 874,
+        "output_mismatches": 0,
+        "cpu_state_mismatches": 0,
+        "missing_original_outputs": 0,
+        "exact_jobs_with_first_metal_submission": 267,
+        "exact_jobs_ready_before_first_metal_submit": 267,
+        "exact_jobs_missing_first_metal_submit": 0,
+        "exact_jobs_without_qualified_first_submit": 607,
+        "exact_jobs_ready_before_original_unmap": 3,
+        "matched_emitters_filled_again_before_first_metal_submit": 0,
+        "matched_emitters_filled_again_before_worker_publish": 0
+      },
+      "differences": [],
+      "observed_latency": {
+        "producer_capture_ns": {
+          "mean": 2662.734082397004,
+          "median": 1666,
+          "p99": 13458
+        },
+        "capture_to_queue_publication_ns": {
+          "mean": 4752.662921348315,
+          "median": 2750,
+          "p99": 48291
+        },
+        "notification_and_queue_ns": {
+          "mean": 220695.0936329588,
+          "median": 130334,
+          "p99": 1693916
+        },
+        "private_address_space_staging_ns": {
+          "mean": 69080.94756554307,
+          "median": 65042,
+          "p99": 171750
+        },
+        "whole_linked_i386_call_ns": {
+          "mean": 30710.861423220973,
+          "median": 24167,
+          "p99": 99583
+        },
+        "publish_complete_result_ns": {
+          "mean": 8611.87265917603,
+          "median": 4458,
+          "p99": 45417
+        },
+        "enqueue_to_published_ns": {
+          "mean": 329098.7752808989,
+          "median": 230625,
+          "p99": 1841916
+        },
+        "enqueue_to_first_metal_submit_ns": {
+          "mean": 2586040.981273408,
+          "median": 2486791,
+          "p99": 5894583
+        },
+        "published_to_first_metal_submit_ns": {
+          "mean": 2256942.205992509,
+          "median": 2137583,
+          "p99": 5761916
+        },
+        "published_to_original_unmap_ns": {
+          "mean": -293667.8988764045,
+          "median": -200583,
+          "p99": 1959
+        },
+        "original_call_and_validation_ns": {
+          "mean": 22711.767790262173,
+          "median": 20750,
+          "p99": 62250
+        }
+      },
+      "matched_output_batches": {
+        "with_matched_jobs": 60,
+        "all_matched_results_before_the_earliest_matched_submission": 60,
+        "last_result_to_earliest_matching_submission_ns": {
+          "mean": 947816.6333333333,
+          "median": 667020.5,
+          "p99": 4308458
+        },
+        "minimum_last_result_to_earliest_matching_submission_ns": 122750,
+        "jobs_per_batch": {
+          "mean": 4.45,
+          "median": 4.0,
+          "p99": 10
+        },
+        "vertices_per_batch": {
+          "mean": 1901.4,
+          "median": 1880.0,
+          "p99": 3792
+        }
+      },
+      "renderer_vertex_consumers": {
+        "matched_promoted_groups": 2688,
+        "groups_with_observed_vertex_binding": 2688,
+        "groups_with_verified_render_submission": 2688,
+        "groups_without_observed_cpu_access_or_remap_before_submit": 2688,
+        "groups_with_observed_cpu_events_in_lifetime": 0,
+        "groups_with_cpu_event_before_first_gpu_submit": 0,
+        "observed_overlapping_map_before_final_submit": 0,
+        "groups_without_observed_vertex_binding": 0,
+        "groups_without_verified_render_submission": 0
+      }
+    }
+  ]
+}

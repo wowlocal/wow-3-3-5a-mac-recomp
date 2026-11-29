@@ -1,0 +1,362 @@
+diff --git a/src/m32_particle_early.c b/src/m32_particle_early.c
+--- a/src/m32_particle_early.c
++++ b/src/m32_particle_early.c
+@@ -1,5 +1,5 @@
+ /* Diagnostic for staging a complete emitter's inputs before its original call. */
+-#include "ocerz/cpu.h"
++#include "m32_particle_early.h"
+ #include "ocerz/m32.h"
+ #include "ocerz/mem.h"
+
+@@ -14,9 +14,7 @@
+ #include <unistd.h>
+
+ enum {
+-    EARLY_RANGES = 288, EARLY_BYTES = 20 * 1024, EARLY_LIMIT = 256,
+     EARLY_COMPARE_SLOTS = 1 << 12, EARLY_CLOCK_SLOTS = 1 << 17,
+-    EARLY_UNSUPPORTED = 0, EARLY_READY = 1, EARLY_BUSY = 2, EARLY_UNREADABLE = 3,
+ };
+
+ typedef struct {
+@@ -25,20 +23,6 @@
+ } EarlyLog;
+
+ typedef struct {
+-    uint64_t sequence, call, begin, end, cpu;
+-    uint32_t bytes, ranges, selected, flags, stride, status;
+-} EarlyRow;
+-
+-typedef struct {
+-    uint32_t guest, size;
+-} EarlyRange;
+-
+-typedef struct {
+-    EarlyRange range[EARLY_RANGES];
+-    unsigned char data[EARLY_BYTES];
+-} EarlyBytes;
+-
+-typedef struct {
+     EarlyRow row;
+     EarlyBytes inputs;
+ } EarlyCompareRow;
+@@ -75,6 +59,7 @@
+     EarlyBytes *out;
+     uint32_t stack, emitter;
+     uint64_t last_page;
++    int heavy_only;
+ } EarlyRequest;
+
+ static const unsigned char *stage(EarlyRequest *request, uint64_t guest, uint32_t size)
+@@ -105,6 +90,18 @@
+     return v;
+ }
+
++static int verified_heavy_shape(uint32_t flags, uint32_t stride)
++{
++    switch (flags) {
++    case 0x1010484: case 0x1010487:
++        return stride == 24 || stride == 36;
++    case 0x1050087:
++        return stride == 36;
++    default:
++        return 0;
++    }
++}
++
+ static int capture_inputs(void *opaque)
+ {
+     static const EarlyRange image_inputs[] = {
+@@ -119,12 +116,15 @@
+     if (!args) return 0;
+     uint32_t emitter = get_word(args, 0), layout = get_word(args, 4), matrix = get_word(args, 12);
+     row->selected = get_word(args, 8);
+-    if (emitter != request->emitter || !row->selected || row->selected > EARLY_LIMIT) return 0;
++    if (emitter != request->emitter || !row->selected || row->selected > EARLY_LIMIT ||
++        (request->heavy_only && row->selected < 32))
++        return 0;
+     const unsigned char *state = stage(request, emitter, 0x230);
+     const unsigned char *cursor = stage(request, layout, 36);
+     if (!state || !cursor) return 0;
+     row->flags = get_word(state, 0x134);
+     row->stride = get_word(cursor, 16);
++    if (request->heavy_only && !verified_heavy_shape(row->flags, row->stride)) return 0;
+     if (row->flags & 0x20 || row->selected > get_word(state, 0x50) || get_word(cursor, 32))
+         return 0;
+     uint32_t destination = get_word(cursor, 0), normal = get_word(cursor, 4);
+@@ -188,13 +188,19 @@
+     EarlyRow *row = (void *)((unsigned char *)(log_buffer + 1) + row_size * index);
+     EarlyBytes *bytes = comparison ? &((EarlyCompareRow *)row)->inputs : &timing_inputs;
+     *row = (EarlyRow){.sequence = index + 1, .call = call_tick, .cpu = owner};
++    m32_particle_stage_inputs(cpu, row, bytes, 0);
++    atomic_store_explicit(&log_buffer->count, index + 1, memory_order_release);
++}
++
++void m32_particle_stage_inputs(OcerzCPU *cpu, EarlyRow *row, EarlyBytes *bytes, int heavy_only)
++{
+     EarlyRequest request = {
+         .row = row, .out = bytes, .stack = cpu->gpr[OCERZ_RSP], .emitter = cpu->gpr[OCERZ_RSI],
++        .heavy_only = heavy_only,
+     };
+     row->begin = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+     int captured = ocerz_mem_try_snapshot(capture_inputs, &request);
+     row->end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+     if (captured == 1) row->status = EARLY_READY;
+     else if (captured < 0) row->status = EARLY_BUSY;
+-    atomic_store_explicit(&log_buffer->count, index + 1, memory_order_release);
+ }
+diff --git a/src/m32_particle_early.h b/src/m32_particle_early.h
+new file mode 100644
+--- /dev/null
++++ b/src/m32_particle_early.h
+@@ -0,0 +1,30 @@
++#ifndef OCERZ_M32_PARTICLE_EARLY_H
++#define OCERZ_M32_PARTICLE_EARLY_H
++
++#include "ocerz/cpu.h"
++#include "m32_particle_replay_capture.h"
++
++enum {
++    EARLY_RANGES = 288, EARLY_BYTES = 20 * 1024, EARLY_LIMIT = 256,
++    EARLY_UNSUPPORTED = 0, EARLY_READY = 1, EARLY_BUSY = 2, EARLY_UNREADABLE = 3,
++};
++
++typedef struct {
++    uint64_t sequence, call, begin, end, cpu;
++    uint32_t bytes, ranges, selected, flags, stride, status;
++} EarlyRow;
++
++typedef struct {
++    uint32_t guest, size;
++} EarlyRange;
++
++typedef struct {
++    EarlyRange range[EARLY_RANGES];
++    unsigned char data[EARLY_BYTES];
++} EarlyBytes;
++
++void m32_particle_early_capture(OcerzCPU *cpu, uint64_t call_tick, int comparison);
++void m32_particle_stage_inputs(OcerzCPU *cpu, EarlyRow *row, EarlyBytes *bytes, int heavy_only);
++void m32_particle_save_cpu(EmitterCPUState *out, const OcerzCPU *cpu);
++
++#endif
+diff --git a/src/m32_particle_plan.c b/src/m32_particle_plan.c
+--- a/src/m32_particle_plan.c
++++ b/src/m32_particle_plan.c
+@@ -1,6 +1,6 @@
+ /* Read-only diagnostic at the original mapped particle group boundaries. */
+ #include "ocerz/interp.h"
+-#include "m32_particle_replay_capture.h"
++#include "m32_particle_shadow.h"
+
+ #include "ocerz/m32.h"
+ #include "ocerz/mem.h"
+@@ -16,7 +16,6 @@
+ #include <time.h>
+ #include <unistd.h>
+
+-extern void m32_particle_early_capture(OcerzCPU *cpu, uint64_t call_tick, int comparison);
+
+ enum {
+     MAP_RETURN = 0x97c8c3, FILL = 0x97c9fb, ADVANCE = 0x97ca30, UNMAP = 0x97c906,
+@@ -75,7 +74,7 @@
+     return replay_rows != NULL;
+ }
+
+-static void save_replay_cpu(EmitterCPUState *out, const OcerzCPU *cpu)
++void m32_particle_save_cpu(EmitterCPUState *out, const OcerzCPU *cpu)
+ {
+     memcpy(out->gpr, cpu->gpr, sizeof out->gpr);
+     out->rflags = cpu->rflags;
+@@ -140,7 +139,7 @@
+             .normal = w[7], .destination = w[6], .selected = w[1], .stride = stride, .flags = w[18],
+             .memory_first = atomic_load_explicit(&memory[0], memory_order_relaxed),
+         };
+-        save_replay_cpu(&active_replay->before, cpu);
++        m32_particle_save_cpu(&active_replay->before, cpu);
+         m32_particle_early_capture(cpu, row->tick, 1);
+         atomic_store_explicit(&memory[2], (uintptr_t)cpu, memory_order_release);
+         return;
+@@ -161,7 +160,7 @@
+     sample->bytes = w[14] * sample->stride;
+     memcpy(sample->cursor, w + 6, sizeof sample->cursor);
+     memcpy(sample->normal_words, w + 15, sizeof sample->normal_words);
+-    save_replay_cpu(&sample->after, cpu);
++    m32_particle_save_cpu(&sample->after, cpu);
+     if (ocerz_mem_try_snapshot(copy_replay_result, sample) != 1) return;
+     uint64_t sequence = atomic_load_explicit(replay_count, memory_order_relaxed) + 1;
+     sample->sequence = sequence;
+@@ -464,6 +463,8 @@
+
+ void m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn)
+ {
++    if (insn->rip == QUAD_CALL || insn->rip == QUAD_RETURN)
++        m32_particle_shadow_boundary(cpu, insn->rip == QUAD_CALL);
+     if (insn->rip == QUAD_CALL) m32_particle_early_capture(cpu, 0, 0);
+     _Atomic uint64_t *memory = NULL;
+     int replay_enabled = 0;
+diff --git a/src/m32_particle_shadow.c b/src/m32_particle_shadow.c
+new file mode 100644
+--- /dev/null
++++ b/src/m32_particle_shadow.c
+@@ -0,0 +1,118 @@
++/* Feed a private worker for comparison while the original client still renders. */
++#include "m32_particle_shadow.h"
++#include "ocerz/m32.h"
++#include "ocerz/mem.h"
++
++#include <fcntl.h>
++#include <pthread.h>
++#include <semaphore.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <time.h>
++#include <unistd.h>
++
++static pthread_once_t open_once = PTHREAD_ONCE_INIT;
++static ShadowQueue *queue;
++static sem_t *notification;
++static _Atomic uintptr_t producer;
++static _Thread_local ShadowSlot *active;
++
++static void open_queue(void)
++{
++    const char *path = getenv("OCERZ_M32_PARTICLE_SHADOW_QUEUE");
++    const char *name = getenv("OCERZ_M32_PARTICLE_SHADOW_SEMAPHORE");
++    if (!path || !name) return;
++    int fd = open(path, O_RDWR | O_CLOEXEC);
++    if (fd < 0) return;
++    struct stat item;
++    void *mapped = MAP_FAILED;
++    if (fstat(fd, &item) == 0 && S_ISREG(item.st_mode) && item.st_size == sizeof(ShadowQueue))
++        mapped = mmap(NULL, sizeof(ShadowQueue), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++    close(fd);
++    if (mapped == MAP_FAILED) return;
++    notification = sem_open(name, 0);
++    if (notification == SEM_FAILED) {
++        munmap(mapped, sizeof(ShadowQueue));
++        return;
++    }
++    queue = mapped;
++}
++
++static int read_guest(void *out, uint64_t guest, size_t len)
++{
++    uint64_t end = guest + len;
++    if (guest < 4096 || end > (1ull << 32)) return 0;
++    for (uint64_t page = guest & ~4095ull; page < end; page += 4096)
++        if (!ocerz_addr_readable(page)) return 0;
++    memcpy(out, m32_h((uint32_t)guest), len);
++    return 1;
++}
++
++static int capture_original(void *opaque)
++{
++    ShadowSlot *slot = opaque;
++    ShadowOutput *output = &slot->original;
++    if (!read_guest(output->layout, slot->layout, sizeof output->layout) ||
++        !read_guest(output->bounds, (uint64_t)slot->emitter + 0x218, sizeof output->bounds) ||
++        !read_guest(&output->count, (uint64_t)slot->emitter + 0x1c, 4) ||
++        output->count > slot->capture.selected || output->count * 4 != output->layout[8])
++        return 0;
++    if (slot->capture.stride == 24 && !read_guest(output->normal, slot->normal, sizeof output->normal))
++        return 0;
++    output->bytes = output->count * 4 * slot->capture.stride;
++    return !output->bytes || read_guest(output->vertex, slot->destination, output->bytes);
++}
++
++void m32_particle_shadow_boundary(OcerzCPU *cpu, int before)
++{
++    if (!before && active) {
++        ShadowSlot *slot = active;
++        active = NULL;
++        m32_particle_save_cpu(&slot->original.cpu, cpu);
++        slot->original_status = ocerz_mem_try_snapshot(capture_original, slot) == 1;
++        atomic_store_explicit(&slot->original_done, clock_gettime_nsec_np(CLOCK_UPTIME_RAW), memory_order_release);
++    }
++    if (!before) return;
++    pthread_once(&open_once, open_queue);
++    if (!queue || active || !atomic_load_explicit(&queue->header.armed, memory_order_relaxed) ||
++        !atomic_load_explicit(&queue->header.worker_ready, memory_order_acquire))
++        return;
++    uintptr_t owner = atomic_load_explicit(&producer, memory_order_acquire);
++    if (!owner) {
++        atomic_compare_exchange_strong(&producer, &owner, (uintptr_t)cpu);
++        owner = atomic_load_explicit(&producer, memory_order_acquire);
++    }
++    if (owner != (uintptr_t)cpu) return;
++    atomic_fetch_add_explicit(&queue->header.attempts, 1, memory_order_relaxed);
++    uint64_t index = atomic_load_explicit(&queue->header.produced, memory_order_relaxed);
++    if (index >= SHADOW_CAPACITY) {
++        atomic_fetch_add_explicit(&queue->header.full, 1, memory_order_relaxed);
++        return;
++    }
++    ShadowSlot *slot = &queue->slots[index];
++    slot->capture = (EarlyRow){
++        .sequence = index + 1, .call = clock_gettime_nsec_np(CLOCK_UPTIME_RAW), .cpu = owner,
++    };
++    m32_particle_stage_inputs(cpu, &slot->capture, &slot->inputs, 1);
++    if (slot->capture.status != EARLY_READY) {
++        atomic_fetch_add_explicit(&queue->header.declined, 1, memory_order_relaxed);
++        return;
++    }
++    if (slot->inputs.range[0].size != 16 || slot->inputs.range[1].size != 0x230 ||
++        slot->inputs.range[2].size != 36)
++        abort();
++    uint32_t cursor[9];
++    memcpy(cursor, slot->inputs.data + 16 + 0x230, sizeof cursor);
++    slot->emitter = slot->inputs.range[1].guest;
++    slot->layout = slot->inputs.range[2].guest;
++    slot->destination = cursor[0];
++    slot->normal = cursor[1];
++    m32_particle_save_cpu(&slot->before, cpu);
++    active = slot;
++    slot->enqueued = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++    atomic_store_explicit(&queue->header.produced, index + 1, memory_order_release);
++    if (sem_post(notification))
++        atomic_fetch_add_explicit(&queue->header.notification_errors, 1, memory_order_relaxed);
++}
+diff --git a/src/m32_particle_shadow.h b/src/m32_particle_shadow.h
+new file mode 100644
+--- /dev/null
++++ b/src/m32_particle_shadow.h
+@@ -0,0 +1,38 @@
++#ifndef OCERZ_M32_PARTICLE_SHADOW_H
++#define OCERZ_M32_PARTICLE_SHADOW_H
++
++#include "m32_particle_early.h"
++#include <stdatomic.h>
++
++enum { SHADOW_CAPACITY = 4096 };
++
++typedef struct {
++    _Atomic uint64_t produced, completed, armed, shutdown, worker_ready;
++    _Atomic uint64_t attempts, declined, full, notification_errors;
++} ShadowHeader;
++
++typedef struct {
++    EmitterCPUState cpu;
++    uint32_t layout[9], normal[3], bounds[6], count, bytes;
++    unsigned char vertex[EMITTER_REPLAY_PAYLOAD];
++} ShadowOutput;
++
++typedef struct {
++    EarlyRow capture;
++    EarlyBytes inputs;
++    EmitterCPUState before;
++    uint32_t emitter, layout, normal, destination;
++    uint64_t enqueued, started, copied, computed, published;
++    _Atomic uint64_t original_done;
++    uint32_t worker_status, original_status;
++    ShadowOutput actual, original;
++} ShadowSlot;
++
++typedef struct {
++    ShadowHeader header;
++    ShadowSlot slots[SHADOW_CAPACITY];
++} ShadowQueue;
++
++void m32_particle_shadow_boundary(OcerzCPU *cpu, int before);
++
++#endif
