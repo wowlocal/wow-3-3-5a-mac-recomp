@@ -1,0 +1,456 @@
+{
+  "native_scope": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "draws": 131,
+    "frames": 4,
+    "debugger_source_region": [
+      1280,
+      2880
+    ],
+    "verified_samples_per_debugger_pixel": 4
+  },
+  "native_pixel_and_sample_comparison": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "frames": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 5,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 5,
+        "optimized_sample_mismatch": [
+          22,
+          0
+        ],
+        "forced_sample_mismatch": [
+          19,
+          0
+        ]
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 5,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 5,
+        "optimized_sample_mismatch": [
+          26,
+          0
+        ],
+        "forced_sample_mismatch": [
+          23,
+          0
+        ]
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 5,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 5,
+        "optimized_sample_mismatch": [
+          20,
+          0
+        ],
+        "forced_sample_mismatch": [
+          17,
+          0
+        ]
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 1,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 1,
+        "optimized_sample_mismatch": [
+          7,
+          0
+        ],
+        "forced_sample_mismatch": [
+          4,
+          0
+        ]
+      }
+    ],
+    "cache_construction_ms": 4.128083,
+    "hit_pixels": 13321208,
+    "poisoned_pixels": 13315231,
+    "optimized_mismatches": 16,
+    "forced_fallback_mismatches": 16
+  },
+  "unprofiled_paired_stage_envelopes": {
+    "vertex": {
+      "median_ms": [
+        0.10689599999999999,
+        0.126271
+      ],
+      "p99_ms": [
+        2.103375,
+        3.575792
+      ],
+      "median_paired_delta_ms": 0.03292725,
+      "median_control_repeat_ms": 0.041666499999999995,
+      "faster_pairs": 22
+    },
+    "fragment": {
+      "median_ms": [
+        2.3483335,
+        1.8413545
+      ],
+      "p99_ms": [
+        9.638959,
+        8.759125
+      ],
+      "median_paired_delta_ms": -0.6567915000000002,
+      "median_control_repeat_ms": 1.340562,
+      "faster_pairs": 32
+    }
+  },
+  "profiled_active_stages": {
+    "batches": 48,
+    "joined_active_encoders": 192,
+    "packets_without_windowserver_overlap": 6,
+    "fragment_ms_without_windowserver_overlap": {
+      "median": [
+        2.347792,
+        1.859146
+      ],
+      "p99": [
+        3.114916,
+        2.003
+      ],
+      "paired_delta_median": -0.5055937500000001,
+      "control_repeat_median": 0.028000000000000025,
+      "faster_pairs": 6
+    },
+    "vertex_ms": {
+      "median": [
+        0.11693700000000001,
+        0.142667
+      ],
+      "p99": [
+        3.503167,
+        4.586584
+      ],
+      "paired_delta_median": 0.03474999999999999,
+      "control_repeat_median": 0.036437500000000005,
+      "faster_pairs": 23
+    },
+    "fragment_ms": {
+      "median": [
+        2.3525415,
+        1.9244789999999998
+      ],
+      "p99": [
+        12.398958,
+        17.894625
+      ],
+      "paired_delta_median": -0.8806145,
+      "control_repeat_median": 1.1567710000000002,
+      "faster_pairs": 29
+    },
+    "union_ms": {
+      "median": [
+        2.5606665,
+        2.066729
+      ],
+      "p99": [
+        12.483583,
+        18.135666
+      ],
+      "paired_delta_median": -0.7942497500000002,
+      "control_repeat_median": 2.2964164999999994,
+      "faster_pairs": 30
+    },
+    "windowserver_ms": {
+      "median": [
+        4.603751000000001,
+        4.644294
+      ],
+      "p99": [
+        20.608294,
+        20.608294
+      ],
+      "paired_delta_median": 0.0,
+      "control_repeat_median": 0.05766650000000029,
+      "faster_pairs": 17
+    }
+  },
+  "wrapper_diagnostic": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "frames": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 5,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 5,
+        "optimized_sample_mismatch": [
+          19,
+          0
+        ],
+        "forced_sample_mismatch": [
+          19,
+          0
+        ]
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 5,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 5,
+        "optimized_sample_mismatch": [
+          23,
+          0
+        ],
+        "forced_sample_mismatch": [
+          23,
+          0
+        ]
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 5,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 5,
+        "optimized_sample_mismatch": [
+          17,
+          0
+        ],
+        "forced_sample_mismatch": [
+          17,
+          0
+        ]
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 1,
+        "optimized_above_one": 0,
+        "optimized_max_delta": 1,
+        "forced_fallback_mismatch": 1,
+        "optimized_sample_mismatch": [
+          4,
+          0
+        ],
+        "forced_sample_mismatch": [
+          4,
+          0
+        ]
+      }
+    ],
+    "cache_construction_ms": 10.558,
+    "hit_pixels": 13321208,
+    "poisoned_pixels": 14717390,
+    "optimized_mismatches": 16,
+    "forced_fallback_mismatches": 16
+  },
+  "gradient_diagnostic": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "frames": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 195066,
+        "optimized_above_one": 20861,
+        "optimized_max_delta": 13,
+        "forced_fallback_mismatch": 900665,
+        "optimized_sample_mismatch": [
+          776028,
+          0
+        ],
+        "forced_sample_mismatch": [
+          3596389,
+          0
+        ]
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 195061,
+        "optimized_above_one": 20861,
+        "optimized_max_delta": 13,
+        "forced_fallback_mismatch": 900630,
+        "optimized_sample_mismatch": [
+          776024,
+          0
+        ],
+        "forced_sample_mismatch": [
+          3596262,
+          0
+        ]
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 195063,
+        "optimized_above_one": 20861,
+        "optimized_max_delta": 13,
+        "forced_fallback_mismatch": 900632,
+        "optimized_sample_mismatch": [
+          776021,
+          0
+        ],
+        "forced_sample_mismatch": [
+          3596259,
+          0
+        ]
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 195061,
+        "optimized_above_one": 20860,
+        "optimized_max_delta": 13,
+        "forced_fallback_mismatch": 900628,
+        "optimized_sample_mismatch": [
+          776006,
+          0
+        ],
+        "forced_sample_mismatch": [
+          3596245,
+          0
+        ]
+      }
+    ],
+    "cache_construction_ms": 16.92875,
+    "hit_pixels": 13321208,
+    "poisoned_pixels": 13501724,
+    "optimized_mismatches": 780251,
+    "forced_fallback_mismatches": 3602555
+  },
+  "stencil_diagnostic": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "frames": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 793890,
+        "optimized_above_one": 659077,
+        "optimized_max_delta": 108,
+        "forced_fallback_mismatch": 0,
+        "optimized_sample_mismatch": [
+          2082629,
+          1144196
+        ],
+        "forced_sample_mismatch": [
+          0,
+          0
+        ]
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 793897,
+        "optimized_above_one": 659078,
+        "optimized_max_delta": 108,
+        "forced_fallback_mismatch": 0,
+        "optimized_sample_mismatch": [
+          2082657,
+          1144196
+        ],
+        "forced_sample_mismatch": [
+          0,
+          0
+        ]
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 793889,
+        "optimized_above_one": 659080,
+        "optimized_max_delta": 108,
+        "forced_fallback_mismatch": 0,
+        "optimized_sample_mismatch": [
+          2082630,
+          1144196
+        ],
+        "forced_sample_mismatch": [
+          0,
+          0
+        ]
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "optimized_mismatch": 793880,
+        "optimized_above_one": 659079,
+        "optimized_max_delta": 108,
+        "forced_fallback_mismatch": 0,
+        "optimized_sample_mismatch": [
+          2082582,
+          1144196
+        ],
+        "forced_sample_mismatch": [
+          0,
+          0
+        ]
+      }
+    ],
+    "cache_construction_ms": 96.295667,
+    "hit_pixels": 14481408,
+    "poisoned_pixels": 14474995,
+    "optimized_mismatches": 3175556,
+    "forced_fallback_mismatches": 0
+  },
+  "native_original_resolved_frame_differences": {
+    "pairs": [
+      {
+        "pixels": 820,
+        "tiles": 798,
+        "max_channel_delta": 1,
+        "pixels_above_one_step": 0
+      },
+      {
+        "pixels": 634,
+        "tiles": 619,
+        "max_channel_delta": 1,
+        "pixels_above_one_step": 0
+      },
+      {
+        "pixels": 1354,
+        "tiles": 1294,
+        "max_channel_delta": 1,
+        "pixels_above_one_step": 0
+      }
+    ],
+    "tile_size": [
+      32,
+      16
+    ],
+    "stable_tiles_in_all_four_frames": 26211,
+    "tiles": 28800
+  },
+  "verified_archive_material_textures": 140,
+  "verified_archive_base_rgb_bytes": 4091904
+}

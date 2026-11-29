@@ -4098,7 +4098,7 @@ python3 benchmarks/analyze-raid-native-5k-effect-material.py report MATERIAL_CAS
 
 Build the original color-only MSAA renderer with the frame capture, ARB capture audit and offscreen burst patches. Keep the original runtime, budgets and maximum native 5K settings. Set `MTL_CAPTURE_ENABLED=1`, `OCERZ_WMGL_CAPTURE_FRAMES=4`, `OCERZ_WMGL_CAPTURE_ALPHA_STATS=1` and the capture request and output paths. Trigger the capture after the verified 25-second gameplay window. The baseline window verified **2,508** consecutive GPU completions. The four captured outputs then finished at sequences **6809–6812**. The captured draw counts were **962**, **962**, **967** and **963**, with the same first **131** opaque terrain draws in each output.
 
-Match encoded buffers to the original draw counts and extract the prefix inputs using the capture's actual per-draw offsets. Rewind and replay the first prefix twice to check deterministic debugger readbacks. Compare the native color view after 131 draws and the corresponding depth preview, then compare each complete output color image. The first prefix colors differ at **957**, **667** and **1,683** pixels in successive pairs. Every changed channel differs by one 8-bit code value. **27,978 of 28,800** aligned 32 × 16 tiles retained identical decoded prefix color bytes across the four frames. The depth previews matched completely. The four final color readbacks were distinct.
+Match encoded buffers to the original draw counts and extract the prefix inputs using the capture's actual per-draw offsets. Rewind and replay the first prefix twice to check deterministic debugger readbacks. Compare the debugger color and depth exports after 131 draws, then compare the color exports from the final encoders. The debugger packed the four color samples of the leftmost 1,280 source columns into the apparent width of 5,120. Its prefix exports differ in **957**, **667** and **1,683** sample positions in successive pairs, with one 8-bit code value per changed channel. The depth previews matched. The four final exports were distinct. The native replay below verifies the debugger layout and compares complete resolved images separately.
 
 The native vertex replay checked **28,243** captured vertices per output, or **84,729** adjacent comparisons. Geometry and index bytes, driver constants, assigned samplers and texture view bindings matched in every adjacent pair. Only words of ARB vertex environment vectors **24–26** changed in the captured default uniform block. Clip-space positions, all five texture coordinates and the fog coordinate matched bit for bit in the native vertex output. Primary or secondary lighting colors changed across the same inputs. Texture view identities and depth previews provide separate evidence from a complete material-content or per-sample depth comparison. The next terrain experiment can compare sampling the material once with calculating lighting from the current inputs on each new output. [Live capture, attachments and input comparisons](results/raid-native-5k-terrain-lighting.json)
 
@@ -4124,3 +4124,31 @@ FIXED_LAYOUT_PROBE CAPTURED_TERRAIN_FRAGMENT > FIXED_LAYOUT_JSON
 python3 benchmarks/collect-native-5k-terrain-fixed.py BURST_CASE DEBUGGER_SESSION PRIVATE_INPUTS FIXED_LAYOUT_JSON > FIXED_PROOF_JSON
 python3 benchmarks/verify-raid-native-5k-terrain-materials.py MATERIAL_CASE PRIVATE_INPUTS --fixed-proof FIXED_PROOF_JSON --private-package PRIVATE_MATERIALS
 ```
+
+### Replay the native terrain prefix with a full-precision material cache
+
+Use the four-output capture and private terrain input packages above. Prepare the original bound geometry, sampler states, inline program values and fixed-function blocks. Verify the physical BC2 and RGBA8 uploads against the captured textures. The comparison matched all **4,091,904** base-level RGB bytes for the **140** assigned textures. The probe compiles the captured original vertex and fragment programs and executes all **131** ordered terrain draws at native 5120 × 2880 with 4× MSAA.
+
+Read the native four samples at each pixel to reproduce the debugger attachment export. Its 5,120 output columns pack the samples from the first 1,280 original columns. The standalone original shader replay matched all **58,982,400** export bytes for each captured output. Across the four complete native resolved color images, the adjacent pairs changed **820**, **634** and **1,354** pixels. Each changed 8-bit channel was one code value away.
+
+The cache producer writes the original blended material and mask alpha at full float precision, tagged with the original indexed primitive. The four-sample color pass continues to calculate live lighting. It reads the cache when all four active lanes belong to matching centered cache entries. Other quads execute the original sample operations. Forced fallback and intentionally corrupted material values exercise both routes. The cache tagged **13,321,208** pixels in the first image. The negative control changed **13,315,231** pixels.
+
+The full resolved color comparison recorded **16** pixels with one-code differences across four images. Comparing the four native samples before resolve found **75** differing color samples and zero depth samples. Forced fallback through the reader wrapper differed in **63** native color samples. An unconditional wrapper around the original shader reproduced those **63** differences. Explicit texture gradients increased the differences to **3,602,555** resolved pixels in forced fallback. A separate stencil experiment kept the original fallback pipeline and matched all forced-fallback color and depth samples. Its enabled cache changed **3,175,556** resolved pixels and **4,576,784** depth samples across the four images. Its cache build took **96.3 ms** in the recorded check.
+
+Suspend the earlier test process for the native A/B. Run 48 pairs of four-pass command buffers with alternating reference-first and cache-first order. The Metal System Trace recording labels the individual encoders and the analyzer matches their actual active vertex and fragment intervals. The table reports fragment activity for the isolated terrain pass.
+
+| Native diagnostic | Original median | Cache median | Median paired delta | Median repeat spread |
+| --- | ---: | ---: | ---: | ---: |
+| Hardware timestamp envelope | 2.348 ms | 1.841 ms | −0.657 ms | 1.341 ms |
+| Traced active fragment intervals | 2.353 ms | 1.924 ms | −0.881 ms | 1.157 ms |
+
+In the six profiled packets with zero observed WindowServer overlap, the fragment stage improved in every packet. The exploratory subset gave **−0.506 ms** median paired change and **0.028 ms** median repeat spread. The profiled fragment p99 increased from **12.399 ms** to **17.895 ms**. The retained reference uses the original shader. This diagnostic measures isolated terrain service and sample correctness using captured inputs. Full-raid acceptance uses live distinct GPU completions. [Native archive witness, correctness and hardware timing](results/raid-native-5k-terrain-cache-probe.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-native-terrain-cache.mm -o TERRAIN_CACHE_PROBE
+python3 benchmarks/prepare-native-5k-terrain-cache.py BURST_CASE DEBUGGER_SESSION PRIVATE_INPUTS PRIVATE_MATERIALS REPLAY_PACKAGE
+TERRAIN_CACHE_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES
+python3 benchmarks/analyze-native-5k-terrain-cache.py TRACE_DIRECTORY UNPROFILED_JSON
+```
+
+For the traced run, set `TERRAIN_CACHE_TRACE_DIR` to a fresh directory. After the probe creates `ready`, attach the Metal System Trace recorder to the probe PID, then create `go`. Export the `metal-gpu-intervals` and `metal-application-encoders-list` tables. Preserve `encoders.xml`, `gpu-intervals.xml`, `replay.json` and the process isolation witness with the trace.

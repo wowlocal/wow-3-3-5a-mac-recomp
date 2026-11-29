@@ -344,5 +344,11 @@
       },
       "vertex_programs_match": true
     }
-  ]
+  ],
+  "debugger_attachment_note": {
+    "color0_is_multisampled": true,
+    "verified_color_layout": "Four interleaved MSAA samples per source pixel from the leftmost 1280 columns",
+    "extent_of_depth_claim": "Debugger depth preview",
+    "full_width_native_reproduction": "raid-native-5k-terrain-cache-probe.json"
+  }
 }
