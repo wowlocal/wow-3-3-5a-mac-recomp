@@ -1,0 +1,144 @@
+{
+  "source_archive_gpu_output": 6247,
+  "verified_material_fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "78cc84625af944d4a73f4d1738cf097fbde484e8e06f01e6663a3ee7777070a7"
+    },
+    "cast_rows": 26,
+    "unique_gpu_completed": 4725
+  },
+  "replayed_inputs": {
+    "geometry_and_states_sha256": "98d4ff18f08c1b0e802d395cdb87e0b5302f50361bbb9c987df1f4f4f6b9641f",
+    "draws": 131,
+    "distinct_projected_filter_inputs": 96,
+    "draws_with_duplicate_projected_filter_inputs": 35
+  },
+  "composed_samples_compared_per_repeat": 117964800,
+  "reference_coverage_samples": 199789247,
+  "candidate_coverage": {
+    "row_height": 32,
+    "bbox_area_across_draws": 34774592,
+    "row_bbox_area_across_draws": 23308800,
+    "empty_draws": 47,
+    "draws_without_coverage": 20,
+    "remaining_coverage_samples": 105642869,
+    "remaining_rejected_samples": 25485878,
+    "different_msaa_samples": 0,
+    "negative_control_changed_samples": 14055498,
+    "compared_clear_colors": 2
+  },
+  "samples_passing_alpha_comparison_in_each_arm": 80156991,
+  "fraction_of_predepth_coverage_removed": 0.47122845405188396,
+  "independent_paired_stage_timing": [
+    {
+      "raw_replay_sha256": "ca23a0448531f7856448f30dae8f6b083d258fa09fa6375c88421d5d16e260be",
+      "vertex": {
+        "packets": 48,
+        "samples_per_mode": 96,
+        "median_ms": [
+          0.125167,
+          0.059813
+        ],
+        "p99_ms": [
+          0.453083,
+          0.31175
+        ],
+        "median_paired_delta_ms": -0.06482325,
+        "median_within_packet_control_spread_ms": 0.0017915000000000014,
+        "slower_packets": 0
+      },
+      "fragment": {
+        "packets": 48,
+        "samples_per_mode": 96,
+        "median_ms": [
+          1.1634165,
+          0.7898125
+        ],
+        "p99_ms": [
+          9.785041,
+          8.658875
+        ],
+        "median_paired_delta_ms": -0.2902084999999999,
+        "median_within_packet_control_spread_ms": 0.05512500000000009,
+        "slower_packets": 8
+      },
+      "separate_support_pass_gpu_span_ms": 107.225833
+    },
+    {
+      "raw_replay_sha256": "852609b4d4dcb43521b4e22190303442c0d135d5679b535b42b5ba6d32c51214",
+      "vertex": {
+        "packets": 48,
+        "samples_per_mode": 96,
+        "median_ms": [
+          0.118708,
+          0.056771
+        ],
+        "p99_ms": [
+          0.730958,
+          0.085583
+        ],
+        "median_paired_delta_ms": -0.06237474999999999,
+        "median_within_packet_control_spread_ms": 0.002145999999999988,
+        "slower_packets": 0
+      },
+      "fragment": {
+        "packets": 48,
+        "samples_per_mode": 96,
+        "median_ms": [
+          1.0230625,
+          0.736354
+        ],
+        "p99_ms": [
+          6.361083,
+          6.116375
+        ],
+        "median_paired_delta_ms": -0.2869065000000002,
+        "median_within_packet_control_spread_ms": 0.0025210000000001065,
+        "slower_packets": 7
+      },
+      "separate_support_pass_gpu_span_ms": 103.822042
+    }
+  ],
+  "existing_proxy_regression": {
+    "raw_replay_sha256": "6c28b87e57fb8990906a26ae84ad20f329e89b16fb64127f1cba02cf435317a8",
+    "vertex": {
+      "packets": 48,
+      "samples_per_mode": 96,
+      "median_ms": [
+        0.117229,
+        0.117125
+      ],
+      "p99_ms": [
+        1.666209,
+        0.335708
+      ],
+      "median_paired_delta_ms": -0.00010399999999999299,
+      "median_within_packet_control_spread_ms": 0.0023950000000000013,
+      "slower_packets": 23
+    },
+    "fragment": {
+      "packets": 48,
+      "samples_per_mode": 96,
+      "median_ms": [
+        1.0237915000000002,
+        1.2701250000000002
+      ],
+      "p99_ms": [
+        7.911666,
+        8.199959
+      ],
+      "median_paired_delta_ms": 0.24669825000000012,
+      "median_within_packet_control_spread_ms": 0.00649999999999995,
+      "slower_packets": 36
+    }
+  }
+}

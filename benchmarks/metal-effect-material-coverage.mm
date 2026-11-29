@@ -12,6 +12,7 @@
 #include <vector>
 
 constexpr NSUInteger Width = 5120, Height = 2880, Samples = 4;
+constexpr NSUInteger SupportRowHeight = 32, SupportRows = Height / SupportRowHeight;
 
 static const char* source = R"MSL(
 #include <metal_stdlib>
@@ -76,12 +77,42 @@ fragment float4 effect_coverage(Stage in [[stage_in]],
                   materialAlpha == 0.0f && lookupAlpha != 0.0f);
 }
 
+static float4 sampled_color(Stage in, texture2d<float> lookup, texture2d<float> material,
+                            sampler lookupSampler, sampler materialSampler) {
+    return (in.color * lookup.sample(lookupSampler, in.lookup)) * material.sample(materialSampler, in.material);
+}
+
 static float4 original_color(Stage in, texture2d<float> lookup, texture2d<float> material,
                              sampler lookupSampler, sampler materialSampler) {
-    const float4 color = (in.color * lookup.sample(lookupSampler, in.lookup)) *
-                          material.sample(materialSampler, in.material);
+    const float4 color = sampled_color(in, lookup, material, lookupSampler, materialSampler);
     if (color.w < 1.0f / 255.0f) discard_fragment();
     return color;
+}
+
+fragment void effect_support(Stage in [[stage_in]],
+                             texture2d<float> lookup [[texture(0)]], texture2d<float> material [[texture(1)]],
+                             sampler lookupSampler [[sampler(0)]], sampler materialSampler [[sampler(1)]],
+                             device atomic_uint* bounds [[buffer(0)]], device atomic_uint* drawn [[buffer(1)]],
+                             constant uint4& layout [[buffer(2)]]) {
+    const uint2 pixel = uint2(in.clip.xy);
+    if (any(pixel >= layout.yz)) return;
+    if (!atomic_load_explicit(drawn + layout.x, memory_order_relaxed))
+        atomic_store_explicit(drawn + layout.x, 1, memory_order_relaxed);
+    const float4 color = sampled_color(in, lookup, material, lookupSampler, materialSampler);
+    if (color.w < 1.0f / 255.0f) return;
+    const uint row = (layout.x * (layout.z / layout.w) + pixel.y / layout.w) * 2;
+    atomic_fetch_min_explicit(bounds + row, pixel.x, memory_order_relaxed);
+    atomic_fetch_max_explicit(bounds + row + 1, pixel.x + 1, memory_order_relaxed);
+}
+
+kernel void compare_samples(texture2d_ms<float, access::read> reference [[texture(0)]],
+                            texture2d_ms<float, access::read> candidate [[texture(1)]],
+                            device atomic_uint* changed [[buffer(0)]], uint2 pixel [[thread_position_in_grid]]) {
+    if (any(pixel >= uint2(reference.get_width(), reference.get_height()))) return;
+    uint count = 0;
+    for (uint sample = 0; sample < 4; ++sample)
+        count += any(reference.read(pixel, sample) != candidate.read(pixel, sample));
+    if (count) atomic_fetch_add_explicit(changed, count, memory_order_relaxed);
 }
 
 fragment float4 effect_color_reference(Stage in [[stage_in]],
@@ -236,14 +267,128 @@ struct Draw {
     bool additive;
 };
 
-static id<MTLTexture> attachment(id<MTLDevice> device, NSUInteger samples, MTLPixelFormat format = MTLPixelFormatRGBA16Float) {
+static id<MTLTexture> attachment(id<MTLDevice> device, NSUInteger samples,
+                                 MTLPixelFormat format = MTLPixelFormatRGBA16Float, bool shaderRead = false) {
     auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
                                                                     width:Width height:Height mipmapped:NO];
     desc.textureType = samples == 1 ? MTLTextureType2D : MTLTextureType2DMultisample;
     desc.sampleCount = samples;
     desc.storageMode = samples == 1 ? MTLStorageModeShared : MTLStorageModePrivate;
-    desc.usage = MTLTextureUsageRenderTarget;
+    desc.usage = shaderRead ? MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead : MTLTextureUsageRenderTarget;
     return [device newTextureWithDescriptor:desc];
+}
+
+static void encodeGeometry(id<MTLRenderCommandEncoder> encoder, const Draw& draw) {
+    [encoder setFrontFacingWinding:draw.winding];
+    [encoder setCullMode:draw.cull];
+    [encoder setVertexBuffer:draw.vertices offset:0 atIndex:0];
+    [encoder setFragmentTexture:draw.material.texture atIndex:1];
+    [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:draw.count indexType:MTLIndexTypeUInt32
+                         indexBuffer:draw.indices indexBufferOffset:0];
+}
+
+struct ScissorSupport {
+    std::vector<MTLScissorRect> rectangles;
+    uint64_t bboxArea = 0;
+    uint64_t rowArea = 0;
+    size_t emptyDraws = 0;
+    size_t drawsWithoutCoverage = 0;
+    double generationGpuMs = 0;
+};
+
+static ScissorSupport readScissorSupport(id<MTLDevice> device, id<MTLCommandQueue> queue, id<MTLLibrary> library,
+                                          const std::vector<Draw>& draws, id<MTLTexture> lookup,
+                                          id<MTLSamplerState> lookupSampler, id<MTLSamplerState> materialSampler) {
+    auto descriptor = [MTLRenderPipelineDescriptor new];
+    descriptor.vertexFunction = [library newFunctionWithName:@"effect_vertex"];
+    descriptor.fragmentFunction = [library newFunctionWithName:@"effect_support"];
+    descriptor.rasterSampleCount = Samples;
+    descriptor.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+    descriptor.colorAttachments[0].writeMask = MTLColorWriteMaskNone;
+    NSError* error = nil;
+    auto pipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
+    auto color = attachment(device, Samples, MTLPixelFormatRGBA8Unorm);
+    std::vector<std::array<uint32_t, 2>> rows(draws.size() * SupportRows, {UINT32_MAX, 0});
+    auto bounds = [device newBufferWithBytes:rows.data() length:rows.size() * sizeof(rows[0])
+                                    options:MTLResourceStorageModeShared];
+    std::vector<uint32_t> zeros(draws.size(), 0);
+    auto drawn = [device newBufferWithBytes:zeros.data() length:zeros.size() * sizeof(zeros[0])
+                                   options:MTLResourceStorageModeShared];
+    if (!pipeline || !color || !bounds || !drawn) fail("Unable to allocate the scissor support pass", error);
+    auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = color;
+    pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+    pass.colorAttachments[0].storeAction = MTLStoreActionDontCare;
+    auto commands = [queue commandBuffer];
+    auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
+    [encoder setRenderPipelineState:pipeline];
+    [encoder setFragmentTexture:lookup atIndex:0];
+    [encoder setFragmentSamplerState:lookupSampler atIndex:0];
+    [encoder setFragmentSamplerState:materialSampler atIndex:1];
+    [encoder setFragmentBuffer:bounds offset:0 atIndex:0];
+    [encoder setFragmentBuffer:drawn offset:0 atIndex:1];
+    for (uint32_t i = 0; i < draws.size(); ++i) {
+        const std::array<uint32_t, 4> layout{i, Width, Height, SupportRowHeight};
+        [encoder setFragmentBytes:layout.data() length:sizeof(layout) atIndex:2];
+        encodeGeometry(encoder, draws[i]);
+    }
+    [encoder endEncoding];
+    [commands commit];
+    [commands waitUntilCompleted];
+    if (commands.status != MTLCommandBufferStatusCompleted || commands.GPUEndTime <= commands.GPUStartTime)
+        fail("The scissor support pass failed", commands.error);
+
+    ScissorSupport result;
+    result.generationGpuMs = 1000.0 * (commands.GPUEndTime - commands.GPUStartTime);
+    const auto* values = static_cast<const std::array<uint32_t, 2>*>(bounds.contents);
+    const auto* coverage = static_cast<const uint32_t*>(drawn.contents);
+    for (size_t i = 0; i < draws.size(); ++i) {
+        NSUInteger left = Width, right = 0, top = Height, bottom = 0;
+        for (NSUInteger row = 0; row < SupportRows; ++row) {
+            const auto [rowLeft, rowRight] = values[i * SupportRows + row];
+            if (rowLeft == UINT32_MAX && rowRight == 0) continue;
+            if (rowLeft >= rowRight || rowRight > Width) fail("The GPU recorded invalid scissor bounds");
+            // Align to shading quad edges to leave the original gradients available at the scissor edges.
+            const NSUInteger lo = rowLeft & ~1u, hi = (rowRight + 1u) & ~1u;
+            left = std::min(left, lo);
+            right = std::max(right, hi);
+            top = std::min(top, row * SupportRowHeight);
+            bottom = (row + 1) * SupportRowHeight;
+            result.rowArea += (hi - lo) * SupportRowHeight;
+        }
+        if (left == Width) {
+            ++result.emptyDraws;
+            result.drawsWithoutCoverage += !coverage[i];
+            result.rectangles.push_back({0, 0, 0, 0});
+        } else {
+            if (!coverage[i]) fail("The alpha support lies outside the draw coverage");
+            result.bboxArea += (right - left) * (bottom - top);
+            result.rectangles.push_back({left, top, right - left, bottom - top});
+        }
+    }
+    return result;
+}
+
+static uint32_t countChangedSamples(id<MTLDevice> device, id<MTLCommandQueue> queue, id<MTLLibrary> library,
+                                     id<MTLTexture> reference, id<MTLTexture> actual) {
+    NSError* error = nil;
+    auto pipeline = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"compare_samples"]
+                                                          error:&error];
+    const uint32_t zero = 0;
+    auto count = [device newBufferWithBytes:&zero length:sizeof(zero) options:MTLResourceStorageModeShared];
+    if (!pipeline || !count) fail("Unable to compare original MSAA samples", error);
+    auto commands = [queue commandBuffer];
+    auto encoder = [commands computeCommandEncoder];
+    [encoder setComputePipelineState:pipeline];
+    [encoder setTexture:reference atIndex:0];
+    [encoder setTexture:actual atIndex:1];
+    [encoder setBuffer:count offset:0 atIndex:0];
+    [encoder dispatchThreads:MTLSizeMake(Width, Height, 1) threadsPerThreadgroup:MTLSizeMake(16, 8, 1)];
+    [encoder endEncoding];
+    [commands commit];
+    [commands waitUntilCompleted];
+    if (commands.status != MTLCommandBufferStatusCompleted) fail("The MSAA sample comparison failed", commands.error);
+    return *static_cast<const uint32_t*>(count.contents);
 }
 
 static std::array<uint64_t, 4> countCoverage(id<MTLTexture> resolved) {
@@ -271,7 +416,9 @@ int main(int argc, char** argv) {
             decodeMaterial(argv);
             return 0;
         }
-        if (argc != 3) fail("usage: metal-effect-material-coverage MANIFEST MATERIALS_DIRECTORY or decode FORMAT WIDTH HEIGHT LEVELS BLOCKS RGBA SUPPORT");
+        const bool scissor = argc == 4 && std::strcmp(argv[3], "--scissor-oracle") == 0;
+        if (argc != 3 && !scissor)
+            fail("usage: metal-effect-material-coverage MANIFEST MATERIALS_DIRECTORY [--scissor-oracle] or decode FORMAT WIDTH HEIGHT LEVELS BLOCKS RGBA SUPPORT");
         NSError* error = nil;
         NSDictionary* manifest = [NSJSONSerialization JSONObjectWithData:readFile([NSString stringWithUTF8String:argv[1]])
                                                                   options:0 error:&error];
@@ -330,6 +477,8 @@ int main(int argc, char** argv) {
         auto materialSampler = [device newSamplerStateWithDescriptor:sampler];
         auto library = [device newLibraryWithSource:[NSString stringWithUTF8String:source] options:nil error:&error];
         if (!library || !lookupSampler || !materialSampler) fail("Unable to build the diagnostic shader or original samplers", error);
+        const auto support = scissor ? readScissorSupport(device, queue, library, draws, lookup, lookupSampler,
+                                                          materialSampler) : ScissorSupport{};
         auto state = [MTLRenderPipelineDescriptor new];
         state.vertexFunction = [library newFunctionWithName:@"effect_vertex"];
         state.fragmentFunction = [library newFunctionWithName:@"effect_coverage"];
@@ -342,9 +491,11 @@ int main(int argc, char** argv) {
         auto color = attachment(device, Samples), resolved = attachment(device, 1);
         if (!pipeline || !color || !resolved) fail("Unable to open the native 5K four-sample counter target", error);
 
-        std::array<std::array<uint64_t, 4>, 3> output{};
-        for (unsigned iteration = 0; iteration < 6; ++iteration) {
-            const auto mode = iteration % 3;
+        std::array<std::array<uint64_t, 4>, 4> output{};
+        const unsigned coverageModes = scissor ? 4 : 3;
+        for (unsigned iteration = 0; iteration < coverageModes * 2; ++iteration) {
+            const auto mode = iteration % coverageModes;
+            const bool clipped = mode == 3;
             auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
             pass.colorAttachments[0].texture = color;
             pass.colorAttachments[0].resolveTexture = resolved;
@@ -357,16 +508,17 @@ int main(int argc, char** argv) {
             [encoder setFragmentTexture:lookup atIndex:0];
             [encoder setFragmentSamplerState:lookupSampler atIndex:0];
             [encoder setFragmentSamplerState:materialSampler atIndex:1];
-            for (const auto& draw : draws) {
-                const std::array<float, 2> options{float(mode), draw.material.firstZeroTail};
+            for (size_t i = 0; i < draws.size(); ++i) {
+                const auto& draw = draws[i];
+                if (clipped) {
+                    const auto rect = support.rectangles[i];
+                    if (!rect.width) continue;
+                    [encoder setScissorRect:rect];
+                }
+                const std::array<float, 2> options{float(clipped ? 0 : mode), draw.material.firstZeroTail};
                 [encoder setFragmentBytes:options.data() length:sizeof(options) atIndex:0];
-                [encoder setFrontFacingWinding:draw.winding];
-                [encoder setCullMode:draw.cull];
-                [encoder setVertexBuffer:draw.vertices offset:0 atIndex:0];
-                [encoder setFragmentTexture:draw.material.texture atIndex:1];
                 [encoder setFragmentTexture:draw.material.proxy atIndex:2];
-                [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:draw.count indexType:MTLIndexTypeUInt32
-                                     indexBuffer:draw.indices indexBufferOffset:0];
+                encodeGeometry(encoder, draw);
             }
             [encoder endEncoding];
             [commands commit];
@@ -374,12 +526,14 @@ int main(int argc, char** argv) {
             if (commands.status != MTLCommandBufferStatusCompleted)
                 fail("The native four-sample coverage count failed", commands.error);
             const auto sums = countCoverage(resolved);
-            if (iteration < output.size()) output[mode] = sums;
+            if (iteration < coverageModes) output[mode] = sums;
             else if (output[mode] != sums) fail("Independent renders produced different coverage counts");
         }
         if (!output[0][0] || output[0][0] != output[1][0] || output[0][2] < output[0][1] || output[0][2] < output[0][3])
             fail("The four-sample replay counters are inconsistent");
         if (output[2][0] != output[0][0]) fail("Proxy classification changed geometric coverage");
+        if (scissor && (output[3][0] > output[0][0] || output[3][2] > output[3][0]))
+            fail("The clipped coverage counters are inconsistent");
 
         const auto colorPipeline = [&](NSString* fragment, bool additive) {
             auto colored = [MTLRenderPipelineDescriptor new];
@@ -401,17 +555,22 @@ int main(int argc, char** argv) {
             {colorPipeline(@"effect_color_reference", false), colorPipeline(@"effect_color_reference", true)},
             {colorPipeline(@"effect_color_proxy", false), colorPipeline(@"effect_color_proxy", true)},
         };
-        auto colorTarget = attachment(device, Samples, MTLPixelFormatRGBA8Unorm);
+        auto colorTarget = attachment(device, Samples, MTLPixelFormatRGBA8Unorm, scissor);
         auto colorOutput = attachment(device, 1, MTLPixelFormatRGBA8Unorm);
-        if (!colorTarget || !colorOutput) fail("Unable to allocate reference color targets");
+        auto referenceSamples = scissor ? attachment(device, Samples, MTLPixelFormatRGBA8Unorm, true) : nil;
+        if (!colorTarget || !colorOutput || (scissor && !referenceSamples))
+            fail("Unable to allocate reference color targets");
         const auto encodeColor = [&](id<MTLCommandBuffer> commands, unsigned mode, bool wrong,
-                                     id<MTLCounterSampleBuffer> counters, NSUInteger offset) {
+                                     id<MTLCounterSampleBuffer> counters, NSUInteger offset,
+                                     id<MTLTexture> storeTarget = nil, bool alternateSeed = false) {
             auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
-            pass.colorAttachments[0].texture = colorTarget;
+            pass.colorAttachments[0].texture = storeTarget ?: colorTarget;
             pass.colorAttachments[0].resolveTexture = colorOutput;
             pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-            pass.colorAttachments[0].clearColor = MTLClearColorMake(0.11, 0.17, 0.23, 0.75);
-            pass.colorAttachments[0].storeAction = MTLStoreActionMultisampleResolve;
+            pass.colorAttachments[0].clearColor = alternateSeed ? MTLClearColorMake(0.52, 0.03, 0.37, 0.25)
+                                                                : MTLClearColorMake(0.11, 0.17, 0.23, 0.75);
+            pass.colorAttachments[0].storeAction = storeTarget ? MTLStoreActionStoreAndMultisampleResolve
+                                                               : MTLStoreActionMultisampleResolve;
             if (counters) {
                 auto samples = pass.sampleBufferAttachments[0];
                 samples.sampleBuffer = counters;
@@ -425,27 +584,30 @@ int main(int argc, char** argv) {
             [encoder setFragmentSamplerState:lookupSampler atIndex:0];
             [encoder setFragmentSamplerState:materialSampler atIndex:1];
             const uint32_t check = wrong;
-            if (mode) [encoder setFragmentBytes:&check length:sizeof(check) atIndex:0];
+            const unsigned colorMode = scissor ? 0 : mode;
+            if (colorMode) [encoder setFragmentBytes:&check length:sizeof(check) atIndex:0];
             id<MTLRenderPipelineState> bound = nil;
-            for (const auto& draw : draws) {
-                auto chosen = colorPipelines[mode][draw.additive];
+            for (size_t i = 0; i < draws.size(); ++i) {
+                const auto& draw = draws[i];
+                if (scissor && mode) {
+                    auto rect = support.rectangles[i];
+                    if (!rect.width || (wrong && rect.x >= Width / 2)) continue;
+                    if (wrong) rect.width = std::min(rect.width, Width / 2 - rect.x);
+                    [encoder setScissorRect:rect];
+                }
+                auto chosen = colorPipelines[colorMode][draw.additive];
                 if (bound != chosen) {
                     [encoder setRenderPipelineState:chosen];
                     bound = chosen;
                 }
-                [encoder setFrontFacingWinding:draw.winding];
-                [encoder setCullMode:draw.cull];
-                [encoder setVertexBuffer:draw.vertices offset:0 atIndex:0];
-                [encoder setFragmentTexture:draw.material.texture atIndex:1];
-                if (mode) [encoder setFragmentTexture:draw.material.proxy atIndex:2];
-                [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:draw.count indexType:MTLIndexTypeUInt32
-                                     indexBuffer:draw.indices indexBufferOffset:0];
+                if (colorMode) [encoder setFragmentTexture:draw.material.proxy atIndex:2];
+                encodeGeometry(encoder, draw);
             }
             [encoder endEncoding];
         };
-        const auto drawColor = [&](unsigned mode, bool wrong) {
+        const auto drawColor = [&](unsigned mode, bool wrong, id<MTLTexture> storeTarget, bool alternateSeed) {
             auto commands = [queue commandBuffer];
-            encodeColor(commands, mode, wrong, nil, 0);
+            encodeColor(commands, mode, wrong, nil, 0, storeTarget, alternateSeed);
             [commands commit];
             [commands waitUntilCompleted];
             if (commands.status != MTLCommandBufferStatusCompleted || commands.GPUEndTime <= commands.GPUStartTime)
@@ -458,15 +620,24 @@ int main(int argc, char** argv) {
                    mipmapLevel:0];
             return data;
         };
-        drawColor(0, false);
-        const auto reference = image();
-        drawColor(1, false);
-        const auto actual = image();
         size_t changed = 0;
-        for (size_t at = 0; at < reference.size(); at += 4)
-            changed += !std::equal(reference.begin() + at, reference.begin() + at + 4, actual.begin() + at);
-        drawColor(1, true);
-        if (reference == image()) fail("The intentionally wrong proxy did not change the output");
+        uint32_t changedSamples = 0;
+        std::vector<uint8_t> reference;
+        const unsigned comparedSeeds = scissor ? 2 : 1;
+        for (unsigned i = 0; i < comparedSeeds; ++i) {
+            drawColor(0, false, referenceSamples, i != 0);
+            reference = image();
+            drawColor(1, false, scissor ? colorTarget : nil, i != 0);
+            const auto actual = image();
+            for (size_t at = 0; at < reference.size(); at += 4)
+                changed += !std::equal(reference.begin() + at, reference.begin() + at + 4, actual.begin() + at);
+            if (scissor) changedSamples += countChangedSamples(device, queue, library, referenceSamples, colorTarget);
+        }
+        drawColor(1, true, scissor ? colorTarget : nil, scissor);
+        if (reference == image()) fail("The intentionally wrong candidate did not change the output");
+        const uint32_t negativeSamples = scissor ? countChangedSamples(device, queue, library, referenceSamples,
+                                                                     colorTarget) : 0;
+        if (scissor && !negativeSamples) fail("The intentionally wrong scissor did not change any samples");
         if (![device supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary])
             fail("The GPU does not support stage-bounded counter sampling");
         id<MTLCounterSet> timestamps = nil;
@@ -526,9 +697,19 @@ int main(int argc, char** argv) {
                     "\"lookup_zero_samples\":%llu,\"zero_mip_lod_predicted_samples\":%llu,\"nonzero_in_predicted_mips\":%llu,"
                     "\"material_zero_with_nonzero_lookup\":%llu,\"proxy_float_sample_difference\":%llu,"
                     "\"proxy_false_zero\":%llu,\"qualified_quad_samples\":%llu,\"different_resolved_pixels\":%zu,"
-                    "\"negative_control_changed_pixels\":true,\"stage_batches\":[",
+                    "\"negative_control_changed_pixels\":true,",
                     Width, Height, Samples, draws.size(), output[0][0], output[0][1], output[0][2], output[0][3],
                     output[1][1], output[1][2], output[1][3], output[2][1], output[2][2], output[2][3], changed);
+        if (scissor) {
+            std::printf("\"scissor_oracle\":{\"row_height\":%lu,\"bbox_area_across_draws\":%llu,"
+                        "\"row_bbox_area_across_draws\":%llu,\"empty_draws\":%zu,\"draws_without_coverage\":%zu,"
+                        "\"remaining_coverage_samples\":%llu,\"remaining_rejected_samples\":%llu,"
+                        "\"different_msaa_samples\":%u,\"negative_control_changed_samples\":%u,"
+                        "\"compared_clear_colors\":%u,\"support_gpu_span_ms\":%.6f},",
+                        SupportRowHeight, support.bboxArea, support.rowArea, support.emptyDraws, support.drawsWithoutCoverage,
+                        output[3][0], output[3][2], changedSamples, negativeSamples, comparedSeeds, support.generationGpuMs);
+        }
+        std::printf("\"stage_batches\":[");
         for (unsigned batch = 0; batch < batches; ++batch) {
             const auto& order = batch % 2 ? candidateFirst : referenceFirst;
             std::printf("%s[", batch ? "," : "");

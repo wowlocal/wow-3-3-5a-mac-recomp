@@ -4431,3 +4431,30 @@ xcrun clang -arch arm64 -O2 -Wall -Wextra -Werror benchmarks/test-native-scene-p
 PRFM_PROBE > VALIDATION/focused.json
 python3 benchmarks/analyze-native-5k-scene-prefetch.py CAPTURE_ROOT VALIDATION METAL_CASE --legacy-pid EARLIER_PARTICIPANT_PID
 ```
+
+### Measure exact scissor bounds for late blended draws
+
+Use the **131** late dual-texture draws from verified GPU output **6247**. Use the existing material replay package with the projected clip positions, original indices, both texture coordinates, vertex colors, five BC1/BC3 mip chains, shared alpha lookup and captured blend states. The package came from the native 5120 × 2880 raid with maximum supported graphics, 4× MSAA, VSync off, 24 casters and all 26 cast timing rows. The replay isolates this draw group before depth and fog, over known initial colors.
+
+Run `metal-effect-material-coverage` with `--scissor-oracle`. A separate native pass uses the original filtered alpha expression and records the pixel bounds of fragments that pass `1/255` for each draw in 32-pixel rows. It also tracks which draws reached rasterization. Collapse the row intervals into one rectangle per draw, align its horizontal bounds to shading quad edges and omit empty rectangles. The clipped draws use the original indices, fragment shader, blend equations and samplers, including 16× anisotropy for the material. The timing arm uses the prepared rectangles.
+
+Before depth, the oracle reduced cumulative covered samples from **199,789,247 to 105,642,869**, a **47.12%** reduction. Both arms retained all **80,156,991** samples passing the alpha comparison. Of the **47** empty draws, **20** had zero geometric coverage and **27** lost all their coverage to alpha rejection. The pixel bands' summed bounding area was **23,308,800**, compared with **34,774,592** for the single rectangles. These areas sum across draws, including overlaps.
+
+The original and clipped replays matched all **117,964,800** color sample positions across two clear colors in each repeat, along with each complete resolve. Deliberately cutting the screen in half changed **14,055,498** color sample positions. The ordinary BC4 replay again had zero resolved pixel differences, with a **0.247 ms** paired fragment penalty.
+
+Run two separately warmed 48-packet comparisons, each alternating original-first and scissor-first packets. Pause the earlier test client only during each replay and verify zero completions from it. Save the measured `legacy_frames_during_replay` count and the `legacy_resumed` check in each case's `isolation.json`. The table gives fragment timings for the isolated group.
+
+| Repeat | Original median | Clipped median | Median paired difference | Median control spread | Original to clipped p99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.163 ms | 0.790 ms | −0.290 ms | 0.055 ms | 9.785 to 8.659 ms |
+| 2 | 1.023 ms | 0.736 ms | −0.287 ms | 0.003 ms | 6.361 to 6.116 ms |
+
+Vertex time shortened by **0.065** and **0.062 ms** in paired medians. Generating the rectangles with the diagnostic GPU pass occupied **107.226** and **103.822 ms** outside the timing. The measured benefit therefore applies when the rectangles are already available. The archive also had **35** draws with bit-for-bit matching indexed clip coordinates and sampled UVs, the same culling and winding, and the same material as another draw. Those matches cover the inputs to texture filtering within this captured output. A live optimization needs a cheap conservative way to produce or reuse bounds when the geometry, textures and animation update. [Exact sample comparisons and paired native GPU timings](results/raid-native-5k-effect-scissor.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-effect-material-coverage.mm -o EFFECT_REPLAY
+EFFECT_REPLAY PACKAGE/manifest.json PACKAGE --scissor-oracle > FIRST_REPLAY/probe.json
+EFFECT_REPLAY PACKAGE/manifest.json PACKAGE --scissor-oracle > SECOND_REPLAY/probe.json
+EFFECT_REPLAY PACKAGE/manifest.json PACKAGE > PROXY_REPLAY/probe.json
+python3 benchmarks/analyze-raid-native-5k-effect-material.py scissor MATERIAL_CASE PACKAGE FIRST_REPLAY SECOND_REPLAY PROXY_REPLAY
+```

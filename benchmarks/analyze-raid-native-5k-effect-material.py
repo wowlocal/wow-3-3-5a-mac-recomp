@@ -1,6 +1,7 @@
-"""Prepare and verify the original late-effect samplers and native 5K BC4 replay."""
+"""Prepare and verify the original late-effect samplers and native 5K replays."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 from math import ceil, isfinite
@@ -8,6 +9,7 @@ from pathlib import Path
 import re
 from runpy import run_path
 from statistics import median
+import struct
 import subprocess
 
 from effect_material_support import summarize as alpha_support
@@ -198,6 +200,84 @@ def report(args):
             "paired_stage_timing": {"vertex": paired_stages(batches, 1), "fragment": paired_stages(batches, 2)}}
 
 
+def scissor_draw_inputs(manifest):
+    original = hashlib.sha256()
+    filter_keys = Counter()
+    for row in manifest["draws"]:
+        vertices = Path(row["vertex"]).read_bytes()
+        indices = Path(row["indices"]).read_bytes()
+        locations = [index for index, in struct.iter_unpack("<I", indices)]
+        if len(locations) != row["count"] or not locations or (max(locations) + 1) * 64 > len(vertices):
+            raise ValueError("The archived index data do not select the recorded projection")
+        # The native replay vertex shader passes clip, lookup.xy and material.xy to rasterization.
+        positions = b"".join(vertices[64 * index:64 * index + 24] + vertices[64 * index + 32:64 * index + 40]
+                             for index in locations)
+        filter_keys[sha(positions), row["material"], row["cull"], row["winding"]] += 1
+        original.update(json.dumps({key: row[key] for key in ("draw", "material", "cull", "winding", "additive")},
+                                   sort_keys=True).encode() + bytes.fromhex(sha(vertices)) + bytes.fromhex(sha(indices)))
+    return {"geometry_and_states_sha256": original.hexdigest(),
+            "draws": len(manifest["draws"]), "distinct_projected_filter_inputs": len(filter_keys),
+            "draws_with_duplicate_projected_filter_inputs": sum(count - 1 for count in filter_keys.values())}
+
+
+def scissor_report(args):
+    run = verify_material_case(args.material_case)
+    manifest = read_json(args.package / "manifest.json")
+    reference = read_json(HERE / "results/raid-native-5k-effect-material.json")
+    lookup = read_json(HERE / "results/raid-native-5k-effect-lookup.json")
+    original = reference["replay_before_depth"]
+    material_digests = {key: sha((args.package / row["source"]).read_bytes())
+                        for key, row in manifest["materials"].items()}
+    if (material_digests != {key: row["compressed_sha256"] for key, row in reference["archive_materials"].items()}
+            or sha(Path(manifest["lookup"]).read_bytes()) != lookup["lookup"]["rgba_sha256"]
+            or run["artifact_sha256"] != reference["diagnostic"]["artifact_sha256"]
+            or run["verified_gpu_window"]["verified_completed_renders"] != reference["diagnostic"]["unique_gpu_completed"]):
+        raise ValueError("The scissor replay did not use the original native inputs")
+    inputs = scissor_draw_inputs(manifest)
+    before = original["coverage_samples"]
+    survivors = before - original["composite_below_alpha_test_samples"]
+
+    replays = []
+    exact_support = None
+    for case, use_scissor in ((args.first_replay, True), (args.second_replay, True), (args.proxy_regression, False)):
+        raw = (case / "probe.json").read_bytes()
+        replay = json.loads(raw)
+        if (read_json(case / "isolation.json") != {"legacy_frames_during_replay": 0, "legacy_resumed": True}
+                or any(replay.get(key) != value for key, value in original.items())
+                or inputs["draws"] != replay["draws"]):
+            raise ValueError(f"The native fixture or original coverage changed in {case.name}")
+        record = {"raw_replay_sha256": sha(raw), "vertex": paired_stages(replay["stage_batches"], 1),
+                  "fragment": paired_stages(replay["stage_batches"], 2)}
+        if not use_scissor:
+            if "scissor_oracle" in replay:
+                raise ValueError("The existing proxy comparator used the scissor")
+            proxy_regression = record
+            continue
+        support = replay["scissor_oracle"]
+        cost = support.pop("support_gpu_span_ms")
+        after = support["remaining_coverage_samples"]
+        if (not 0 < survivors <= after <= before or survivors != after - support["remaining_rejected_samples"]
+                or support["different_msaa_samples"] or not support["negative_control_changed_samples"]
+                or support["compared_clear_colors"] != 2 or not cost > 0
+                or not 0 <= support["draws_without_coverage"] <= support["empty_draws"] <= replay["draws"]
+                or not 0 < support["row_bbox_area_across_draws"] <= support["bbox_area_across_draws"]
+                or (exact_support is not None and support != exact_support)):
+            raise ValueError(f"The coverage or exact 4× sample comparison failed in {case.name}")
+        exact_support = support
+        replays.append({**record, "separate_support_pass_gpu_span_ms": cost})
+    if replays[0]["raw_replay_sha256"] == replays[1]["raw_replay_sha256"]:
+        raise ValueError("Expected two independent scissor replays")
+    return {
+        "source_archive_gpu_output": lookup["source_archive_gpu_output"],
+        "verified_material_fixture": reference["diagnostic"], "replayed_inputs": inputs,
+        "composed_samples_compared_per_repeat": 5120 * 2880 * 4 * exact_support["compared_clear_colors"],
+        "reference_coverage_samples": before, "candidate_coverage": exact_support,
+        "samples_passing_alpha_comparison_in_each_arm": survivors,
+        "fraction_of_predepth_coverage_removed": 1 - exact_support["remaining_coverage_samples"] / before,
+        "independent_paired_stage_timing": replays, "existing_proxy_regression": proxy_regression,
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -208,8 +288,13 @@ if __name__ == "__main__":
     finish = commands.add_parser("report")
     for arg in ("material_case", "package", "replay", "isolation"):
         finish.add_argument(arg, type=Path)
+    scissor = commands.add_parser("scissor")
+    for arg in ("material_case", "package", "first_replay", "second_replay", "proxy_regression"):
+        scissor.add_argument(arg, type=Path)
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args)
-    else:
+    elif args.command == "report":
         print(json.dumps(report(args), indent=2))
+    else:
+        print(json.dumps(scissor_report(args), indent=2))
