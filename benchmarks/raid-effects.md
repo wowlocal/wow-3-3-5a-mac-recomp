@@ -4065,3 +4065,31 @@ xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -frame
 VERTEX_PROBE PRIVATE_INPUTS PROJECTED --lookup-alpha
 python3 benchmarks/analyze-raid-native-5k-effect-lookup.py summarize DIAGNOSTIC_CASE PRIVATE_INPUTS PROJECTED ARTIFACT_HASHES
 ```
+
+### Replay the original filtered late materials with a separate alpha plane
+
+Apply `patches/winemetalgl-late-effect-material-audit.patch` after the shared lookup audit. Keep `WINEMETALGL_TERRAIN_PRIMITIVE_MASK=0` and set `OCERZ_WMGL_EFFECT_MATERIAL_LOG` to a fresh `effect-material.tsv`. In the verified 45-second launch, the audit copies the mip chain of each actual BC1 or BC3 view bound to the late dual-texture shader. The original signed runtime and native 5120 × 2880 target verified **4,725** new GPU completions, 4× MSAA, maximum supported quality and the same 26 cast timing rows.
+
+Use the previously verified output 6247 and the extracted geometry for its 131 late dual-texture draws. The material tool validates the original blend and binding state, then pairs live mip chains with the archived images. Metal decoded **37** original mip levels. The five selected base levels matched all **301,056 RGB bytes** in the corresponding archived previews. The exact alpha support comes from the native sampler before conversion to 8-bit. Four of the five materials have two completely transparent coarsest mip levels.
+
+The native replay retains the captured vertex inputs, material mip levels, original blend order and 16× anisotropic filtering. It accumulates per-sample coverage at 5120 × 2880 with four samples, before depth rejection. The main material returned zero alpha for **112,888,939 of 199,789,247** covered samples, or **56.50%**. The fully transparent mip tail accounted for **147** samples. A separate continuous model classified **8.57%** of projected area as transparent across all bilinear mip levels at the same UV. A rectangular cut accounts for **6.57%**, and whole triangles cover **1.58%**. The geometric model excludes anisotropic tap offsets and partial-pixel extrapolation.
+
+The BC4 trial keeps the BC3 alpha blocks and converts BC1 transparency selectors to a binary plane. The fragment shader samples that plane with the original material sampler. It skips the original samples only when all four active lanes of a quad return zero. The remaining quads execute the original samples and alpha test. The trial qualified **110,861,491** covered samples. The alpha-only and original samples differed numerically at **63,150,818** positions, with **zero** false zero classifications. The guarded and original color compositions matched all **58,982,400 bytes**. A deliberately invalid alpha plane decision changed the image. This comparison isolates the late blended draws and color composition before depth and fog.
+
+Measure the vertex and fragment stages of the isolated replay using the Metal timestamp counter set. One command buffer holds each four-pass comparison. Alternate its order between reference, candidate, candidate, reference and the reverse assignment. Pause the earlier test client during the replay. Calibrate each command buffer's GPU timestamps against the CPU clock. [Metal counter sampling and clock conversion](https://developer.apple.com/documentation/metal/converting-gpu-timestamps-into-cpu-time)
+
+| Replay fragment stage | Median per pass | P99 per pass |
+| --- | ---: | ---: |
+| Original material sampling | 1.023 ms | 7.862 ms |
+| BC4 zero-alpha quad guard | 1.268 ms | 8.187 ms |
+
+Across **48** paired command buffers, the median fragment penalty was **0.243 ms**, against a median paired control spread of **0.004 ms**. The original shader is the performance reference. The replay measures the selected GPU stage using captured inputs. Live raid throughput remains measured by the verified GPU output windows. [Texture identity, native coverage and paired stage timing](results/raid-native-5k-effect-material.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-vertex-probe.mm -o VERTEX_PROBE
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-effect-material-coverage.mm -o MATERIAL_PROBE
+VERTEX_PROBE PRIVATE_INPUTS PROJECTED --material-alpha
+python3 benchmarks/analyze-raid-native-5k-effect-material.py prepare DEBUGGER_SESSION ARCHIVE_CAPTURE PRIVATE_INPUTS PROJECTED MATERIAL_CASE LOOKUP_CASE MATERIAL_PROBE PACKAGE
+MATERIAL_PROBE PACKAGE/manifest.json PACKAGE > REPLAY_JSON
+python3 benchmarks/analyze-raid-native-5k-effect-material.py report MATERIAL_CASE PACKAGE REPLAY_JSON ISOLATION_JSON
+```

@@ -1,0 +1,468 @@
+{
+  "diagnostic": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "78cc84625af944d4a73f4d1738cf097fbde484e8e06f01e6663a3ee7777070a7"
+    },
+    "cast_rows": 26,
+    "unique_gpu_completed": 4725
+  },
+  "archive_materials": {
+    "30": {
+      "fmt": "BC3",
+      "width": 256,
+      "height": 256,
+      "levels": [
+        {
+          "dimensions": [
+            256,
+            256
+          ],
+          "texels": 65536,
+          "alpha_zero": 9026
+        },
+        {
+          "dimensions": [
+            128,
+            128
+          ],
+          "texels": 16384,
+          "alpha_zero": 2469
+        },
+        {
+          "dimensions": [
+            64,
+            64
+          ],
+          "texels": 4096,
+          "alpha_zero": 678
+        },
+        {
+          "dimensions": [
+            32,
+            32
+          ],
+          "texels": 1024,
+          "alpha_zero": 144
+        },
+        {
+          "dimensions": [
+            16,
+            16
+          ],
+          "texels": 256,
+          "alpha_zero": 42
+        },
+        {
+          "dimensions": [
+            8,
+            8
+          ],
+          "texels": 64,
+          "alpha_zero": 21
+        },
+        {
+          "dimensions": [
+            4,
+            4
+          ],
+          "texels": 16,
+          "alpha_zero": 12
+        },
+        {
+          "dimensions": [
+            2,
+            2
+          ],
+          "texels": 4,
+          "alpha_zero": 4
+        },
+        {
+          "dimensions": [
+            1,
+            1
+          ],
+          "texels": 1,
+          "alpha_zero": 1
+        }
+      ],
+      "compressed_sha256": "1b5767bf025c44a66755d73ac55390e092af1bab25f1765e6c86af3cb5b1c8cb",
+      "archive_base_rgb_sha256": "f9fe809d339f8583331a834dc6d9eca3ce3c8ecbaacba89f37474e5eeeda19e9"
+    },
+    "32": {
+      "fmt": "BC3",
+      "width": 32,
+      "height": 32,
+      "levels": [
+        {
+          "dimensions": [
+            32,
+            32
+          ],
+          "texels": 1024,
+          "alpha_zero": 380
+        },
+        {
+          "dimensions": [
+            16,
+            16
+          ],
+          "texels": 256,
+          "alpha_zero": 93
+        },
+        {
+          "dimensions": [
+            8,
+            8
+          ],
+          "texels": 64,
+          "alpha_zero": 31
+        },
+        {
+          "dimensions": [
+            4,
+            4
+          ],
+          "texels": 16,
+          "alpha_zero": 12
+        },
+        {
+          "dimensions": [
+            2,
+            2
+          ],
+          "texels": 4,
+          "alpha_zero": 4
+        },
+        {
+          "dimensions": [
+            1,
+            1
+          ],
+          "texels": 1,
+          "alpha_zero": 1
+        }
+      ],
+      "compressed_sha256": "09eb47518d485692355221ee1f292d8de90ca7c9297833acfb25ba9a99aaeccb",
+      "archive_base_rgb_sha256": "dfe73b6d39aafdfed1e7eb161a2b6cb447d7d3cb2526a13ca204a60efbf338f5"
+    },
+    "208": {
+      "fmt": "BC1",
+      "width": 32,
+      "height": 32,
+      "levels": [
+        {
+          "dimensions": [
+            32,
+            32
+          ],
+          "texels": 1024,
+          "alpha_zero": 309
+        },
+        {
+          "dimensions": [
+            16,
+            16
+          ],
+          "texels": 256,
+          "alpha_zero": 79
+        },
+        {
+          "dimensions": [
+            8,
+            8
+          ],
+          "texels": 64,
+          "alpha_zero": 32
+        },
+        {
+          "dimensions": [
+            4,
+            4
+          ],
+          "texels": 16,
+          "alpha_zero": 12
+        },
+        {
+          "dimensions": [
+            2,
+            2
+          ],
+          "texels": 4,
+          "alpha_zero": 4
+        },
+        {
+          "dimensions": [
+            1,
+            1
+          ],
+          "texels": 1,
+          "alpha_zero": 1
+        }
+      ],
+      "compressed_sha256": "88e0cd47e9bb552d91f62e3aff77693329683b3329529cf41633b606ae03d872",
+      "archive_base_rgb_sha256": "14fe7094f9dde57b038065659198e8b49afa7b668071cdaa2a3c790a3a8d29bc"
+    },
+    "646": {
+      "fmt": "BC3",
+      "width": 128,
+      "height": 128,
+      "levels": [
+        {
+          "dimensions": [
+            128,
+            128
+          ],
+          "texels": 16384,
+          "alpha_zero": 9642
+        },
+        {
+          "dimensions": [
+            64,
+            64
+          ],
+          "texels": 4096,
+          "alpha_zero": 2341
+        },
+        {
+          "dimensions": [
+            32,
+            32
+          ],
+          "texels": 1024,
+          "alpha_zero": 502
+        },
+        {
+          "dimensions": [
+            16,
+            16
+          ],
+          "texels": 256,
+          "alpha_zero": 108
+        },
+        {
+          "dimensions": [
+            8,
+            8
+          ],
+          "texels": 64,
+          "alpha_zero": 19
+        },
+        {
+          "dimensions": [
+            4,
+            4
+          ],
+          "texels": 16,
+          "alpha_zero": 0
+        },
+        {
+          "dimensions": [
+            2,
+            2
+          ],
+          "texels": 4,
+          "alpha_zero": 0
+        },
+        {
+          "dimensions": [
+            1,
+            1
+          ],
+          "texels": 1,
+          "alpha_zero": 0
+        }
+      ],
+      "compressed_sha256": "0d0484215bbe3829770883478c0fa2c97d8c2377c80cbb700a88901ab29797b7",
+      "archive_base_rgb_sha256": "be7b3baefc5dbde7b66af2ce152e1d259324a274a8bfd4452619f2679d58996d"
+    },
+    "696": {
+      "fmt": "BC3",
+      "width": 128,
+      "height": 128,
+      "levels": [
+        {
+          "dimensions": [
+            128,
+            128
+          ],
+          "texels": 16384,
+          "alpha_zero": 10037
+        },
+        {
+          "dimensions": [
+            64,
+            64
+          ],
+          "texels": 4096,
+          "alpha_zero": 1827
+        },
+        {
+          "dimensions": [
+            32,
+            32
+          ],
+          "texels": 1024,
+          "alpha_zero": 325
+        },
+        {
+          "dimensions": [
+            16,
+            16
+          ],
+          "texels": 256,
+          "alpha_zero": 65
+        },
+        {
+          "dimensions": [
+            8,
+            8
+          ],
+          "texels": 64,
+          "alpha_zero": 15
+        },
+        {
+          "dimensions": [
+            4,
+            4
+          ],
+          "texels": 16,
+          "alpha_zero": 12
+        },
+        {
+          "dimensions": [
+            2,
+            2
+          ],
+          "texels": 4,
+          "alpha_zero": 4
+        },
+        {
+          "dimensions": [
+            1,
+            1
+          ],
+          "texels": 1,
+          "alpha_zero": 1
+        }
+      ],
+      "compressed_sha256": "2d560057ad5d5ec35555d561b2773a76f5b75ed553466531df5f5a998fbc1524",
+      "archive_base_rgb_sha256": "2ee27dc28e433bb1fb1a9bfed41799fc303776a10a33cd65ba6453d2037b55ba"
+    }
+  },
+  "replay_before_depth": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "draws": 131,
+    "repeat_checks": 3,
+    "coverage_samples": 199789247,
+    "material_zero_samples": 112888939,
+    "composite_below_alpha_test_samples": 119632256,
+    "lookup_zero_samples": 11613209,
+    "zero_mip_lod_predicted_samples": 147,
+    "nonzero_in_predicted_mips": 0,
+    "material_zero_with_nonzero_lookup": 103003603,
+    "proxy_float_sample_difference": 63150818,
+    "proxy_false_zero": 0,
+    "qualified_quad_samples": 110861491,
+    "different_resolved_pixels": 0,
+    "negative_control_changed_pixels": true
+  },
+  "geometry_before_depth": {
+    "totals": {
+      "native_projected_area": 49947312.11657005,
+      "all_mip_zero_area": 4280901.245660354,
+      "outside_support_rectangle_area": 3280194.8371879575,
+      "whole_triangles_in_one_zero_region": 30,
+      "whole_triangle_area": 788561.1023574749
+    },
+    "by_material": {
+      "208": {
+        "native_projected_area": 1012837.7305061962,
+        "all_mip_zero_area": 952565.8067478345,
+        "outside_support_rectangle_area": 944623.940212029,
+        "whole_triangles_in_one_zero_region": 5,
+        "whole_triangle_area": 108053.55173665378,
+        "rectangles": 28
+      },
+      "696": {
+        "native_projected_area": 1067388.018660475,
+        "all_mip_zero_area": 317256.5142562585,
+        "outside_support_rectangle_area": 0,
+        "whole_triangles_in_one_zero_region": 0,
+        "whole_triangle_area": 0,
+        "rectangles": 15
+      },
+      "30": {
+        "native_projected_area": 42672648.70631696,
+        "all_mip_zero_area": 470149.9288811961,
+        "outside_support_rectangle_area": 0,
+        "whole_triangles_in_one_zero_region": 6,
+        "whole_triangle_area": 36051.35499490751,
+        "rectangles": 13
+      },
+      "32": {
+        "native_projected_area": 3577589.5124953794,
+        "all_mip_zero_area": 2540928.995775065,
+        "outside_support_rectangle_area": 2335570.8969759285,
+        "whole_triangles_in_one_zero_region": 19,
+        "whole_triangle_area": 644456.1956259136,
+        "rectangles": 28
+      },
+      "646": {
+        "native_projected_area": 1616848.1485910446,
+        "all_mip_zero_area": 0,
+        "outside_support_rectangle_area": 0,
+        "whole_triangles_in_one_zero_region": 0,
+        "whole_triangle_area": 0,
+        "rectangles": 0
+      }
+    },
+    "all_mip_zero_area_fraction": 0.08570834073451898,
+    "support_rectangle_outside_fraction": 0.0656731002767965,
+    "whole_triangle_fraction": 0.015787858624245553
+  },
+  "paired_stage_timing": {
+    "vertex": {
+      "packets": 48,
+      "samples_per_mode": 96,
+      "median_ms": [
+        0.11802099999999999,
+        0.117729
+      ],
+      "p99_ms": [
+        2.136292,
+        0.51
+      ],
+      "median_paired_delta_ms": -0.00041699999999999376,
+      "median_within_packet_control_spread_ms": 0.002686999999999988,
+      "slower_packets": 17
+    },
+    "fragment": {
+      "packets": 48,
+      "samples_per_mode": 96,
+      "median_ms": [
+        1.022625,
+        1.2683125
+      ],
+      "p99_ms": [
+        7.862334,
+        8.187417
+      ],
+      "median_paired_delta_ms": 0.24267675,
+      "median_within_packet_control_spread_ms": 0.0037284999999999124,
+      "slower_packets": 36
+    }
+  }
+}

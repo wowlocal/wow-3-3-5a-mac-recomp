@@ -1,0 +1,79 @@
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -1698,40 +1698,54 @@
+     preparedSamplers_.resize(program.link.samplers.size());
+     for (size_t i = 0; i < program.link.samplers.size(); ++i)
+         samplerBinding(program, i, preparedSamplers_[i].view, preparedSamplers_[i].sampler, &preparedSamplers_[i].texture);
+-    static FILE* auditAlpha = []() -> FILE* {
+-        auto* path = std::getenv("OCERZ_WMGL_LATE_ALPHA_LOG");
++    static FILE* auditMaterial = []() -> FILE* {
++        auto* path = std::getenv("OCERZ_WMGL_EFFECT_MATERIAL_LOG");
+         return path && *path ? std::fopen(path, "wx") : nullptr;
+     }();
+-    if (auditAlpha && ctx_.arb.bound[1] && program.link.samplers.size() == 2) {
++    if (auditMaterial && ctx_.arb.bound[1] && ctx_.arb.bound[1]->serial == 20 && program.link.samplers.size() == 2) {
+         static std::set<std::pair<GLuint, uint64_t>> emitted;
+-        const uint64_t fragmentSerial = ctx_.arb.bound[1]->serial;
+         for (size_t i = 0; i < preparedSamplers_.size(); i++) {
+             const auto& binding = preparedSamplers_[i];
+             id<MTLTexture> view = binding.view;
+-            if (!binding.texture || !view || view.textureType != MTLTextureType2D ||
+-                view.width != 64 || view.height != 8 || view.mipmapLevelCount != 1 ||
+-                view.pixelFormat != MTLPixelFormatRGBA8Unorm ||
+-                view.swizzle.alpha != MTLTextureSwizzleAlpha)
++            const int slot = program.link.samplers[i].stageTexture[static_cast<int>(Stage::Fragment)];
++            if (slot != 1 || !binding.texture || !view || view.textureType != MTLTextureType2D ||
++                view.width > 256 || view.height > 256 || view.swizzle.alpha != MTLTextureSwizzleAlpha)
+                 continue;
++            const bool bc1 = view.pixelFormat == MTLPixelFormatBC1_RGBA;
++            if (!bc1 && view.pixelFormat != MTLPixelFormatBC3_RGBA) continue;
+             const GLuint name = binding.texture->name;
+             const uint64_t generation = binding.texture->version;
+-            const int slot = program.link.samplers[i].stageTexture[static_cast<int>(Stage::Fragment)];
+-            if (slot < 0 || !emitted.emplace(name, generation).second) continue;
+-            constexpr size_t row = 64 * 4, length = row * 8;
++            if (!emitted.emplace(name, generation).second) continue;
++
++            struct Level { size_t width, height, row, length, offset; };
++            std::vector<Level> levels;
++            const size_t block = bc1 ? 8 : 16;
++            size_t length = 0;
++            for (size_t level = 0; level < view.mipmapLevelCount; ++level) {
++                const size_t width = std::max<size_t>(1, view.width >> level);
++                const size_t height = std::max<size_t>(1, view.height >> level);
++                const size_t row = ((width + 3) / 4) * block;
++                const size_t bytes = row * ((height + 3) / 4);
++                levels.push_back({width, height, row, bytes, length});
++                length += bytes;
++            }
+             id<MTLBuffer> staging = [Device::get().mtl() newBufferWithLength:length options:MTLResourceStorageModeShared];
+             if (!staging) continue;
+             id<MTLBlitCommandEncoder> blit = ctx_.stream().blit();
+-            [blit copyFromTexture:view sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
+-                       sourceSize:MTLSizeMake(64, 8, 1) toBuffer:staging destinationOffset:0 destinationBytesPerRow:row
+-           destinationBytesPerImage:length];
++            for (size_t level = 0; level < levels.size(); ++level) {
++                const auto& mip = levels[level];
++                [blit copyFromTexture:view sourceSlice:0 sourceLevel:level sourceOrigin:MTLOriginMake(0, 0, 0)
++                           sourceSize:MTLSizeMake(mip.width, mip.height, 1) toBuffer:staging destinationOffset:mip.offset
++               destinationBytesPerRow:mip.row destinationBytesPerImage:mip.length];
++            }
+             ctx_.stream().finish();
+-            std::fprintf(auditAlpha, "T %llu %d %u %llu ",
+-                         static_cast<unsigned long long>(fragmentSerial), slot, name,
+-                         static_cast<unsigned long long>(generation));
+-            const auto* data = static_cast<const uint8_t*>(staging.contents);
+-            for (size_t b = 0; b < length; b++) std::fprintf(auditAlpha, "%02x", unsigned(data[b]));
+-            std::fputc('\n', auditAlpha);
+-            std::fflush(auditAlpha);
++            std::fprintf(auditMaterial, "M 20 %d %u %llu %s %zu %zu %zu ",
++                         slot, name, static_cast<unsigned long long>(generation), bc1 ? "BC1" : "BC3",
++                         size_t(view.width), size_t(view.height), levels.size());
++            const auto* bytes = static_cast<const uint8_t*>(staging.contents);
++            for (size_t at = 0; at < length; ++at) std::fprintf(auditMaterial, "%02x", unsigned(bytes[at]));
++            std::fputc('\n', auditMaterial);
++            std::fflush(auditMaterial);
+         }
+     }
+     preparedProgram_ = &program;
