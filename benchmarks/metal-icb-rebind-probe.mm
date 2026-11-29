@@ -8,6 +8,13 @@
 #include <cstring>
 #include <vector>
 
+#if defined(WMGL_PROBE_QUEUED_ICB)
+#include "core/metal/queued_render_encoder.h"
+constexpr bool ProbeQueuedRenderer = true;
+#else
+constexpr bool ProbeQueuedRenderer = false;
+#endif
+
 constexpr NSUInteger Width = 5120, Height = 2880, Samples = 4;
 constexpr NSUInteger Draws = 45, ArgumentStride = 256;
 constexpr NSUInteger OutputBytes = Width * Height * 4;
@@ -32,7 +39,7 @@ struct TextureArguments {
 };
 fragment float4 make_fragment(VertexOut in [[stage_in]], constant float4& color [[buffer(0)]],
 #if USE_ARGUMENTS
-                              constant TextureArguments& textures [[buffer(1)]]) {
+                              constant TextureArguments& textures [[buffer(16)]]) {
     float4 sampled = textures.image.sample(textures.filtering, in.uv) * color;
 #else
                               texture2d<float> image [[texture(0)]], sampler filtering [[sampler(0)]]) {
@@ -101,9 +108,15 @@ static void render(const Fixture& fixture, bool indirect, std::vector<unsigned c
     auto commands = [fixture.queue commandBuffer];
     auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
     if (!encoder) fail("unable to open the native Metal render pass");
-    [encoder setRenderPipelineState:indirect ? fixture.indirectPipeline : fixture.directPipeline];
-    [encoder setDepthStencilState:fixture.depthState];
+#if defined(WMGL_PROBE_QUEUED_ICB)
     if (indirect) {
+        static dispatch_queue_t encoding = dispatch_queue_create("wmgl.icb.rebind-probe", DISPATCH_QUEUE_SERIAL);
+        encoder = wmgl::makeQueuedRenderEncoder(encoder, encoding, 1);
+    }
+#endif
+    [encoder setRenderPipelineState:indirect && !ProbeQueuedRenderer ? fixture.indirectPipeline : fixture.directPipeline];
+    [encoder setDepthStencilState:fixture.depthState];
+    if (indirect && !ProbeQueuedRenderer) {
         [encoder useResource:fixture.arguments usage:MTLResourceUsageRead stages:MTLRenderStageVertex | MTLRenderStageFragment];
         [encoder useResource:fixture.indices usage:MTLResourceUsageRead stages:MTLRenderStageVertex];
         [encoder useResource:fixture.textures usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
@@ -113,6 +126,10 @@ static void render(const Fixture& fixture, bool indirect, std::vector<unsigned c
         [encoder setFragmentTexture:fixture.source atIndex:0];
         [encoder setFragmentSamplerState:fixture.sampler atIndex:0];
         for (NSUInteger i = 0; i < Draws; i++) {
+            // Terminate the last group to exercise the original draw path
+            // after the queued renderer has restored the native bindings.
+            if (ProbeQueuedRenderer && i == Draws - 1)
+                [encoder setDepthStencilState:fixture.depthState];
             [encoder setVertexBuffer:fixture.arguments offset:(2 * i) * ArgumentStride atIndex:0];
             [encoder setFragmentBuffer:fixture.arguments offset:(2 * i + 1) * ArgumentStride atIndex:0];
             [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:6 indexType:MTLIndexTypeUInt16
@@ -129,6 +146,8 @@ static void render(const Fixture& fixture, bool indirect, std::vector<unsigned c
 
 int main() {
     @autoreleasepool {
+        if (ProbeQueuedRenderer && setenv("WINEMETALGL_INDIRECT_BATCH", "2", 1))
+            fail("unable to configure the queued encoder comparison");
         auto device = MTLCreateSystemDefaultDevice();
         if (!device || ![device supportsTextureSampleCount:Samples]) fail("native 4x MSAA is unavailable");
         NSError* error = nil;
@@ -171,8 +190,8 @@ int main() {
         indirect.inheritPipelineState = YES;
         indirect.inheritBuffers = NO;
         indirect.maxVertexBufferBindCount = 1;
-        indirect.maxFragmentBufferBindCount = 2;
-        auto textureArguments = [argumentFragment newArgumentEncoderWithBufferIndex:1];
+        indirect.maxFragmentBufferBindCount = 17;
+        auto textureArguments = [argumentFragment newArgumentEncoderWithBufferIndex:16];
         if (!textureArguments) fail("unable to get the encoded texture argument layout");
         Fixture fixture{
             [device newCommandQueue], directPipeline, indirectPipeline, [device newDepthStencilStateWithDescriptor:depthState],
@@ -191,11 +210,14 @@ int main() {
         [textureArguments setArgumentBuffer:fixture.textures offset:0];
         [textureArguments setTexture:fixture.source atIndex:0];
         [textureArguments setSamplerState:fixture.sampler atIndex:1];
+#if defined(WMGL_PROBE_QUEUED_ICB)
+        wmgl::registerIndirectPipeline(directPipeline, indirectPipeline, textureArguments, 1);
+#endif
         for (NSUInteger i = 0; i < Draws; i++) {
             auto command = [fixture.indirect indirectRenderCommandAtIndex:i];
             [command setVertexBuffer:fixture.arguments offset:(2 * i) * ArgumentStride atIndex:0];
             [command setFragmentBuffer:fixture.arguments offset:(2 * i + 1) * ArgumentStride atIndex:0];
-            [command setFragmentBuffer:fixture.textures offset:0 atIndex:1];
+            [command setFragmentBuffer:fixture.textures offset:0 atIndex:16];
             [command drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:6 indexType:MTLIndexTypeUInt16
                               indexBuffer:fixture.indices indexBufferOffset:0 instanceCount:1 baseVertex:0 baseInstance:0];
         }

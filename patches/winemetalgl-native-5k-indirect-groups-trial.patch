@@ -1,0 +1,601 @@
+diff --git a/src/core/program.h b/src/core/program.h
+--- a/src/core/program.h
++++ b/src/core/program.h
+@@ -49,7 +49,7 @@
+     // `countInvocations`: FRAGMENT_SHADER_INVOCATIONS (shader::fragmentCountingInvocations).
+     id<MTLFunction> fragmentVariant(bool sampleMask, unsigned logicOp, const uint16_t colorFormats[8],
+                                     bool sampleRate = false, bool ignoreSampleMask = false, unsigned cull = 0,
+-                                    uint16_t borders = 0, bool countInvocations = false);
++                                    uint16_t borders = 0, bool countInvocations = false, uint32_t packedTextures = 0);
+     // The vertex function (with rasterization, with or without [[point_size]],
+     // or without rasterization) with clamp-to-border emulation variant `borders`.
+     id<MTLFunction> vertexWithBorders(bool rasterization, bool pointSize, uint16_t borders);
+diff --git a/src/core/program.mm b/src/core/program.mm
+--- a/src/core/program.mm
++++ b/src/core/program.mm
+@@ -227,6 +227,7 @@
+     }
+     return out;
+ }
++#include "core/metal/icb_fragment_arguments.inc"
+ }  // namespace
+
+ id<MTLFunction> LinkedProgram::function(shader::Stage stage) {
+@@ -321,16 +322,16 @@
+
+ id<MTLFunction> LinkedProgram::fragmentVariant(bool sampleMask, unsigned logicOp, const uint16_t colorFormats[8],
+                                                bool sampleRate, bool ignoreSampleMask, unsigned cull, uint16_t borders,
+-                                               bool countInvocations) {
++                                               bool countInvocations, uint32_t packedTextures) {
+     if (pipeline) {
+         const auto& fs = stageExecutable[static_cast<int>(shader::Stage::Fragment)];
+         return fs ? fs->fragmentVariant(sampleMask, logicOp, colorFormats, sampleRate, ignoreSampleMask, cull, borders,
+-                                        countInvocations)
++                                        countInvocations, packedTextures)
+                   : nil;
+     }
+     std::string key = std::string(sampleMask ? "m" : "-") + (sampleRate ? "s" : "-") + (ignoreSampleMask ? "i" : "-") +
+                       (countInvocations ? "n" : "-") + std::to_string(logicOp) + "c" + std::to_string(cull) + "b" +
+-                      std::to_string(borders);
++                      std::to_string(borders) + "p" + std::to_string(packedTextures);
+     if (logicOp)
+         for (int i = 0; i < 8; ++i) key += "/" + std::to_string(colorFormats[i]);
+     std::lock_guard<std::mutex> lock(mutex_);
+@@ -351,6 +352,7 @@
+     if (!msl.empty() && sampleMask) msl = shader::fragmentWithSampleMask(msl);
+     if (!msl.empty() && sampleRate) msl = shader::fragmentAtSampleRate(msl);
+     if (!msl.empty() && ignoreSampleMask) msl = shader::fragmentIgnoringSampleMask(msl);
++    if (packedTextures && !msl.empty()) msl = packFragmentArgumentBindings(msl, output.entryPoint, packedTextures);
+     id<MTLFunction> function =
+         msl.empty() ? nil : compileFunction(msl, output.entryPoint, static_cast<int>(shader::Stage::Fragment));
+     fragmentVariants_[key] = function;
+diff --git a/src/core/metal/pipeline_cache.mm b/src/core/metal/pipeline_cache.mm
+--- a/src/core/metal/pipeline_cache.mm
++++ b/src/core/metal/pipeline_cache.mm
+@@ -18,6 +18,7 @@
+ #import <objc/message.h>
+
+ #include "core/metal/device.h"
++#include "core/metal/queued_render_encoder.h"
+ #include "core/program.h"
+ #include "core/shader/compiler.h"
+ #include "core/util/log.h"
+@@ -405,6 +406,33 @@
+         NSError* error = nil;
+         MTLRenderPipelineDescriptor* desc = describe(key, program);
+         state = desc ? PipelineArchive::get().create(desc, &error) : nil;
++        if (state && indirectBatchMode() && key.sampleCount == 4 && key.rasterization && key.colorFormats[0] &&
++            !key.geometryPass && !key.tessellation && !key.countFragments && !key.logicOp &&
++            !program.pipeline && program.link.images.empty() && program.link.storageBlocks.empty() &&
++            program.link.atomicBuffers.empty()) {
++            uint32_t textures = 0;
++            bool vertexUsesTexture = false;
++            for (const auto& sampler : program.link.samplers) {
++                const int fragmentSlot = sampler.stageTexture[static_cast<int>(shader::Stage::Fragment)];
++                if (fragmentSlot >= 0 && fragmentSlot < int(shader::kMaxStageSamplers)) textures |= 1u << fragmentSlot;
++                vertexUsesTexture |= sampler.stageTexture[static_cast<int>(shader::Stage::Vertex)] >= 0;
++            }
++            if (!vertexUsesTexture && desc.fragmentFunction) {
++                auto fragment = textures ? program.fragmentVariant(key.sampleMask, key.logicOp, key.colorFormats,
++                    key.sampleShading, key.ignoreSampleMask, key.cull, key.borders[1], false, textures)
++                    : desc.fragmentFunction;
++                id<MTLArgumentEncoder> arguments = textures && fragment ? [fragment newArgumentEncoderWithBufferIndex:16] : nil;
++                if (fragment && (!textures || arguments)) {
++                    MTLRenderPipelineDescriptor* alternate = [desc copy];
++                    alternate.fragmentFunction = fragment;
++                    alternate.supportIndirectCommandBuffers = YES;
++                    NSError* alternateError = nil;
++                    auto packed = [Device::get().mtl() newRenderPipelineStateWithDescriptor:alternate error:&alternateError];
++                    if (packed) registerIndirectPipeline(state, packed, arguments, textures);
++                    else noteIndirectPipelineFailure();
++                } else noteIndirectPipelineFailure();
++            }
++        }
+         if (desc && !state && !predicted) WMGL_ERR(Pipeline, "render pipeline creation failed: %s", error.localizedDescription.UTF8String);
+     }
+     {
+diff --git a/src/core/metal/queued_render_encoder.h b/src/core/metal/queued_render_encoder.h
+--- a/src/core/metal/queued_render_encoder.h
++++ b/src/core/metal/queued_render_encoder.h
+@@ -6,6 +6,10 @@
+ namespace wmgl {
+
+ bool queuedRenderEnabled();
++int indirectBatchMode();
++void registerIndirectPipeline(id<MTLRenderPipelineState> original, id<MTLRenderPipelineState> packed,
++                              id<MTLArgumentEncoder> arguments, uint32_t textureMask);
++void noteIndirectPipelineFailure();
+ bool deferredRenderEndEnabled();
+ id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder,
+                                                      dispatch_queue_t queue, uint64_t auditRenderSerial = 0);
+diff --git a/src/core/metal/queued_render_encoder.mm b/src/core/metal/queued_render_encoder.mm
+--- a/src/core/metal/queued_render_encoder.mm
++++ b/src/core/metal/queued_render_encoder.mm
+@@ -7,6 +7,7 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <memory>
++#include <mutex>
+ #include <string>
+ #include <unordered_map>
+ #include <fcntl.h>
+@@ -37,6 +38,8 @@
+     std::array<NSUInteger, 7> args{};
+ };
+
++struct IndirectState;
++
+ struct Batch {
+     explicit Batch(id<MTLRenderCommandEncoder> target) : encoder(target) {
+         commands.reserve(kCommandsPerBatch);
+@@ -55,6 +58,7 @@
+     id<MTLRenderCommandEncoder> encoder;
+     std::atomic_bool* occupied = nullptr;
+     bool reused = false;
++    std::shared_ptr<IndirectState> indirect;
+     std::vector<Command> commands;
+     std::vector<uint64_t> payload;
+     std::vector<MTLViewport> viewports;
+@@ -69,6 +73,7 @@
+             delete batch;
+             return;
+         }
++        batch->indirect.reset();
+         batch->commands.clear();
+         batch->payload.clear();
+         batch->viewports.clear();
+@@ -136,9 +141,9 @@
+     return value;
+ }
+
+-void issue(Batch& batch) {
++void issueCommand(Batch& batch, const Command& command) {
+     id<MTLRenderCommandEncoder> encoder = batch.encoder;
+-    for (const Command& command : batch.commands) {
++    {
+         const auto& a = command.args;
+         id object = command.object;
+         switch (command.op) {
+@@ -182,7 +187,17 @@
+             case Op::DepthStore: [encoder setDepthStoreAction:static_cast<MTLStoreAction>(a[0])]; break;
+             case Op::StencilStore: [encoder setStencilStoreAction:static_cast<MTLStoreAction>(a[0])]; break;
+         }
++    }
++}
++
++#include "core/metal/indirect_batch.inc"
++
++void issue(Batch& batch) {
++    if (batch.indirect) {
++        issueWithIndirect(batch);
++        return;
+     }
++    for (const Command& command : batch.commands) issueCommand(batch, command);
+ }
+
+ void consume(void* opaque) {
+@@ -216,6 +231,7 @@
+     BatchPool* pool_;
+     BatchPtr pending_;
+     std::unique_ptr<DrawStateAudit> drawState_;
++    std::shared_ptr<IndirectState> indirectState_;
+     FILE* log_;
+     size_t batches_, commands_, bytes_, synchronous_, reused_, unpooled_;
+ }
+@@ -225,6 +241,7 @@
+     queue_ = queue;
+     pool_ = batchPool(queue);
+     log_ = encoderLog();
++    if (serial && wmgl::indirectBatchMode()) indirectState_ = std::make_shared<IndirectState>(serial);
+     if (serial && drawStateLog() && drawStateArmed()) drawState_ = std::make_unique<DrawStateAudit>(serial);
+     return self;
+ }
+@@ -250,6 +267,7 @@
+     if (!pending_) {
+         Batch* recycled = pool_ ? pool_->acquire(encoder_) : nullptr;
+         pending_.reset(recycled ? recycled : new Batch(encoder_));
++        pending_->indirect = indirectState_;
+     }
+     return *pending_;
+ }
+@@ -268,6 +286,10 @@
+ - (void)forwardInvocation:(NSInvocation*)invocation {
+     if (log_) ++synchronous_;
+     if (drawState_) drawState_->forward(invocation.selector);
++    if (indirectState_ && invocation.selector != @selector(setLabel:) && invocation.selector != @selector(label) &&
++        invocation.selector != @selector(pushDebugGroup:) && invocation.selector != @selector(popDebugGroup) &&
++        invocation.selector != @selector(insertDebugSignpost:))
++        indirectState_->disabled.store(true, std::memory_order_relaxed);
+     [self flushPending];
+     dispatch_sync(queue_, ^{ [invocation invokeWithTarget:encoder_]; });
+ }
+@@ -277,7 +299,7 @@
+
+ - (void)endEncoding {
+     [self flushPending];
+-    dispatch_sync(queue_, ^{ [encoder_ endEncoding]; });
++    dispatch_sync(queue_, ^{ if (indirectState_) indirectState_->finish(); [encoder_ endEncoding]; });
+     [self reportEncoding];
+ }
+
+@@ -297,6 +319,7 @@
+             issue(*pending_);
+             pending_.reset();
+         }
++        if (indirectState_) indirectState_->finish();
+         [encoder_ endEncoding];
+     };
+ }
+@@ -396,6 +419,30 @@
+
+ namespace wmgl {
+
++int indirectBatchMode() {
++    static const int mode = [] {
++        const char* v = std::getenv("WINEMETALGL_INDIRECT_BATCH");
++        return v && !std::strcmp(v, "1") ? 1 : v && !std::strcmp(v, "2") ? 2 : 0;
++    }();
++    return mode;
++}
++
++void registerIndirectPipeline(id<MTLRenderPipelineState> original, id<MTLRenderPipelineState> packed,
++                              id<MTLArgumentEncoder> arguments, uint32_t textureMask) {
++    std::lock_guard<std::mutex> lock(packedPipelineLock);
++    if (packedPipelines.size() >= 512) return;
++    auto state = std::make_shared<PackedPipeline>();
++    state->original = original;
++    state->indirect = packed;
++    state->arguments = arguments;
++    state->textureMask = textureMask;
++    packedPipelines[(__bridge const void*)original] = std::move(state);
++}
++
++void noteIndirectPipelineFailure() {
++    packedFailures.fetch_add(1, std::memory_order_relaxed);
++}
++
+ bool queuedRenderEnabled() {
+     static const bool enabled = [] {
+         const char* value = std::getenv("WINEMETALGL_QUEUED_RENDER");
+diff --git a/src/core/metal/icb_fragment_arguments.inc b/src/core/metal/icb_fragment_arguments.inc
+new file mode 100644
+--- /dev/null
++++ b/src/core/metal/icb_fragment_arguments.inc
+@@ -0,0 +1,44 @@
++// The recorded slots refer to Metal's original discrete textures/samplers.
++// Place each matching pair in a fragment argument buffer, preserving the
++// names used by the generated shader's body.
++std::string packFragmentArgumentBindings(const std::string& source, const std::string& entry, uint32_t slots) {
++    if (!slots || source.find("[[buffer(16)]]") != std::string::npos) return {};
++    size_t start = source.find("\nfragment ");
++    if (start == std::string::npos) return {};
++    ++start;
++    const size_t body = source.find('{', start);
++    const size_t params = source.find(" " + entry + "(", start);
++    if (body == std::string::npos || params == std::string::npos || params >= body) return {};
++    const size_t close = source.rfind(')', body);
++    if (close == std::string::npos || close <= params) return {};
++    const std::string signature = source.substr(start, close - start);
++    static const std::regex resource(
++        R"(,\s*(texture[A-Za-z0-9_]*<[^<>]+>|depth[A-Za-z0-9_]*<[^<>]+>|sampler)\s+([A-Za-z_]\w*)\s*\[\[(texture|sampler)\(([0-9]+)\)\]\])");
++    std::string declaration, aliases;
++    std::map<unsigned, std::pair<std::string, std::string>> members;
++    uint32_t seenTextures = 0, seenSamplers = 0;
++    size_t previous = 0;
++    for (std::sregex_iterator it(signature.begin(), signature.end(), resource), end; it != end; ++it) {
++        const auto& match = *it;
++        const bool isSampler = match[3] == "sampler";
++        const auto parsed = std::strtoul(match[4].str().c_str(), nullptr, 10);
++        if (parsed >= shader::kMaxStageSamplers || isSampler != (match[1] == "sampler")) return {};
++        const unsigned id = static_cast<unsigned>(parsed * 2 + isSampler);
++        if (!members.emplace(id, std::make_pair(match[1].str(), match[2].str())).second) return {};
++        (isSampler ? seenSamplers : seenTextures) |= 1u << parsed;
++        declaration.append(signature, previous, size_t(match.position()) - previous);
++        previous = size_t(match.position() + match.length());
++    }
++    declaration.append(signature, previous, std::string::npos);
++    if (seenTextures != slots || seenSamplers != slots ||
++        declaration.find("[[texture(") != std::string::npos || declaration.find("[[sampler(") != std::string::npos)
++        return {};
++    std::string structure = "struct WmglIndirectTextureArguments {\n";
++    for (const auto& [id, field] : members) {
++        structure += "    " + field.first + " " + field.second + " [[id(" + std::to_string(id) + ")]];\n";
++        aliases += "\n    auto " + field.second + " = wmgl_indirect_textures." + field.second + ";";
++    }
++    return source.substr(0, start) + structure + "};\n" + declaration +
++           ", constant WmglIndirectTextureArguments& wmgl_indirect_textures [[buffer(16)]]" +
++           source.substr(close, body + 1 - close) + aliases + source.substr(body + 1);
++}
+diff --git a/src/core/metal/indirect_batch.inc b/src/core/metal/indirect_batch.inc
+new file mode 100644
+--- /dev/null
++++ b/src/core/metal/indirect_batch.inc
+@@ -0,0 +1,288 @@
++struct PackedPipeline {
++    id<MTLRenderPipelineState> original, indirect;
++    id<MTLArgumentEncoder> arguments;
++    uint32_t textureMask;
++    std::mutex mutex;
++};
++
++std::mutex packedPipelineLock;
++std::unordered_map<const void*, std::shared_ptr<PackedPipeline>> packedPipelines;
++std::atomic<uint32_t> packedFailures{0};
++
++FILE* indirectLog() {
++    static FILE* log = []() -> FILE* {
++        const char* path = std::getenv("OCERZ_WMGL_INDIR_BATCH_LOG");
++        return path && *path ? std::fopen(path, "wx") : nullptr;
++    }();
++    return log;
++}
++
++std::shared_ptr<PackedPipeline> packedFor(id<MTLRenderPipelineState> pipeline) {
++    std::lock_guard<std::mutex> lock(packedPipelineLock);
++    auto found = packedPipelines.find((__bridge const void*)pipeline);
++    return found == packedPipelines.end() ? nullptr : found->second;
++}
++
++enum { IcbArgumentSlots = 31, IcbTextureSlots = 16, IcbFragmentPack = 16 };
++constexpr size_t kIcbCommandsPerEncoder = 2048, kIcbInlineCapacity = 512 * 1024;
++
++struct IcbBinding {
++    id<MTLBuffer> buffer = nil;
++    NSUInteger offset = 0;
++    std::shared_ptr<const std::vector<uint8_t>> inlineBytes;
++    bool defined = false;
++};
++
++struct IcbBindings {
++    std::array<IcbBinding, IcbArgumentSlots> vertex, fragment;
++};
++
++struct IndirectState {
++    explicit IndirectState(uint64_t s) : serial(s) {}
++    uint64_t serial;
++    id<MTLRenderPipelineState> original = nil;
++    std::shared_ptr<PackedPipeline> packed;
++    IcbBindings bindings;
++    std::array<id<MTLTexture>, IcbTextureSlots> textures{};
++    std::array<id<MTLSamplerState>, IcbTextureSlots> samplers{};
++    bool visibility = false, mayWrite = false;
++    std::atomic_bool disabled{false};
++    id<MTLBuffer> scratch = nil;
++    id<MTLIndirectCommandBuffer> indirect = nil;
++    size_t cursor = 0, next = 0;
++    unsigned groups = 0, draws = 0, fallback = 0;
++
++    bool setBuffer(IcbBindings& table, const Command& command, const Batch& batch) const {
++        auto op = command.op;
++        const auto& a = command.args;
++        bool vertex = op == Op::VertexBuffer || op == Op::VertexOffset || op == Op::VertexBytes;
++        auto& stage = vertex ? table.vertex : table.fragment;
++        bool inlineBytes = op == Op::VertexBytes || op == Op::FragmentBytes;
++        size_t index = inlineBytes ? a[2] : a[1];
++        if (index >= stage.size()) return false;
++        IcbBinding& slot = stage[index];
++        if (inlineBytes) {
++            auto* bytes = a[1] ? reinterpret_cast<const uint8_t*>(batch.payload.data() + a[0]) : nullptr;
++            auto copy = a[1] ? std::make_shared<const std::vector<uint8_t>>(bytes, bytes + a[1]) : nullptr;
++            slot = {nil, 0, std::move(copy), true};
++        } else if (op == Op::VertexOffset || op == Op::FragmentOffset) {
++            if (!slot.defined || slot.inlineBytes) return false;
++            slot.offset = a[0];
++        } else {
++            slot = {(id<MTLBuffer>)command.object, a[0], {}, true};
++        }
++        return true;
++    }
++
++    size_t allocate(id<MTLDevice> device, size_t bytes, size_t alignment) {
++        if (!scratch)
++            scratch = [device newBufferWithLength:kIcbInlineCapacity options:MTLResourceStorageModeShared];
++        if (!scratch || !alignment || (alignment & (alignment - 1))) return SIZE_MAX;
++        const size_t offset = (cursor + alignment - 1) & ~(alignment - 1);
++        if (offset > kIcbInlineCapacity || bytes > kIcbInlineCapacity - offset) return SIZE_MAX;
++        cursor = offset + bytes;
++        return offset;
++    }
++
++    void finish() const {
++        if (FILE* log = indirectLog())
++            std::fprintf(log, "%llu %u %u %u %u %zu %u\n", (unsigned long long)serial,
++                         unsigned(wmgl::indirectBatchMode()), groups, draws, fallback, cursor, packedFailures.load());
++    }
++};
++
++bool bufferCommand(Op op) {
++    return op == Op::VertexBuffer || op == Op::FragmentBuffer || op == Op::VertexOffset || op == Op::FragmentOffset ||
++           op == Op::VertexBytes || op == Op::FragmentBytes;
++}
++
++bool readResidencyCommand(const Command& command) {
++    return command.op == Op::Resource && !(command.args[0] & MTLResourceUsageWrite);
++}
++
++bool indirectDraw(const Command& command) {
++    return command.op == Op::Indexed && command.args[0] == MTLPrimitiveTypeTriangle &&
++           command.args[1] && command.object && command.args[4] == 1;
++}
++
++void trackOrdinary(IndirectState& state, const Command& command, const Batch& batch) {
++    auto op = command.op;
++    const auto& a = command.args;
++    if (bufferCommand(op)) {
++        if (!state.setBuffer(state.bindings, command, batch)) state.disabled.store(true, std::memory_order_relaxed);
++    } else if (op == Op::Pipeline) {
++        state.original = (id<MTLRenderPipelineState>)command.object;
++        state.packed = state.original ? packedFor(state.original) : nullptr;
++    } else if (op == Op::FragmentTexture && a[0] < state.textures.size()) {
++        state.textures[a[0]] = (id<MTLTexture>)command.object;
++    } else if (op == Op::FragmentSampler && a[0] < state.samplers.size()) {
++        state.samplers[a[0]] = (id<MTLSamplerState>)command.object;
++    } else if (op == Op::Visibility) {
++        state.visibility = a[0] != MTLVisibilityResultModeDisabled;
++    } else if (op == Op::Resource) {
++        state.mayWrite |= (a[0] & MTLResourceUsageWrite) != 0;
++    }
++}
++
++struct IcbReadSet {
++    std::unordered_map<const void*, std::pair<id<MTLResource>, MTLRenderStages>> reads;
++    void add(id<MTLResource> resource, MTLRenderStages stages) {
++        if (!resource) return;
++        auto& read = reads[(__bridge const void*)resource];
++        read.first = resource;
++        read.second = static_cast<MTLRenderStages>(read.second | stages);
++    }
++};
++
++bool bindIndirectStage(IndirectState& state, id<MTLIndirectRenderCommand> draw, id<MTLDevice> device,
++                       IcbReadSet& resources, const std::array<IcbBinding, IcbArgumentSlots>& stage,
++                       bool vertex) {
++    for (unsigned index = 0; index < stage.size(); ++index) {
++        const auto& slot = stage[index];
++        if (!slot.defined || (!slot.buffer && !slot.inlineBytes) || (!vertex && index == IcbFragmentPack)) continue;
++        id<MTLBuffer> buffer = slot.buffer;
++        size_t offset = slot.offset;
++        if (slot.inlineBytes) {
++            const auto& bytes = *slot.inlineBytes;
++            offset = state.allocate(device, bytes.size(), 256);
++            if (offset == SIZE_MAX) return false;
++            buffer = state.scratch;
++            std::memcpy(static_cast<char*>([buffer contents]) + offset, bytes.data(), bytes.size());
++        }
++        if (vertex) [draw setVertexBuffer:buffer offset:offset atIndex:index];
++        else [draw setFragmentBuffer:buffer offset:offset atIndex:index];
++        resources.add(buffer, vertex ? MTLRenderStageVertex : MTLRenderStageFragment);
++    }
++    return true;
++}
++
++void restoreBindings(id<MTLRenderCommandEncoder> encoder, const IcbBindings& bindings) {
++    for (unsigned index = 0; index < IcbArgumentSlots; ++index) {
++        const auto& v = bindings.vertex[index];
++        if (v.inlineBytes) [encoder setVertexBytes:v.inlineBytes->data() length:v.inlineBytes->size() atIndex:index];
++        else if (v.defined) [encoder setVertexBuffer:v.buffer offset:v.offset atIndex:index];
++        const auto& f = bindings.fragment[index];
++        if (f.inlineBytes) [encoder setFragmentBytes:f.inlineBytes->data() length:f.inlineBytes->size() atIndex:index];
++        else if (f.defined || index == IcbFragmentPack) [encoder setFragmentBuffer:f.buffer offset:f.offset atIndex:index];
++    }
++}
++
++bool issueIndirectGroup(IndirectState& state, Batch& batch, size_t start, size_t end, unsigned draws) {
++    const auto& pipeline = *state.packed;
++    id<MTLDevice> device = [batch.encoder device];
++    const size_t saved = state.cursor;
++    size_t packedOffset = 0;
++    IcbReadSet resources;
++    if (pipeline.textureMask) {
++        for (unsigned i = 0; i < IcbTextureSlots; ++i)
++            if ((pipeline.textureMask & (1u << i)) && (!state.textures[i] || !state.samplers[i])) return false;
++        packedOffset = state.allocate(device, pipeline.arguments.encodedLength, pipeline.arguments.alignment);
++        if (packedOffset == SIZE_MAX) return false;
++        std::lock_guard<std::mutex> lock(state.packed->mutex);
++        [pipeline.arguments setArgumentBuffer:state.scratch offset:packedOffset];
++        for (unsigned i = 0; i < IcbTextureSlots; ++i) {
++            if (!(pipeline.textureMask & (1u << i))) continue;
++            [pipeline.arguments setTexture:state.textures[i] atIndex:2 * i];
++            [pipeline.arguments setSamplerState:state.samplers[i] atIndex:2 * i + 1];
++            resources.add(state.textures[i], MTLRenderStageFragment);
++        }
++        resources.add(state.scratch, MTLRenderStageFragment);
++    }
++    auto encoder = batch.encoder;
++    if (wmgl::indirectBatchMode() == 1) {
++        [encoder setRenderPipelineState:pipeline.indirect];
++        if (pipeline.textureMask)
++            [encoder setFragmentBuffer:state.scratch offset:packedOffset atIndex:IcbFragmentPack];
++        for (const auto& [_, entry] : resources.reads)
++            [encoder useResource:entry.first usage:MTLResourceUsageRead stages:entry.second];
++        for (size_t i = start; i < end; i++) {
++            const auto& op = batch.commands[i];
++            if (bufferCommand(op.op)) state.setBuffer(state.bindings, op, batch);
++            issueCommand(batch, op);
++        }
++    } else {
++        if (!state.indirect) {
++            MTLIndirectCommandBufferDescriptor* desc = [MTLIndirectCommandBufferDescriptor new];
++            desc.commandTypes = MTLIndirectCommandTypeDrawIndexed;
++            desc.inheritPipelineState = YES;
++            desc.inheritBuffers = NO;
++            desc.maxVertexBufferBindCount = IcbArgumentSlots;
++            desc.maxFragmentBufferBindCount = IcbArgumentSlots;
++            state.indirect = [device newIndirectCommandBufferWithDescriptor:desc maxCommandCount:kIcbCommandsPerEncoder
++                                                                   options:MTLResourceStorageModeShared];
++        }
++        if (!state.indirect || draws > kIcbCommandsPerEncoder - state.next) {
++            state.cursor = saved;
++            return false;
++        }
++        IcbBindings bindings = state.bindings;
++        unsigned count = 0;
++        for (size_t i = start; i < end; ++i) {
++            const auto& op = batch.commands[i];
++            if (bufferCommand(op.op)) {
++                if (state.setBuffer(bindings, op, batch)) continue;
++                if (count) [state.indirect resetWithRange:NSMakeRange(state.next, count)];
++                state.cursor = saved;
++                return false;
++            }
++            if (readResidencyCommand(op)) {
++                resources.add((id<MTLResource>)op.object, static_cast<MTLRenderStages>(op.args[1]));
++                continue;
++            }
++            id<MTLIndirectRenderCommand> draw = [state.indirect indirectRenderCommandAtIndex:state.next + count++];
++            if (!bindIndirectStage(state, draw, device, resources, bindings.vertex, true) ||
++                !bindIndirectStage(state, draw, device, resources, bindings.fragment, false)) {
++                [state.indirect resetWithRange:NSMakeRange(state.next, count)];
++                state.cursor = saved;
++                return false;
++            }
++            if (pipeline.textureMask)
++                [draw setFragmentBuffer:state.scratch offset:packedOffset atIndex:IcbFragmentPack];
++            const auto& a = op.args;
++            id<MTLBuffer> indices = (id<MTLBuffer>)op.object;
++            [draw drawIndexedPrimitives:static_cast<MTLPrimitiveType>(a[0]) indexCount:a[1]
++                               indexType:static_cast<MTLIndexType>(a[2]) indexBuffer:indices indexBufferOffset:a[3]
++                           instanceCount:a[4] baseVertex:static_cast<NSInteger>(a[5]) baseInstance:a[6]];
++            resources.add(indices, MTLRenderStageVertex);
++        }
++        for (const auto& [_, entry] : resources.reads)
++            [encoder useResource:entry.first usage:MTLResourceUsageRead stages:entry.second];
++        [encoder setRenderPipelineState:pipeline.indirect];
++        [encoder executeCommandsInBuffer:state.indirect withRange:NSMakeRange(state.next, count)];
++        state.bindings = std::move(bindings);
++        state.next += count;
++    }
++    [encoder setRenderPipelineState:state.original];
++    restoreBindings(encoder, state.bindings);
++    ++state.groups;
++    state.draws += draws;
++    return true;
++}
++
++void issueWithIndirect(Batch& batch) {
++    auto& state = *batch.indirect;
++    const auto& commands = batch.commands;
++    for (size_t i = 0; i < commands.size();) {
++        const auto& op = commands[i];
++        if (state.packed && !state.visibility && !state.mayWrite && indirectDraw(op) &&
++            !state.disabled.load(std::memory_order_relaxed)) {
++            size_t end = i + 1;
++            unsigned draws = 1;
++            for (size_t next = end; next < commands.size(); ++next) {
++                const auto& candidate = commands[next];
++                if (bufferCommand(candidate.op) || readResidencyCommand(candidate)) continue;
++                if (!indirectDraw(candidate)) break;
++                ++draws;
++                end = next + 1;
++            }
++            if (draws > 1 && issueIndirectGroup(state, batch, i, end, draws)) {
++                i = end;
++                continue;
++            }
++        }
++        if (indirectDraw(op)) ++state.fallback;
++        trackOrdinary(state, op, batch);
++        issueCommand(batch, op);
++        i++;
++    }
++}

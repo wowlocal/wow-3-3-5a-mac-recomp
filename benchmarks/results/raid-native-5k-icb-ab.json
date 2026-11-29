@@ -1,0 +1,127 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "e2c070522b49ae28b8f05327f02621162fd961f1e8475980e37e5bdb3533ce6c"
+  },
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "gpu_suite_checks": 344,
+  "exact_queued_renderer_probe": {
+    "width": 5120,
+    "height": 2880,
+    "samples": 4,
+    "indexed_commands": 45,
+    "render_comparisons": 2,
+    "bytes_matched_per_comparison": 58982400,
+    "changed_pixels_after_buffer_update": 14713620,
+    "separate_texture_bindings_supported_by_icb": false,
+    "recorded_encoder_comparisons": [
+      {
+        "groups": 2,
+        "indirect_draws": 44,
+        "original_draws": 1
+      },
+      {
+        "groups": 2,
+        "indirect_draws": 44,
+        "original_draws": 1
+      }
+    ]
+  },
+  "activation": [
+    {
+      "mode": 1,
+      "window": {
+        "stream": 1,
+        "pid": 92241,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4778,
+        "first_sequence": 3872,
+        "last_sequence": 8649,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44992225250,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 106.15555555555555,
+        "p99_gpu_completion_gap_ns": 12463250,
+        "min_draws": 873,
+        "max_draws": 1196
+      },
+      "cast_rows": 26,
+      "gpu_outputs_with_grouped_draws": 4777,
+      "groups": 412081,
+      "native_draws_through_groups": 2061404,
+      "native_indexed_fallbacks_in_audited_outputs": 2608672,
+      "failed_opt_in_pipeline_builds_observed": 0,
+      "groups_per_active_output": {
+        "mean": 86.26355453213314,
+        "median": 86,
+        "p99": 100
+      },
+      "draws_per_active_output": {
+        "mean": 431.52689972786266,
+        "median": 432,
+        "p99": 464
+      },
+      "scratch_bytes_per_active_output": {
+        "mean": 1820.3592212685785,
+        "median": 1808,
+        "p99": 2128
+      }
+    },
+    {
+      "mode": 2,
+      "window": {
+        "stream": 1,
+        "pid": 81566,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 4654,
+        "first_sequence": 4046,
+        "last_sequence": 8699,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44998733875,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 103.4,
+        "p99_gpu_completion_gap_ns": 12670541,
+        "min_draws": 906,
+        "max_draws": 1213
+      },
+      "cast_rows": 26,
+      "gpu_outputs_with_grouped_draws": 4653,
+      "groups": 351452,
+      "native_draws_through_groups": 1845233,
+      "native_indexed_fallbacks_in_audited_outputs": 2742521,
+      "failed_opt_in_pipeline_builds_observed": 0,
+      "groups_per_active_output": {
+        "mean": 75.53234472383409,
+        "median": 75,
+        "p99": 84
+      },
+      "draws_per_active_output": {
+        "mean": 396.56845046206746,
+        "median": 396,
+        "p99": 402
+      },
+      "scratch_bytes_per_active_output": {
+        "mean": 523250.6855791962,
+        "median": 523520,
+        "p99": 524288
+      }
+    }
+  ]
+}

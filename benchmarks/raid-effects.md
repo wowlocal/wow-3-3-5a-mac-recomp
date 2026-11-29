@@ -3968,3 +3968,22 @@ xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -frame
 CAPTURE_ROOT/native-draw-state-5k/icb-rebind-probe > CAPTURE_ROOT/native-draw-state-5k/icb-rebind.json
 python3 benchmarks/summarize-raid-native-5k-draw-state.py CAPTURE_ROOT
 ```
+
+### Execute indexed draw groups through the native queued renderer
+
+Apply `patches/winemetalgl-native-5k-indirect-groups-trial.patch` after the draw-state audit. Build one ARM64 PGO renderer and use the original signed runtime. Mode 0 uses the original encoding. `WINEMETALGL_INDIRECT_BATCH=1` uses packed texture bindings with direct draws for eligible groups. Mode 2 submits the same groups through an indirect command buffer. All modes retain the native 5120 × 2880 target, maximum supported quality, 4× MSAA, VSync off and the same cast schedule.
+
+The candidate registers an alternate pipeline only when its sampler declarations can be converted without changing the shader body or the original argument slots. The original pipeline handles other shader shapes. The queued encoder groups consecutive indexed triangles across buffer changes and read-only residency declarations. A pipeline, texture, sampler, raster or other unmodeled state change ends the group. It records the per-draw buffer slots, retains the referenced resources, and restores the original encoder state before direct draws resume.
+
+Capture `native-5k-icb-verify-1` and `native-5k-icb-verify-2` with `OCERZ_WMGL_INDIR_BATCH_LOG` and submission logging enabled. Save the actor, graphics, mode and isolation witnesses. The reporter joins the native encoder serials to verified completed frames. It accepts complete journal rows and uses the GPU window independently of the controller's eventual process termination.
+
+Build the existing `metal-icb-rebind-probe.mm` with `WMGL_PROBE_QUEUED_ICB=1` and link the tested queued renderer source. With the earlier trial client paused, save its JSON as `native-icb-5k/renderer-icb-rebind.json` and set the indirect batch log to `native-icb-5k/renderer-icb-rebind.tsv`. This calls the actual queue in both exact comparisons and forces an ordinary draw after the indirect groups.
+
+The queued-encoder test rendered **44** commands in **two** indirect groups followed by **one** original indexed draw. It matched all **58,982,400** resolved bytes twice with different per-draw inputs. The renderer passed **344** GPU checks. In the live 45-second diagnostics, the packed-direct mode used a median of **432** grouped draws in **4,777** verified outputs. The indirect mode used **396** in **4,653** verified outputs. Neither log reported a failed alternate pipeline. Indirect staging reached a median **523,520 bytes** per active output, near the fixed **512 KiB** arena. The active native images retained the camera, spell effects and all **26** cast rows. [Queued and live diagnostic evidence](results/raid-native-5k-icb-ab.json)
+
+For timing, use `native-5k-icb-timed-ORDER-MODE` in modes 0, 2, 2 and 0, without the diagnostic journals. Record four warmed 60-second windows and verify the same actors, effective graphics settings, native viewport, GPU completions and older-process isolation.
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -DWMGL_PROBE_QUEUED_ICB=1 -I RENDERER_SOURCE/src -framework Foundation -framework Metal benchmarks/metal-icb-rebind-probe.mm RENDERER_SOURCE/src/core/metal/queued_render_encoder.mm -o CAPTURE_ROOT/native-icb-5k/renderer-icb-rebind-probe
+python3 benchmarks/summarize-raid-native-5k-icb.py CAPTURE_ROOT --include-timings
+```
