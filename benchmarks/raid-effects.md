@@ -4515,7 +4515,7 @@ cmake -S RENDERER_SOURCE -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DWMGL_HOS
 ninja -C BUILD libwinemetalgl.dylib wmgl_gpu_tests
 ```
 
-The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness, so it also needs a copy that forwards and verifies `WINEMETALGL_MAX_ANISOTROPY`. Treat the result as a quality-tradeoff measurement.
+With the handoff enabled, the trial library passed all **346** GPU tests with the cap unset and with `WINEMETALGL_MAX_ANISOTROPY=8`. With `WINEMETALGL_LOG=info` the test process loaded the trial library (SHA-256 prefix `490c4b0faaf27441`) and logged `maxAnisotropy=8`. The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness, so it also needs a copy that forwards and verifies `WINEMETALGL_MAX_ANISOTROPY`. Treat the result as a quality-tradeoff measurement.
 
 #### Half precision in generated shaders
 
