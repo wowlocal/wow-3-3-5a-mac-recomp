@@ -4272,3 +4272,21 @@ TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --prune-draws > DR
 python3 benchmarks/analyze-native-5k-visibility-reuse.py --depth DEPTH_VALIDATION DEPTH_TIMED_1 DEPTH_TIMED_2 \
   --pruning TRIANGLE_COMPARISON DRAW_VALIDATION DRAW_TIMED_1 DRAW_TIMED_2 --trace DRAW_TRACE
 ```
+
+### Preserve the native glow quad's border without loading the full MSAA color target
+
+Use the verified native 5K archive for outputs **6809–6812**. The first draw of the final color pass has a **5120 × 2880** four-sample RGBA8 target and the original `Load` action. It reads the full-size scene texture and a **1280 × 720** blur texture with unnormalized bilinear coordinates. The experimental replay uses the captured shaders, indices, vertex data and fixed-function constants. The original glow effect and all other graphics settings were active during capture.
+
+The archived quad starts at fractional pixel coordinates **(0.375, 0.625)**. Two different initial sample fills produce the same composite interior and differ at **13,120 MSAA sample positions** in the one-pixel perimeter. Skipping the color load alone reproduces these differences. The debugger's packed sample export matches the standalone interior. The standalone scene seed broadcasts resolved pixels across the four samples, and the archived comparison differs at **24** perimeter samples. The candidate comparisons use both seed fills and check the entire native target directly.
+
+Gather all four sample colors of the perimeter into a **256,000-byte** private buffer, then start the original composite with `DontCare` and restore those samples before the captured draw. The variant matched all **58,982,400** sample positions per output for both fills across all four inputs. A two-column scissor left **11,512** interior samples dependent on the prior fill, exercising the coverage check. The native Metal replay measures just the captured glow draw, without the later UI draws. [Metal attachment load actions](https://developer.apple.com/documentation/metal/mtlrenderpassattachmentdescriptor/loadaction)
+
+Use two separate warmed **48-packet** A/B captures. Both arms seed the target before the measured draw and use the original store-and-resolve action. The border arm samples the gather and restore work too. Fragment medians stayed around **0.737 ms** in both arms. Median paired changes were **+0.00025 ms** and **+0.00008 ms**, within the median reference spreads of **0.00087 ms** and **0.00052 ms**. The paired GPU span including the gather and restore increased by **0.012 ms** and **0.015 ms** amid much larger span variation. Keep the original attachment load for the live reference. [Original draw bindings, per-sample proof and paired timings](results/raid-native-5k-glow-composite.json)
+
+```sh
+python3 benchmarks/collect-native-5k-glow-composite.py BURST_CASE DEBUGGER_SESSION PRIVATE_INPUTS
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-native-glow-composite.mm -o GLOW_PROBE
+MTL_DEBUG_LAYER=1 GLOW_PROBE PRIVATE_INPUTS/manifest.json --check-only > VALIDATION_JSON
+GLOW_PROBE PRIVATE_INPUTS/manifest.json > TIMING_JSON
+python3 benchmarks/analyze-native-5k-glow-composite.py PRIVATE_INPUTS/manifest.json VALIDATION_JSON FIRST_TIMING_JSON SECOND_TIMING_JSON
+```

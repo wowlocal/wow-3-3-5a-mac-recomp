@@ -1,0 +1,342 @@
+{
+  "native_scope": {
+    "fixture": {
+      "viewport": [
+        0,
+        0,
+        5120,
+        2880
+      ],
+      "multisample_count": 4,
+      "world_readback_sha256": "6f098cadae6518ce2cc265c904f36a831b46880d07c15e04f3758f188f33bd51",
+      "graphics": {
+        "captured": true,
+        "actual": {
+          "weatherDensity": "3",
+          "ffxGlow": "1",
+          "projectedTextures": "1",
+          "groundEffectDist": "140",
+          "extShadowQuality": "0",
+          "gxVSync": "0",
+          "baseMip": "0",
+          "shadowLevel": "0",
+          "maxFPSBk": "0",
+          "shadowLimit": 0,
+          "format": 3,
+          "farclip": "1277",
+          "caps": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            16,
+            1
+          ],
+          "gxDepthBits": "24",
+          "gxColorBits": "24",
+          "maxFPS": "0",
+          "formats": [
+            24,
+            24,
+            1,
+            24,
+            24,
+            2,
+            24,
+            24,
+            4
+          ],
+          "gxResolution": "5120x2880",
+          "environmentDetail": "1.5",
+          "terrainDetail": 1,
+          "terrainDetailBefore": 1,
+          "gxMultisample": "4",
+          "ffxDeath": "1",
+          "particleDensity": "1",
+          "marker": "complete",
+          "specular": "1",
+          "componentTextureLevel": "9",
+          "textureFilteringMode": "5",
+          "groundEffectDensity": "64"
+        },
+        "expected": {
+          "farclip": 1277,
+          "terrainDetail": 1,
+          "shadowLevel": 0,
+          "particleDensity": 1,
+          "environmentDetail": 1.5,
+          "groundEffectDensity": 64,
+          "groundEffectDist": 140,
+          "baseMip": 0,
+          "extShadowQuality": 0.0,
+          "textureFilteringMode": 5,
+          "weatherDensity": 3,
+          "componentTextureLevel": 9,
+          "specular": 1,
+          "ffxGlow": 1,
+          "ffxDeath": 1,
+          "projectedTextures": 1,
+          "gxResolution": "5120x2880",
+          "gxVSync": 0,
+          "gxMultisample": 4,
+          "maxFPS": 0,
+          "maxFPSBk": 0
+        },
+        "client_limits": {
+          "extShadowQuality": 0.0
+        },
+        "issues": []
+      },
+      "verified_cast_rows": 26,
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 72230,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 2508,
+        "first_sequence": 3882,
+        "last_sequence": 6389,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 24989430291,
+        "measurement_duration_ns": 25000000000,
+        "average_completed_fps": 100.28,
+        "p99_gpu_completion_gap_ns": 13277041,
+        "min_draws": 895,
+        "max_draws": 1179
+      },
+      "artifact_sha256": {
+        "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+        "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+        "renderer_sha256": "b4894561a31fb176dc47a6c77c7e7c302784f5b82ae37e7c14af7d9bf791f4ef"
+      }
+    },
+    "archive_sha256": "75e96da01399b3f662b0de3204f727b76a00cd00cc82f6cea778e7608bd8e54e",
+    "archived_load_action": "Load",
+    "original_draw_parameters_sha256": {
+      "vertices": "ba40c9a99ff86e736d0a974f13b15ce3fdd4209f83e2985c40ac9578b706fe2e",
+      "indices": "2905287fffb55d6d1a1b9c753dd125d14d1fce1cb465667a8ec60ef7193f755a",
+      "fixed": "e5c2e05be7e346796b571dcd1294288ebc0080f07abaeb72e90c7a3856b49411",
+      "driver": "ccaf6f183579497e8bfcd71045c04286fd3c2e60f3641e3eea164b761a4494b7",
+      "fragment_source": "99a09691f07028ea6d1aa2a69ec39d877983e94ec8462e39a18e88a916dcc76c",
+      "vertex_source": "697abda909f98eede37035a94e795ec6526f379f730aee860693c9f352d436d2"
+    },
+    "quad_vertex_positions": [
+      [
+        0.375,
+        2880.625,
+        0.0
+      ],
+      [
+        0.375,
+        0.625,
+        0.0
+      ],
+      [
+        5120.375,
+        0.625,
+        0.0
+      ],
+      [
+        5120.375,
+        2880.625,
+        0.0
+      ]
+    ],
+    "archived_input_images_sha256": [
+      {
+        "scene": "77ac72aedb62a4f5178a8cca3f0712744fdf38aecf27ad418f2b5ec959bc4c44",
+        "blur": "5b0f79edcd54066184c6ec443d69793d6e8a820e1a9dd51ac1122135be2540f4",
+        "archive_samples": "00f5107ec830475e11dec425fd044e6eec555389eb5f7519862f69d4f3a4334b"
+      },
+      {
+        "scene": "1dc9b504f2bc4d5ef5356da77d8e4b436d88f9fe22c193bdbae2d883aebbc7a3",
+        "blur": "fb684d7af4a7cb514310a04c075a008ea6728fd33a7236564fa95bf59b281194",
+        "archive_samples": "094a9e2d54fadabf5dfcc380f58ea1eda8a0aeebb0ece413fad6e3c43c5c9495"
+      },
+      {
+        "scene": "495809e8cc1303a03b07b87bc26f4f904a44dea2bf89da719993a860f9c35eb7",
+        "blur": "d1b69c4c887122b7ce57e0e6b9a75443d70bb3ea250ccc054f14cc640dda5f2b",
+        "archive_samples": "045b707d2afc1d654fcd581e9412d67f201938fe6459da7a9ef54b59400478f0"
+      },
+      {
+        "scene": "608f1f1843468aa6d5fb68ffe77fa913c5532de3114b6eeed41752ef9046863b",
+        "blur": "2a549f5f32f2a8faff818ce2e097b0e35bf7cf323efba5c5a8c239b4b56afaf8",
+        "archive_samples": "15cfc418f8d0414ca42183b13d6d0b595366df1ea90a480a2253a1559dcc4420"
+      }
+    ],
+    "sequences": [
+      6809,
+      6810,
+      6811,
+      6812
+    ]
+  },
+  "sample_validation": [
+    {
+      "sequence": 6809,
+      "archive_sample_diff": 24,
+      "archive_interior_sample_diff": 0,
+      "different_seeds_sample_diff": 13120,
+      "different_seeds_interior_diff": 0,
+      "discard_sample_diff": 13120,
+      "preserved_border_sample_diff": [
+        0,
+        0
+      ],
+      "clipped_negative_control_interior_diff": 11512
+    },
+    {
+      "sequence": 6810,
+      "archive_sample_diff": 24,
+      "archive_interior_sample_diff": 0,
+      "different_seeds_sample_diff": 13120,
+      "different_seeds_interior_diff": 0,
+      "discard_sample_diff": 13120,
+      "preserved_border_sample_diff": [
+        0,
+        0
+      ],
+      "clipped_negative_control_interior_diff": 11512
+    },
+    {
+      "sequence": 6811,
+      "archive_sample_diff": 24,
+      "archive_interior_sample_diff": 0,
+      "different_seeds_sample_diff": 13120,
+      "different_seeds_interior_diff": 0,
+      "discard_sample_diff": 13120,
+      "preserved_border_sample_diff": [
+        0,
+        0
+      ],
+      "clipped_negative_control_interior_diff": 11512
+    },
+    {
+      "sequence": 6812,
+      "archive_sample_diff": 24,
+      "archive_interior_sample_diff": 0,
+      "different_seeds_sample_diff": 13120,
+      "different_seeds_interior_diff": 0,
+      "discard_sample_diff": 13120,
+      "preserved_border_sample_diff": [
+        0,
+        0
+      ],
+      "clipped_negative_control_interior_diff": 11512
+    }
+  ],
+  "border_buffer_bytes": 256000,
+  "stage_timing_ms": [
+    {
+      "vertex": {
+        "median_ms": [
+          0.0225,
+          0.044375
+        ],
+        "p99_ms": [
+          0.226875,
+          0.309709
+        ],
+        "median_paired_delta_ms": 0.02132275,
+        "median_control_repeat_ms": 0.0004585000000000006,
+        "faster_pairs": 1
+      },
+      "fragment": {
+        "median_ms": [
+          0.737167,
+          0.7375205
+        ],
+        "p99_ms": [
+          7.653208,
+          7.677375
+        ],
+        "median_paired_delta_ms": 0.000250000000000028,
+        "median_control_repeat_ms": 0.0008745000000000003,
+        "faster_pairs": 21
+      },
+      "total_gpu_span": {
+        "median_ms": [
+          5.115270499999999,
+          3.864104
+        ],
+        "p99_ms": [
+          12.242208,
+          12.249542
+        ],
+        "median_paired_delta_ms": 0.012187500000000018,
+        "median_control_repeat_ms": 3.7896039999999998,
+        "faster_pairs": 14
+      },
+      "border_compute": {
+        "median_ms": [
+          0.0,
+          0.0055
+        ],
+        "p99_ms": [
+          0.0,
+          0.390959
+        ],
+        "median_paired_delta_ms": 0.00554175,
+        "median_control_repeat_ms": 0.0,
+        "faster_pairs": 0
+      }
+    },
+    {
+      "vertex": {
+        "median_ms": [
+          0.022542,
+          0.047771
+        ],
+        "p99_ms": [
+          0.249,
+          0.559958
+        ],
+        "median_paired_delta_ms": 0.026385250000000002,
+        "median_control_repeat_ms": 0.0004375000000000004,
+        "faster_pairs": 1
+      },
+      "fragment": {
+        "median_ms": [
+          0.737104,
+          0.7374585
+        ],
+        "p99_ms": [
+          4.58025,
+          4.96475
+        ],
+        "median_paired_delta_ms": 8.32500000000902e-05,
+        "median_control_repeat_ms": 0.0005205000000000348,
+        "faster_pairs": 23
+      },
+      "total_gpu_span": {
+        "median_ms": [
+          3.869729,
+          3.876271
+        ],
+        "p99_ms": [
+          12.031792,
+          10.774
+        ],
+        "median_paired_delta_ms": 0.015135250000000156,
+        "median_control_repeat_ms": 3.6103755000000004,
+        "faster_pairs": 8
+      },
+      "border_compute": {
+        "median_ms": [
+          0.0,
+          0.005583
+        ],
+        "p99_ms": [
+          0.0,
+          0.123875
+        ],
+        "median_paired_delta_ms": 0.00566675,
+        "median_control_repeat_ms": 0.0,
+        "faster_pairs": 0
+      }
+    }
+  ]
+}
