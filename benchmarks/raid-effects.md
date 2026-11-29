@@ -4458,3 +4458,129 @@ EFFECT_REPLAY PACKAGE/manifest.json PACKAGE --scissor-oracle > SECOND_REPLAY/pro
 EFFECT_REPLAY PACKAGE/manifest.json PACKAGE > PROXY_REPLAY/probe.json
 python3 benchmarks/analyze-raid-native-5k-effect-material.py scissor MATERIAL_CASE PACKAGE FIRST_REPLAY SECOND_REPLAY PROXY_REPLAY
 ```
+
+### Rank eight GPU hypotheses with isolated native replays
+
+This round tests GPU service hypotheses without the live raid. A parallel CPU AOT investigation used the shared realm and ran its own game clients and builds during part of the work. Every timing below comes from an isolated native Metal replay of captured raid inputs, labeled with a process and load witness. The earlier test client kept running and was never suspended. These replays measure the GPU service of a draw group. They do not measure GPU-completed frame throughput.
+
+The live reference frame is CPU-limited. The latest aligned trace averaged **9.77 ms** of game-thread CPU against **7.71 ms** of client GPU activity per output, including **7.18 ms** of fragment work. Removing all GPU work gives a fixed-workload ceiling of about **102 FPS**, and removing all game-thread work gives about **130 FPS**. The live 1440p diagnostic rendered one quarter of the pixels and gained just **4.9%**. Faster fragment service therefore raises frame throughput only where it shortens the GPU tail after the last submission, or after the CPU work shrinks. Removing the **0.32 ms** scene copy at the frame tail gave **+0.8** and **+1.7 FPS** in its live pairs. [Earlier CPU/GPU overlap](results/raid-native-5k-scene-prefetch.json) · [Quarter-pixel diagnostic](results/raid-native-resolution-diagnostic.json)
+
+The **~11×** figure is the serial profiler's **164.6 million** fragment invocations in the busiest encoder divided by **14.7 million** output pixels. It counts shader invocations, including alpha-rejected and helper lanes, not visible layers. Most of it comes from blended effects that hidden-surface removal cannot discard. The **36%** and **58%** alpha rejection rates come from sampled audit counters in the two late effect shaders.
+
+#### Replays and controls
+
+The terrain replay runs the original **131** opaque terrain draws of outputs 6809–6812 with their compiled ARB programs, BC2 materials, weight masks, 4× MSAA and depth. Its original arm matches the archived sample export exactly in every run. The effect replay runs the **131** late dual-texture blended draws of output 6247 at 4× MSAA. Each comparison alternates reference-first and candidate-first four-pass packets in one command buffer and reads stage timestamps. A candidate that differs from the reference only by an identical sampler object is the null control.
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-native-terrain-cache.mm -o TERRAIN_PROBE
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-effect-material-coverage.mm -o EFFECT_PROBE
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal -framework MetalFX -framework ImageIO \
+  -framework CoreGraphics -framework UniformTypeIdentifiers benchmarks/metal-upscale-probe.mm -o UPSCALE_PROBE
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json OUT --sampler ANISOTROPY LOD_BIAS > PROBE_ROOT/terrain/CASE.json
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json OUT --rate-map PERIPHERAL_RATE > PROBE_ROOT/terrain/CASE.json
+python3 benchmarks/make-half-fragment.py REPLAY_PACKAGE/replay-cache.json HALF_SOURCES
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json OUT --alt-fragments HALF_SOURCES/half-fragments.json > PROBE_ROOT/terrain/half.json
+EFFECT_PROBE MATERIAL_PACKAGE/manifest.json MATERIAL_PACKAGE --sampler ANISOTROPY LOD_BIAS > PROBE_ROOT/effects/CASE.json
+EFFECT_PROBE MATERIAL_PACKAGE/manifest.json MATERIAL_PACKAGE --msaa2 > PROBE_ROOT/effects/msaa2.json
+UPSCALE_PROBE PRIVATE_CROPS RESOLVED_6809.rgba RESOLVED_6810.rgba RESOLVED_6811.rgba RESOLVED_6812.rgba > PROBE_ROOT/metalfx/probe.json
+python3 benchmarks/analyze-native-5k-effect-hulls.py MATERIAL_PACKAGE > PROBE_ROOT/effects/hulls.json
+python3 benchmarks/summarize-native-5k-gpu-hypotheses.py PROBE_ROOT > benchmarks/results/raid-native-5k-gpu-hypotheses.json
+```
+
+The M4 Pro reports Apple9 and Metal 4 support, one- and two-layer rasterization rate maps, MetalFX spatial and temporal scaling with a 1–3× temporal input scale, and the MetalFX frame interpolator.
+
+#### Texture filtering: the largest measured service change
+
+The candidate changes only the 16× anisotropic material sampler. The weight masks keep their original sampler. A check-only run with the original 16× setting matched all four resolved outputs exactly.
+
+| Terrain material sampler | Fragment median | Paired change | Packets faster | Resolved PSNR | Changed pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 16× (null control) | 2.342 ms | −0.000 ms | 25/48 | exact | 0 |
+| 8× | 1.984 ms | **−0.363 ms** | 48/48 | 60.2 dB | 6.5% |
+| 4× | 1.511 ms | **−0.830 ms** | 48/48 | 51.8 dB | 17.4% |
+| 2× | 1.061 ms | −1.280 ms | 48/48 | 45.8 dB | 32.0% |
+| 1× | 0.794 ms | −1.544 ms | 48/48 | 41.3 dB | 51.7% |
+| 16×, LOD bias +0.5 | 2.053 ms | −0.287 ms | 48/48 | 54.2 dB | 28.3% |
+| 4×, LOD bias +0.5 | 1.411 ms | −0.932 ms | 48/48 | 50.4 dB | 35.4% |
+
+The median control spread was **0.004–0.017 ms**. The quieter repeat, with the other game clients stopped, reproduced **−0.363 ms** at 8× and **−0.832 ms** at 4×. In the most changed 512 × 288 block, grazing cobblestone terrain at 8× looked identical to 16×, while 4× lost some fine detail. The GPU debugger's serial profile of the terrain pass reports **91.4%** texture filtering and **93.0%** texture read limiters, which agrees with the anisotropy sensitivity.
+
+The late effect draws behave differently. Anisotropy caps from 8× to 2× changed their fragment time by **−0.001 to +0.000 ms** with a **0.003 ms** control spread, and a +0.5 LOD bias changed **zero** pixels. The effect sprites are magnified and sample mip 0, so their cost is coverage and per-pixel blending rather than filtering. Texture filtering is a terrain and opaque-world cost, not a particle cost.
+
+These caps change the image, so they are quality tradeoffs. The game's highest filtering setting requests 16×. The 8× cap is the strongest candidate for a live A/B, with output labeled separately from the native maximum-quality reference. `patches/winemetalgl-anisotropy-cap-trial.patch` adds `WINEMETALGL_MAX_ANISOTROPY` (1–16) to the copy-free handoff renderer and leaves the default unchanged. The renderer logs the active cap with the device capabilities. Build it with the handoff renderer's configuration and LLVM profile:
+
+```sh
+cmake -S RENDERER_SOURCE -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DWMGL_HOST_ONLY=ON -DWMGL_LTO=ON \
+  -DWMGL_PGO_GENERATE=OFF -DWMGL_PGO_PROFILE=HANDOFF_PROFILE
+ninja -C BUILD libwinemetalgl.dylib wmgl_gpu_tests
+```
+
+The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness, so it also needs a copy that forwards and verifies `WINEMETALGL_MAX_ANISOTROPY`. Treat the result as a quality-tradeoff measurement.
+
+#### Half precision in generated shaders
+
+`make-half-fragment.py` rewrites the three captured terrain ARB programs. Textures, ARB temporaries and color arithmetic use half. Uniform reads and interpolated colors are converted where they are used, and coordinates, fog and the alpha test stay in float. All three programs compiled. The result differed by at most one 8-bit code value, in **2.8%** of pixels (68.5 dB). The fragment median changed by **−0.009 ms** in both repeats (control spread **0.005 ms**), and **−0.008 ms** in the quieter repeat.
+
+A captured packet profiled with `gpudebug profile run --gpu-state default --exec serial` shows the actual compiler change:
+
+| Terrain program | Temp registers, float | Temp registers, half | Instructions | FP16 / FP32 instructions, half |
+| --- | ---: | ---: | ---: | ---: |
+| 3 textures | 18 | 11 | 91 | 22 / 22 |
+| 4 textures | 23 | 15 | 104 | 30 / 24 |
+| 5 textures | 29 | 16 | 117 | 38 / 26 |
+
+No shader spilled. The profiled encoder took **3.502 ms** with float and **3.490 ms** with half. Register pressure was not limiting the texture-bound pass, so selective half precision is not worth a renderer change.
+
+#### Rasterization rate maps (non-native)
+
+The candidate renders the terrain into physical-size 4× MSAA attachments with a five-zone rate map, keeps the middle three fifths at full rate and reduces the outer zones. A full-screen pass then resamples the result to 5120 × 2880. Rate-mapped passes write different textures and can overlap the preceding reference pass, which inflated some intervals to about **4.2 ms**. The serialized intervals give the cost.
+
+| Outer-zone rate | Physical pixels | Rasterization | Resample | Center PSNR | Periphery PSNR |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.75 | 89.7% | 2.165 ms | 0.288 ms | 60.3 dB | 47.7 dB |
+| 0.5 | 78.8% | 1.963 ms | 0.285 ms | 58.0 dB | 47.6 dB |
+
+Against the **2.345 ms** reference, the 0.5 map saves about **0.10 ms** of terrain service, and the 0.75 map loses about **0.11 ms**. The resample also alters the full-rate center. A whole-scene map would amortize one resample over all scene passes. It would also need to unmap before the glow pass, which samples the full-size scene, and to draw the UI at full rate afterward. The visible peripheral blur makes this a non-native tradeoff with a smaller service gain than the 8× filtering cap.
+
+#### MetalFX (non-native, excluded from the native 5K goal)
+
+This upscaling test is non-native and does not count toward the native 5K goal. The probe downsamples the four real final 5K outputs, UI included, by exact area averaging. It upscales them with `MTLFXSpatialScaler` in perceptual mode and compares the result with the native image. A downsampled native image is cleaner than a real lower-resolution render, so the quality figures are optimistic.
+
+| Input | Pixels | MetalFX PSNR | Bilinear PSNR | MetalFX gradient ratio | Scaler GPU time | Bilinear GPU time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3840 × 2160 | 56.3% | 38.95 dB | 38.80 dB | 1.23 | 1.82–2.65 ms | 0.39 ms |
+| 3200 × 1800 | 39.1% | 37.89 dB | 37.20 dB | 1.19 | 1.81–1.83 ms | 0.35–0.37 ms |
+| 2560 × 1440 | 25.0% | 36.49 dB | 35.59 dB | 1.17 | 1.82–2.37 ms | 0.31–0.32 ms |
+
+The time ranges cover a run during the other investigation's builds and the quieter repeat. MetalFX gained at most **0.9 dB** over bilinear and sharpened edges past the native image. The scaler has to run after the scene and glow composite and before the UI, which puts its **~1.8 ms** in the final GPU segment that already limits the frame tail. The measured quarter-pixel live diagnostic gained just **4.9%** at the same CPU cost. Spatial MetalFX is unlikely to raise throughput on the current CPU-limited frame, so a live upscaled A/B is low priority.
+
+Temporal MetalFX is supported but impractical here. The translated GL client supplies no motion vectors. Camera-only vectors would need the view and projection matrices from ARB environment parameters, and CPU-generated particle quads change each frame. The blended effects write no depth, so the scaler would need a reactive mask for them. Jitter would have to stay out of the UI, and the final pass would have to be split between the glow composite and the UI.
+
+#### MSAA lifetime and tile-local glow
+
+Earlier exact replays already measured these. A memoryless scene color resolving into the glow handoff shortened the two-pass span by **0.39 ms** with perimeter samples restored. Memoryless terrain color saved **0.05 ms**, and memoryless depth changed nothing measurable. The glow composite is `mix(scene, blur) + blur²` over the full target, and the 1280 × 720 blur depends on the finished scene. It cannot run inside the scene pass's tiles in the same frame, so tile-local glow reduces to the MSAA lifetime question. The auxiliary 1280 × 720 passes take a **0.27 ms** median.
+
+A live memoryless implementation has to choose the attachment storage when the scene pass begins. It has to choose the store action before the glow encoders read the resolve. The renderer cannot yet know at that point that the final pass will begin with the full-cover composite. A live trial therefore needs a speculative design. It would save the one-pixel perimeter at the end of the scene, start the final pass with `DontCare` after verifying the composite, and fall back to broadcasting the resolved pixels when the guess is wrong. That fallback is exact in the interior but changes anti-aliased edge samples for one frame. It remains the strongest exact native candidate, at an expected **≤0.4 ms** of tail GPU time. The live implementation and its A/B have not been done.
+
+The separately labeled two-sample tradeoff saved **0.071–0.072 ms** of the **1.02 ms** late effect group (44 and 47 of 48 packets), at **61.6 dB** with **8,800** edge pixels changed.
+
+#### Particle overdraw and opaque order
+
+The earlier exact scissor oracle removed **47%** of late effect coverage and **0.29 ms** of fragment time, but it needed **104–107 ms** of GPU work to build its rectangles. The zero-change LOD bias result shows that these draws sample mip 0. That makes a geometry bound from mip-0 alpha support valid for this group, unlike the all-mip bound that the 1 × 1 mips ruled out earlier. A per-material convex hull of the bilinear support removed **3.8%** of projected area. A per-triangle hull of the texels under each triangle removed **16.6%**, about **0.1 ms** by linear scaling from the oracle. Tight geometry would replace each CPU-generated quad with a clipped polygon on a CPU-limited frame. The evidence does not justify a live sprite-geometry trial.
+
+Front-to-back opaque sorting is bounded by the earlier depth prepass, which gives perfect opaque occlusion. The prepass reduced fragment activity by **0.24 ms**, raised vertex activity by **0.19 ms** and gave a mixed live result. Apple's hidden-surface removal already removes opaque overdraw that does not discard. Sorting would add CPU work on the limiting thread for at most that fragment saving, so no new test is needed. [Probe summaries, witnesses and register profile](results/raid-native-5k-gpu-hypotheses.json)
+
+| Rank | Hypothesis | Measured GPU service effect | Output | Next step |
+| ---: | --- | --- | --- | --- |
+| 1 | Anisotropy cap at 8× | −0.36 ms on terrain; none on effects | 60 dB, tradeoff | Live A/B with the trial patch |
+| 2 | Memoryless MSAA and tile-local handoff | −0.39 ms two-pass replay | Exact with perimeter restore | Speculative renderer prototype, then live A/B |
+| 3 | Rasterization rate map | −0.10 ms on terrain at 0.5 | Non-native, peripheral blur | Only as an upscaling-class option |
+| 4 | Two-sample MSAA | −0.07 ms on effects | Tradeoff, edges | Live A/B through the game's own setting |
+| 5 | Tight sprite geometry | ≤16.6% area, about −0.1 ms | Exact if mip 0 | Not warranted on a CPU-limited frame |
+| 6 | Front-to-back opaque order | ≤ −0.24 ms (prepass bound) | Exact | Not warranted |
+| 7 | Selective half precision | −0.009 ms, 29→16 registers | ≤1 code value | Not warranted |
+| 8 | MetalFX spatial (non-native) | +1.8–2.7 ms scaler at the tail | 36.5–39.0 dB | Excluded from the native goal |
+
+```sh
+python3 benchmarks/summarize-native-5k-gpu-hypotheses.py PROBE_ROOT > benchmarks/results/raid-native-5k-gpu-hypotheses.json
+```

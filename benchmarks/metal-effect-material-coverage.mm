@@ -417,8 +417,14 @@ int main(int argc, char** argv) {
             return 0;
         }
         const bool scissor = argc == 4 && std::strcmp(argv[3], "--scissor-oracle") == 0;
-        if (argc != 3 && !scissor)
-            fail("usage: metal-effect-material-coverage MANIFEST MATERIALS_DIRECTORY [--scissor-oracle] or decode FORMAT WIDTH HEIGHT LEVELS BLOCKS RGBA SUPPORT");
+        // The candidate arm changes only the material sampler's anisotropy and LOD bias.
+        const bool samplerPolicy = argc == 6 && std::strcmp(argv[3], "--sampler") == 0;
+        // Separately labeled tradeoff: the candidate arm renders the same draws with two samples.
+        const bool twoSamples = argc == 4 && std::strcmp(argv[3], "--msaa2") == 0;
+        const float candidateAnisotropy = samplerPolicy ? std::strtof(argv[4], nullptr) : 16;
+        const float candidateBias = samplerPolicy ? std::strtof(argv[5], nullptr) : 0;
+        if ((argc != 3 && !scissor && !samplerPolicy && !twoSamples) || candidateAnisotropy < 1 || candidateAnisotropy > 16)
+            fail("usage: metal-effect-material-coverage MANIFEST MATERIALS_DIRECTORY [--scissor-oracle | --sampler ANISOTROPY LOD_BIAS] or decode FORMAT WIDTH HEIGHT LEVELS BLOCKS RGBA SUPPORT");
         NSError* error = nil;
         NSDictionary* manifest = [NSJSONSerialization JSONObjectWithData:readFile([NSString stringWithUTF8String:argv[1]])
                                                                   options:0 error:&error];
@@ -475,6 +481,10 @@ int main(int argc, char** argv) {
         sampler.mipFilter = MTLSamplerMipFilterLinear;
         sampler.maxAnisotropy = 16;
         auto materialSampler = [device newSamplerStateWithDescriptor:sampler];
+        sampler.maxAnisotropy = static_cast<NSUInteger>(candidateAnisotropy);
+        if (@available(macOS 26.0, *)) sampler.lodBias = candidateBias;
+        else if (candidateBias != 0) fail("Sampler LOD bias needs macOS 26");
+        auto candidateSampler = [device newSamplerStateWithDescriptor:sampler];
         auto library = [device newLibraryWithSource:[NSString stringWithUTF8String:source] options:nil error:&error];
         if (!library || !lookupSampler || !materialSampler) fail("Unable to build the diagnostic shader or original samplers", error);
         const auto support = scissor ? readScissorSupport(device, queue, library, draws, lookup, lookupSampler,
@@ -535,11 +545,11 @@ int main(int argc, char** argv) {
         if (scissor && (output[3][0] > output[0][0] || output[3][2] > output[3][0]))
             fail("The clipped coverage counters are inconsistent");
 
-        const auto colorPipeline = [&](NSString* fragment, bool additive) {
+        const auto colorPipeline = [&](NSString* fragment, bool additive, NSUInteger samples = Samples) {
             auto colored = [MTLRenderPipelineDescriptor new];
             colored.vertexFunction = state.vertexFunction;
             colored.fragmentFunction = [library newFunctionWithName:fragment];
-            colored.rasterSampleCount = Samples;
+            colored.rasterSampleCount = samples;
             auto target = colored.colorAttachments[0];
             target.pixelFormat = MTLPixelFormatRGBA8Unorm;
             target.blendingEnabled = YES;
@@ -555,6 +565,11 @@ int main(int argc, char** argv) {
             {colorPipeline(@"effect_color_reference", false), colorPipeline(@"effect_color_reference", true)},
             {colorPipeline(@"effect_color_proxy", false), colorPipeline(@"effect_color_proxy", true)},
         };
+        id<MTLRenderPipelineState> twoSamplePipelines[2] = {
+            twoSamples ? colorPipeline(@"effect_color_reference", false, 2) : nil,
+            twoSamples ? colorPipeline(@"effect_color_reference", true, 2) : nil,
+        };
+        auto twoSampleTarget = twoSamples ? attachment(device, 2, MTLPixelFormatRGBA8Unorm) : nil;
         auto colorTarget = attachment(device, Samples, MTLPixelFormatRGBA8Unorm, scissor);
         auto colorOutput = attachment(device, 1, MTLPixelFormatRGBA8Unorm);
         auto referenceSamples = scissor ? attachment(device, Samples, MTLPixelFormatRGBA8Unorm, true) : nil;
@@ -564,7 +579,7 @@ int main(int argc, char** argv) {
                                      id<MTLCounterSampleBuffer> counters, NSUInteger offset,
                                      id<MTLTexture> storeTarget = nil, bool alternateSeed = false) {
             auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
-            pass.colorAttachments[0].texture = storeTarget ?: colorTarget;
+            pass.colorAttachments[0].texture = storeTarget ?: twoSamples && mode == 1 ? twoSampleTarget : colorTarget;
             pass.colorAttachments[0].resolveTexture = colorOutput;
             pass.colorAttachments[0].loadAction = MTLLoadActionClear;
             pass.colorAttachments[0].clearColor = alternateSeed ? MTLClearColorMake(0.52, 0.03, 0.37, 0.25)
@@ -582,9 +597,9 @@ int main(int argc, char** argv) {
             auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
             [encoder setFragmentTexture:lookup atIndex:0];
             [encoder setFragmentSamplerState:lookupSampler atIndex:0];
-            [encoder setFragmentSamplerState:materialSampler atIndex:1];
+            [encoder setFragmentSamplerState:samplerPolicy && mode == 1 ? candidateSampler : materialSampler atIndex:1];
             const uint32_t check = wrong;
-            const unsigned colorMode = scissor ? 0 : mode;
+            const unsigned colorMode = scissor || samplerPolicy || twoSamples ? 0 : mode;
             if (colorMode) [encoder setFragmentBytes:&check length:sizeof(check) atIndex:0];
             id<MTLRenderPipelineState> bound = nil;
             for (size_t i = 0; i < draws.size(); ++i) {
@@ -595,7 +610,7 @@ int main(int argc, char** argv) {
                     if (wrong) rect.width = std::min(rect.width, Width / 2 - rect.x);
                     [encoder setScissorRect:rect];
                 }
-                auto chosen = colorPipelines[colorMode][draw.additive];
+                auto chosen = twoSamples && mode == 1 ? twoSamplePipelines[draw.additive] : colorPipelines[colorMode][draw.additive];
                 if (bound != chosen) {
                     [encoder setRenderPipelineState:chosen];
                     bound = chosen;
@@ -622,6 +637,7 @@ int main(int argc, char** argv) {
         };
         size_t changed = 0;
         uint32_t changedSamples = 0;
+        double squaredError = 0;
         std::vector<uint8_t> reference;
         const unsigned comparedSeeds = scissor ? 2 : 1;
         for (unsigned i = 0; i < comparedSeeds; ++i) {
@@ -629,12 +645,19 @@ int main(int argc, char** argv) {
             reference = image();
             drawColor(1, false, scissor ? colorTarget : nil, i != 0);
             const auto actual = image();
-            for (size_t at = 0; at < reference.size(); at += 4)
+            for (size_t at = 0; at < reference.size(); at += 4) {
                 changed += !std::equal(reference.begin() + at, reference.begin() + at + 4, actual.begin() + at);
+                for (unsigned c = 0; c < 3; ++c) {
+                    const double delta = double(actual[at + c]) - double(reference[at + c]);
+                    squaredError += delta * delta;
+                }
+            }
             if (scissor) changedSamples += countChangedSamples(device, queue, library, referenceSamples, colorTarget);
         }
-        drawColor(1, true, scissor ? colorTarget : nil, scissor);
-        if (reference == image()) fail("The intentionally wrong candidate did not change the output");
+        if (!samplerPolicy && !twoSamples) {
+            drawColor(1, true, scissor ? colorTarget : nil, scissor);
+            if (reference == image()) fail("The intentionally wrong candidate did not change the output");
+        }
         const uint32_t negativeSamples = scissor ? countChangedSamples(device, queue, library, referenceSamples,
                                                                      colorTarget) : 0;
         if (scissor && !negativeSamples) fail("The intentionally wrong scissor did not change any samples");
@@ -709,6 +732,10 @@ int main(int argc, char** argv) {
                         SupportRowHeight, support.bboxArea, support.rowArea, support.emptyDraws, support.drawsWithoutCoverage,
                         output[3][0], output[3][2], changedSamples, negativeSamples, comparedSeeds, support.generationGpuMs);
         }
+        if (samplerPolicy || twoSamples)
+            std::printf("\"%s\":{\"anisotropy\":%.0f,\"lod_bias\":%.3f,\"psnr_db\":%.3f},",
+                        twoSamples ? "two_sample_tradeoff" : "sampler_policy", candidateAnisotropy, candidateBias,
+                        squaredError > 0 ? 10.0 * std::log10(255.0 * 255.0 * Width * Height * 3 / squaredError) : 999.0);
         std::printf("\"stage_batches\":[");
         for (unsigned batch = 0; batch < batches; ++batch) {
             const auto& order = batch % 2 ? candidateFirst : referenceFirst;

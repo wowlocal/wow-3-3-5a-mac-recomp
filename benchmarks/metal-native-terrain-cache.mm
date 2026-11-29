@@ -183,6 +183,18 @@ kernel void diff_border_handoff(texture2d_ms<float> before [[texture(0)]],
     different[offset+2] = uchar(stencil);
 }
 
+// Resample a rasterization-rate-mapped physical image back to the 5K screen.
+vertex float4 rate_map_cover(uint i [[vertex_id]]) {
+    const float2 corners[] = {float2(-1, -1), float2(3, -1), float2(-1, 3)};
+    return float4(corners[i], 0, 1);
+}
+fragment float4 rate_map_unmap(float4 position [[position]], constant rasterization_rate_map_data& data [[buffer(0)]],
+                               texture2d<float> physical [[texture(0)]], sampler linear [[sampler(0)]]) {
+    rasterization_rate_map_decoder decoder(data);
+    const float2 at = decoder.map_screen_to_physical_coordinates(position.xy);
+    return physical.sample(linear, at / float2(physical.get_width(), physical.get_height()), level(0));
+}
+
 fragment uint visible_owner(uint primitive [[primitive_id]], constant uint& base [[buffer(0)]]) {
     return base + primitive + 1;
 }
@@ -290,7 +302,9 @@ static Difference compare(const std::vector<uint8_t>& rendered, NSData* referenc
 int main(int argc, char** argv) {
     @autoreleasepool {
         bool checkOnly = false, depthLifetime = false, producerCost = false, reuseDepth = false;
-        bool pruneTriangles = false, pruneDraws = false, borderHandoff = false;
+        bool pruneTriangles = false, pruneDraws = false, borderHandoff = false, samplerPolicy = false, rateMapPolicy = false;
+        float candidateAnisotropy = 16, candidateBias = 0, peripheralRate = 0.5f;
+        NSDictionary* altFragments = nil;
         for (int i = 3; i < argc; ++i) {
             if (std::strcmp(argv[i], "--check-only") == 0) checkOnly = true;
             else if (std::strcmp(argv[i], "--depth-lifetime") == 0) depthLifetime = true;
@@ -299,11 +313,28 @@ int main(int argc, char** argv) {
             else if (std::strcmp(argv[i], "--prune-visibility") == 0) pruneTriangles = true;
             else if (std::strcmp(argv[i], "--prune-draws") == 0) pruneDraws = true;
             else if (std::strcmp(argv[i], "--border-handoff") == 0) borderHandoff = true;
+            else if (std::strcmp(argv[i], "--sampler") == 0 && i + 2 < argc) {
+                samplerPolicy = true;
+                candidateAnisotropy = std::strtof(argv[++i], nullptr);
+                candidateBias = std::strtof(argv[++i], nullptr);
+            } else if (std::strcmp(argv[i], "--alt-fragments") == 0 && i + 1 < argc) {
+                // Program number to replacement fragment source, used only by the candidate arm.
+                NSError* altError = nil;
+                altFragments = [NSJSONSerialization JSONObjectWithData:readFile([NSString stringWithUTF8String:argv[++i]])
+                                                               options:0 error:&altError];
+                if (![altFragments isKindOfClass:[NSDictionary class]]) fail("Invalid replacement fragment map", altError);
+            } else if (std::strcmp(argv[i], "--rate-map") == 0 && i + 1 < argc) {
+                rateMapPolicy = true;
+                peripheralRate = std::strtof(argv[++i], nullptr);
+            }
             else fail("Unrecognized native terrain probe argument");
         }
-        const unsigned modes = depthLifetime + producerCost + reuseDepth + pruneTriangles + pruneDraws + borderHandoff;
-        if (argc < 3 || modes > 1 || (producerCost && checkOnly))
-            fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime | --reuse-depth | --prune-visibility | --prune-draws | --producer-cost | --border-handoff]");
+        const unsigned modes = depthLifetime + producerCost + reuseDepth + pruneTriangles + pruneDraws + borderHandoff +
+                               samplerPolicy + rateMapPolicy + (altFragments != nil);
+        if (argc < 3 || modes > 1 || (producerCost && checkOnly) || candidateAnisotropy < 1 || candidateAnisotropy > 16 ||
+            peripheralRate <= 0 || peripheralRate > 1)
+            fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime | --reuse-depth | --prune-visibility | --prune-draws | --producer-cost | --border-handoff | --sampler ANISOTROPY LOD_BIAS | --rate-map PERIPHERAL_RATE]");
+        const bool qualityPolicy = samplerPolicy || rateMapPolicy || altFragments;
         const bool materialCache = modes == 0;
         const bool pruneVisibility = pruneTriangles || pruneDraws;
         NSError* error = nil;
@@ -333,6 +364,16 @@ int main(int argc, char** argv) {
         sampler.sAddressMode = sampler.tAddressMode = MTLSamplerAddressModeRepeat;
         sampler.maxAnisotropy = 16;
         auto material = [device newSamplerStateWithDescriptor:sampler];
+        id<MTLSamplerState> candidateMaterial = nil;
+        if (samplerPolicy) {
+            // Only the 16x anisotropic material route changes; weight masks keep their original sampler.
+            sampler.maxAnisotropy = static_cast<NSUInteger>(candidateAnisotropy);
+            if (@available(macOS 26.0, *)) sampler.lodBias = candidateBias;
+            else if (candidateBias != 0) fail("Sampler LOD bias needs macOS 26");
+            candidateMaterial = [device newSamplerStateWithDescriptor:sampler];
+            sampler.maxAnisotropy = 16;
+            sampler.lodBias = 0;
+        }
         auto attributes = [MTLVertexDescriptor new];
         attributes.attributes[3].format = attributes.attributes[16].format = MTLVertexFormatFloat3;
         attributes.attributes[3].bufferIndex = attributes.attributes[16].bufferIndex = 20;
@@ -366,6 +407,51 @@ int main(int argc, char** argv) {
         id<MTLRenderPipelineState> borderPipeline = nil;
         id<MTLDepthStencilState> borderDepthStencil = nil;
         id<MTLBuffer> border = nil;
+        id<MTLRasterizationRateMap> rateMap = nil;
+        id<MTLTexture> physicalColor = nil, physicalResolved = nil, physicalDepth = nil;
+        id<MTLRenderPipelineState> unmapPipeline = nil;
+        id<MTLBuffer> rateMapData = nil;
+        id<MTLSamplerState> unmapSampler = nil;
+        MTLSize physicalSize{};
+        if (rateMapPolicy) {
+            if (![device supportsRasterizationRateMapWithLayerCount:1]) fail("Rasterization rate maps are unavailable");
+            // Five zones per axis: full rate in the middle three fifths, reduced rate in the outer zones.
+            const std::array<float, 5> rates{peripheralRate, 1.0f, 1.0f, 1.0f, peripheralRate};
+            auto layer = [[MTLRasterizationRateLayerDescriptor alloc] initWithSampleCount:MTLSizeMake(5, 5, 0)
+                                                                              horizontal:rates.data() vertical:rates.data()];
+            auto mapDesc = [MTLRasterizationRateMapDescriptor rasterizationRateMapDescriptorWithScreenSize:MTLSizeMake(Width, Height, 0)
+                                                                                                     layer:layer];
+            rateMap = [device newRasterizationRateMapWithDescriptor:mapDesc];
+            if (!rateMap) fail("Unable to build the rasterization rate map");
+            physicalSize = [rateMap physicalSizeForLayer:0];
+            const auto sized = [&](MTLPixelFormat format, NSUInteger samples, MTLTextureUsage usage) {
+                auto d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format width:physicalSize.width
+                                                                          height:physicalSize.height mipmapped:NO];
+                d.textureType = samples == 1 ? MTLTextureType2D : MTLTextureType2DMultisample;
+                d.sampleCount = samples;
+                d.storageMode = MTLStorageModePrivate;
+                d.usage = usage;
+                auto t = [device newTextureWithDescriptor:d];
+                if (!t) fail("Unable to allocate rate-mapped physical storage");
+                return t;
+            };
+            physicalColor = sized(MTLPixelFormatRGBA8Unorm, Samples, MTLTextureUsageRenderTarget);
+            physicalResolved = sized(MTLPixelFormatRGBA8Unorm, 1, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+            physicalDepth = sized(MTLPixelFormatDepth32Float_Stencil8, Samples, MTLTextureUsageRenderTarget);
+            const auto sizeAndAlign = rateMap.parameterBufferSizeAndAlign;
+            rateMapData = [device newBufferWithLength:sizeAndAlign.size options:MTLResourceStorageModeShared];
+            [rateMap copyParameterDataToBuffer:rateMapData offset:0];
+            auto descriptor = [MTLRenderPipelineDescriptor new];
+            descriptor.vertexFunction = compile(device, [NSString stringWithUTF8String:debugExport], @"rate_map_cover");
+            descriptor.fragmentFunction = compile(device, [NSString stringWithUTF8String:debugExport], @"rate_map_unmap");
+            descriptor.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            unmapPipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
+            auto linear = [MTLSamplerDescriptor new];
+            linear.minFilter = linear.magFilter = MTLSamplerMinMagFilterLinear;
+            linear.sAddressMode = linear.tAddressMode = MTLSamplerAddressModeClampToEdge;
+            unmapSampler = [device newSamplerStateWithDescriptor:linear];
+            if (!unmapPipeline || !rateMapData || !unmapSampler) fail("Unable to build the rate-map resample pass", error);
+        }
         if (depthLifetime) {
             transientDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModeMemoryless,
                                     MTLTextureUsageRenderTarget);
@@ -409,6 +495,7 @@ int main(int argc, char** argv) {
             const bool invalidSeed = reuseDepth && mode == 1 && policy == 1;
             const bool writeOwners = pruneVisibility && mode == 1, retained = pruneVisibility && mode == 2;
             const bool writeBorder = borderHandoff && mode == 2;
+            const bool rateMapped = rateMapPolicy && mode == 2;
             pass.colorAttachments[0].texture = writeBorder ? memorylessColor : writeOwners ? ownerTexture : build ? cacheBlend :
                                                  mode == 0 && captureSamples ? baselineSamples : multisample;
             pass.colorAttachments[0].loadAction = MTLLoadActionClear;
@@ -449,6 +536,14 @@ int main(int argc, char** argv) {
                 counter.endOfFragmentSampleIndex = counterOffset + 3;
             }
             pass.depthAttachment.clearDepth = invalidSeed ? 0.0 : 1.0;
+            if (rateMapped) {
+                pass.colorAttachments[0].texture = physicalColor;
+                pass.colorAttachments[0].resolveTexture = physicalResolved;
+                pass.colorAttachments[0].storeAction = MTLStoreActionMultisampleResolve;
+                pass.depthAttachment.texture = pass.stencilAttachment.texture = physicalDepth;
+                pass.depthAttachment.storeAction = pass.stencilAttachment.storeAction = MTLStoreActionDontCare;
+                pass.rasterizationRateMap = rateMap;
+            }
             auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
             if (label) encoder.label = label;
             if (invalidSeed) {
@@ -456,6 +551,7 @@ int main(int argc, char** argv) {
                 return;
             }
             [encoder setDepthStencilState:loadPriorDepth ? readOnlyDepth : depthState];
+            if (rateMapped) [encoder setViewport:MTLViewport{0, 0, double(Width), double(Height), 0, 1}];
             [encoder setFrontFacingWinding:MTLWindingClockwise];
             [encoder setCullMode:MTLCullModeBack];
             if (read) {
@@ -465,7 +561,7 @@ int main(int argc, char** argv) {
             for (const auto& draw : draws) {
                 const NSUInteger count = retained ? draw.visibleCount : draw.count;
                 if (!count) continue;
-                [encoder setRenderPipelineState:draw.pipelines[materialCache || writeOwners ? mode : 0]];
+                [encoder setRenderPipelineState:draw.pipelines[altFragments && mode == 2 ? 1 : materialCache || writeOwners ? mode : 0]];
                 [encoder setVertexBuffer:draw.vertexUniforms offset:0 atIndex:0];
                 [encoder setVertexBuffer:draw.driver offset:0 atIndex:1];
                 [encoder setVertexBuffer:draw.vertices offset:0 atIndex:20];
@@ -483,7 +579,8 @@ int main(int argc, char** argv) {
                 }
                 for (NSUInteger i = 0; i < draw.textured; ++i) {
                     [encoder setFragmentTexture:draw.textures[i] atIndex:i];
-                    [encoder setFragmentSamplerState:draw.samplers[i] atIndex:i];
+                    const bool candidate = samplerPolicy && mode == 2 && draw.samplers[i] == material;
+                    [encoder setFragmentSamplerState:candidate ? candidateMaterial : draw.samplers[i] atIndex:i];
                 }
                 [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count indexType:MTLIndexTypeUInt32
                                      indexBuffer:retained ? draw.visibleIndices : draw.indices indexBufferOffset:0];
@@ -498,6 +595,27 @@ int main(int argc, char** argv) {
                 drawNativeBorderStrips(encoder,Width,Height);
             }
             [encoder endEncoding];
+            if (rateMapped) {
+                auto unmap = [MTLRenderPassDescriptor renderPassDescriptor];
+                unmap.colorAttachments[0].texture = resolved;
+                unmap.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+                unmap.colorAttachments[0].storeAction = MTLStoreActionStore;
+                if (counterBuffer) {
+                    auto counter = unmap.sampleBufferAttachments[0];
+                    counter.sampleBuffer = counterBuffer;
+                    counter.startOfVertexSampleIndex = 16 + counterOffset;
+                    counter.endOfVertexSampleIndex = 16 + counterOffset + 1;
+                    counter.startOfFragmentSampleIndex = 16 + counterOffset + 2;
+                    counter.endOfFragmentSampleIndex = 16 + counterOffset + 3;
+                }
+                auto resample = [commands renderCommandEncoderWithDescriptor:unmap];
+                [resample setRenderPipelineState:unmapPipeline];
+                [resample setFragmentBuffer:rateMapData offset:0 atIndex:0];
+                [resample setFragmentTexture:physicalResolved atIndex:0];
+                [resample setFragmentSamplerState:unmapSampler atIndex:0];
+                [resample drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [resample endEncoding];
+            }
         };
         const auto renderOne = [&](const std::vector<Draw>& draws, unsigned mode, unsigned policy, bool keepSamples) {
             auto commands = [queue commandBuffer];
@@ -576,7 +694,7 @@ int main(int argc, char** argv) {
                 draw.program = [row[@"program"] unsignedIntValue];
                 if (!vertexCode[vertex]) vertexCode[vertex] = compile(device, readSource(vertex), @"main0");
                 NSArray<NSString*>* stages = @[@"fragment_sources", @"writer_sources", @"reader_sources"];
-                const unsigned programsNeeded = materialCache ? 3 : pruneVisibility ? 2 : 1;
+                const unsigned programsNeeded = materialCache ? 3 : pruneVisibility || altFragments ? 2 : 1;
                 for (unsigned mode = 0; mode < programsNeeded; ++mode) {
                     NSString* key = [NSString stringWithFormat:@"%@-%@-%u", vertex.lastPathComponent, program, mode];
                     auto pipeline = pipelines[key];
@@ -584,7 +702,8 @@ int main(int argc, char** argv) {
                         const bool writeOwners = pruneVisibility && mode == 1;
                         NSString* fragmentKey = [NSString stringWithFormat:@"%@-%u", program, mode];
                         if (!writeOwners && !fragmentCode[fragmentKey])
-                            fragmentCode[fragmentKey] = compile(device, readSource(manifest[stages[mode]][program]), @"main0");
+                            fragmentCode[fragmentKey] = compile(device, readSource(altFragments && mode == 1 ? altFragments[program] :
+                                                                                       manifest[stages[mode]][program]), @"main0");
                         auto descriptor = [MTLRenderPipelineDescriptor new];
                         descriptor.vertexFunction = vertexCode[vertex];
                         descriptor.fragmentFunction = writeOwners ? ownerFragment : fragmentCode[fragmentKey];
@@ -719,6 +838,38 @@ int main(int argc, char** argv) {
                 scenes.push_back(std::move(draws));
                 continue;
             }
+            if (qualityPolicy) {
+                if (comparison.pixels) fail("The original terrain did not match the captured sample export");
+                renderOne(draws, 2, 0, false);
+                const auto candidate = readColor(resolved);
+                const auto changed = compare(candidate, captured);
+                const auto* original = static_cast<const uint8_t*>(captured.bytes);
+                double squared = 0;
+                std::array<double, 2> regionSquared{}, regionCount{};
+                for (size_t at = 0, px = 0; at < ImageBytes; at += 4, ++px) {
+                    const size_t x = px % Width, y = px / Width;
+                    const bool center = x >= Width / 5 && x < 4 * Width / 5 && y >= Height / 5 && y < 4 * Height / 5;
+                    for (unsigned c = 0; c < 3; ++c) {
+                        const double delta = double(candidate[at + c]) - double(original[at + c]);
+                        squared += delta * delta;
+                        regionSquared[center] += delta * delta;
+                    }
+                    regionCount[center] += 3;
+                }
+                const auto psnr = [](double sum, double count) {
+                    return sum > 0 ? 10.0 * std::log10(255.0 * 255.0 * count / sum) : 999.0;
+                };
+                NSData* bytes = [NSData dataWithBytes:candidate.data() length:candidate.size()];
+                NSString* location = [file stringByAppendingString:samplerPolicy ? @".sampler" : rateMapPolicy ? @".ratemap" : @".alt"];
+                if (![bytes writeToFile:location options:NSDataWritingAtomic error:&error]) fail("Unable to save the candidate image", error);
+                std::printf("%s{\"sequence\":%lu,\"archive_export_mismatch\":%zu,\"changed_pixels\":%zu,"
+                            "\"changed_above_one\":%zu,\"max_delta\":%u,\"psnr_db\":%.3f,\"center_psnr_db\":%.3f,"
+                            "\"periphery_psnr_db\":%.3f}", counter++ ? "," : "", sequence, comparison.pixels, changed.pixels,
+                            changed.large, changed.maxDelta, psnr(squared, double(Width) * Height * 3),
+                            psnr(regionSquared[1], regionCount[1]), psnr(regionSquared[0], regionCount[0]));
+                scenes.push_back(std::move(draws));
+                continue;
+            }
             if (depthLifetime) {
                 std::array<uint64_t, 2> sampleDiff{};
                 std::array<size_t, 2> pixels{};
@@ -781,6 +932,15 @@ int main(int argc, char** argv) {
                         "\"invalid_depth_pixel_diff\":%llu", buildMs, cacheDepth.allocatedSize, invalidDepthPixels);
         } else if (producerCost) {
             std::printf("]");
+        } else if (samplerPolicy) {
+            std::printf("],\"candidate_material_anisotropy\":%.0f,\"candidate_material_lod_bias\":%.3f",
+                        candidateAnisotropy, candidateBias);
+        } else if (rateMapPolicy) {
+            std::printf("],\"peripheral_rate\":%.3f,\"physical_size\":[%lu,%lu],\"physical_pixel_fraction\":%.6f",
+                        peripheralRate, physicalSize.width, physicalSize.height,
+                        double(physicalSize.width * physicalSize.height) / double(Width * Height));
+        } else if (altFragments) {
+            std::printf("],\"alternate_fragment_programs\":%lu", altFragments.count);
         } else {
             std::printf("],\"cache_construction_ms\":%.6f,\"hit_pixels\":%zu,\"poisoned_pixels\":%zu,"
                         "\"optimized_mismatches\":%llu,\"forced_fallback_mismatches\":%llu",
@@ -829,7 +989,7 @@ int main(int argc, char** argv) {
         auto description = [MTLCounterSampleBufferDescriptor new];
         description.counterSet = timestamps;
         description.storageMode = MTLStorageModeShared;
-        description.sampleCount = 16;
+        description.sampleCount = rateMapPolicy ? 32 : 16;
         auto counters = [device newCounterSampleBufferWithDescriptor:description error:&error];
         if (!counters) fail("Unable to create native stage counters",error);
         const auto orderOf = [depthLifetime](unsigned batch) {
@@ -847,6 +1007,22 @@ int main(int argc, char** argv) {
                 if (commands.status != MTLCommandBufferStatusCompleted) fail("Native paired warmup failed",commands.error);
             }
         }
+        if (const char* gputrace = std::getenv("TERRAIN_GPUTRACE")) {
+            // One labeled reference and candidate pass for the GPU debugger's per-pipeline profile.
+            auto capture = [MTLCaptureDescriptor new];
+            capture.captureObject = queue;
+            capture.destination = MTLCaptureDestinationGPUTraceDocument;
+            capture.outputURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:gputrace]];
+            if (![[MTLCaptureManager sharedCaptureManager] startCaptureWithDescriptor:capture error:&error])
+                fail("Unable to start the GPU trace capture (set MTL_CAPTURE_ENABLED=1)", error);
+            auto commands = [queue commandBuffer];
+            render(commands, scenes.front(), 0, 0, false, nil, 0, @"terrain-reference");
+            render(commands, scenes.front(), 2, 0, false, nil, 0, @"terrain-candidate");
+            [commands commit];
+            [commands waitUntilCompleted];
+            [[MTLCaptureManager sharedCaptureManager] stopCapture];
+            if (commands.status != MTLCommandBufferStatusCompleted) fail("The captured packet failed", commands.error);
+        }
         const char* tracePath = std::getenv("TERRAIN_CACHE_TRACE_DIR");
         if (tracePath) {
             NSString* folder = [NSString stringWithUTF8String:tracePath];
@@ -860,7 +1036,7 @@ int main(int argc, char** argv) {
                 fail("The Metal System Trace recorder did not become ready");
         }
         const unsigned batches = depthLifetime ? 96 : 48;
-        std::vector<std::array<std::array<double, 2>, 4>> stages(batches);
+        std::vector<std::array<std::array<double, 3>, 4>> stages(batches);
         for (unsigned batch = 0; batch < batches; ++batch) {
             @autoreleasepool {
                 const auto order = orderOf(batch);
@@ -891,6 +1067,11 @@ int main(int argc, char** argv) {
                             fail("A stage timestamp escaped its isolated calibrated packet");
                         stages[batch][pass][stage] = (end-start)*msPerTick;
                     }
+                    if (rateMapPolicy && order[pass] == 2) {
+                        const auto start = values[16+pass*4+2].timestamp, end = values[16+pass*4+3].timestamp;
+                        if (start < gpuBefore || end > gpuAfter || end <= start) fail("The resample timestamp escaped its packet");
+                        stages[batch][pass][2] = (end-start)*msPerTick;
+                    }
                 }
             }
         }
@@ -899,7 +1080,11 @@ int main(int argc, char** argv) {
             const auto order = orderOf(batch);
             std::printf("%s[",batch ? "," : "");
             for (unsigned i = 0; i < order.size(); ++i)
-                std::printf("%s[%u,%.6f,%.6f]",i ? "," : "",order[i],stages[batch][i][0],stages[batch][i][1]);
+                if (rateMapPolicy)
+                    std::printf("%s[%u,%.6f,%.6f,%.6f]",i ? "," : "",order[i],stages[batch][i][0],stages[batch][i][1],
+                                stages[batch][i][2]);
+                else
+                    std::printf("%s[%u,%.6f,%.6f]",i ? "," : "",order[i],stages[batch][i][0],stages[batch][i][1]);
             std::printf("]");
         }
         if (tracePath) ::sleep(8);

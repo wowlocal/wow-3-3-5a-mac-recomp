@@ -1,0 +1,54 @@
+diff --git a/src/core/metal/device.h b/src/core/metal/device.h
+index 95dcfca..15bc942 100644
+--- a/src/core/metal/device.h
++++ b/src/core/metal/device.h
+@@ -27,6 +27,9 @@ struct DeviceCaps {
+     // WINEMETALGL_VERTEX_OFFSETS16=1 turns it on, to test that path.
+     bool drawOffsets16 = false;
+     bool primitiveId = false;
++    // Upper bound applied to every anisotropic sampler. WINEMETALGL_MAX_ANISOTROPY
++    // (1-16) lowers it for the native 5K texture-filtering trial; 16 is the GL limit.
++    uint8_t maxAnisotropy = 16;
+     uint32_t maxTextureSize2D = 16384;
+     uint32_t maxTextureSize3D = 2048;
+     uint32_t maxTextureLayers = 2048;
+diff --git a/src/core/metal/device.mm b/src/core/metal/device.mm
+index aeb7432..662171d 100644
+--- a/src/core/metal/device.mm
++++ b/src/core/metal/device.mm
+@@ -38,6 +38,10 @@
+                                !(env && std::strcmp(env, "0") == 0);
+         const char* offsets = std::getenv("WINEMETALGL_VERTEX_OFFSETS16");
+         caps_.drawOffsets16 = std::strstr(name_, "Paravirtual") != nullptr || (offsets && std::strcmp(offsets, "1") == 0);
++        if (const char* cap = std::getenv("WINEMETALGL_MAX_ANISOTROPY")) {
++            const long value = std::strtol(cap, nullptr, 10);
++            if (value >= 1 && value <= 16) caps_.maxAnisotropy = static_cast<uint8_t>(value);
++        }
+     }
+     caps_.primitiveId = [device_ supportsFamily:MTLGPUFamilyApple7] || [device_ supportsFamily:MTLGPUFamilyMac2];
+     caps_.workingSetBytes = device_.recommendedMaxWorkingSetSize;
+@@ -45,8 +49,9 @@
+         caps_.sampleCountSupported[samples] = [device_ supportsTextureSampleCount:samples];
+         if (caps_.sampleCountSupported[samples]) caps_.maxSamples = samples;
+     }
+-    WMGL_INFO(Gpu, "device %s: bc=%d mesh=%d fbfetch=%d lodBias=%d offsets16=%d maxSamples=%u", name_, caps_.bcTextures,
+-              caps_.meshShaders, caps_.framebufferFetch, caps_.samplerLodBias, caps_.drawOffsets16, caps_.maxSamples);
++    WMGL_INFO(Gpu, "device %s: bc=%d mesh=%d fbfetch=%d lodBias=%d offsets16=%d maxSamples=%u maxAnisotropy=%u", name_,
++              caps_.bcTextures, caps_.meshShaders, caps_.framebufferFetch, caps_.samplerLodBias, caps_.drawOffsets16,
++              caps_.maxSamples, caps_.maxAnisotropy);
+ }
+ 
+ id<MTLLibrary> Device::utilityLibrary() {
+diff --git a/src/core/texture_storage.mm b/src/core/texture_storage.mm
+index f4bb987..8ff3f06 100644
+--- a/src/core/texture_storage.mm
++++ b/src/core/texture_storage.mm
+@@ -756,7 +756,7 @@ bool borderEmulation(const Texture& tex, const SamplerParams& p, bool shadow, sh
+     key.border = static_cast<uint8_t>(c[3] == 0.0f ? MTLSamplerBorderColorTransparentBlack
+                                       : (c[0] + c[1] + c[2]) > 1.5f ? MTLSamplerBorderColorOpaqueWhite
+                                                                     : MTLSamplerBorderColorOpaqueBlack);
+-    key.maxAnisotropy = static_cast<uint8_t>(std::clamp(p.maxAnisotropy, 1.0f, 16.0f));
++    key.maxAnisotropy = static_cast<uint8_t>(std::clamp(p.maxAnisotropy, 1.0f, float(Device::get().caps().maxAnisotropy)));
+     key.normalized = 1;
+     key.lodMin = std::max(0.0f, p.minLod);
+     key.lodMax = std::max(key.lodMin, p.maxLod);
