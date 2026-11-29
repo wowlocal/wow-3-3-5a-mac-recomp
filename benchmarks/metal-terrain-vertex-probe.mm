@@ -12,7 +12,7 @@
     std::exit(1);
 }
 
-static std::string appendProbe(const std::string& original) {
+static std::string appendProbe(const std::string& original, bool lookupAlpha) {
     const std::string entry = "\nvertex main0_out main0(";
     const size_t position = original.find(entry);
     if (position == std::string::npos || original.find(entry, position + entry.size()) != std::string::npos)
@@ -24,10 +24,16 @@ static std::string appendProbe(const std::string& original) {
     signature = std::regex_replace(signature, attrs, "");
     if (signature.find("[[") != std::string::npos || signature.find("wmgl_DefaultUniforms") == std::string::npos)
         fail("Unmodeled terrain vertex arguments");
-    return original.substr(0, position) + "\nstatic inline main0_out originalTerrainVertex(" + signature +
+    return std::string(lookupAlpha ? "#define WMGL_LOOKUP_ALPHA 1\n" : "") +
+           original.substr(0, position) + "\nstatic inline main0_out originalTerrainVertex(" + signature +
            original.substr(implementation) + R"(
 struct TerrainProbeInput {
+#ifdef WMGL_LOOKUP_ALPHA
+    packed_float3 position;
+    uchar4 color;
+#else
     packed_float3 position, normal;
+#endif
 };
 struct TerrainProbeOutput {
     float4 clip;
@@ -42,11 +48,17 @@ vertex void terrain_probe(uint index [[vertex_id]],
                             device TerrainProbeOutput* output [[buffer(21)]]) {
     main0_in in = {};
     in.wmgl_Vertex = float4(float3(input[index].position), 1.0);
+#ifdef WMGL_LOOKUP_ALPHA
+    in.arb_attrib4 = float4(input[index].color) / 255.0;
+    const auto projected = originalTerrainVertex(driver, in, env);
+    output[index] = {projected.gl_Position, projected.ff_tc1.xy, float2(projected.ff_front.w, 0.0)};
+#else
     in.arb_attrib3 = float4(float3(input[index].normal), 1.0);
     const auto projected = originalTerrainVertex(driver, in, env);
     const float2 uv = layerCount == 1 ? projected.ff_tc2.xy :
                      layerCount == 2 ? projected.ff_tc3.xy : projected.ff_tc4.xy;
     output[index] = {projected.gl_Position, uv, float2(0.0)};
+#endif
 }
 )";
 }
@@ -72,7 +84,8 @@ static id<MTLBuffer> loadBuffer(id<MTLDevice> device, NSString* directory, NSDic
 
 int main(int argc, char** argv) {
     @autoreleasepool {
-        if (argc != 3) fail("usage: terrain-vertex-probe INPUTS OUTPUT");
+        const bool lookupAlpha = argc == 4 && std::string(argv[3]) == "--lookup-alpha";
+        if (argc != (lookupAlpha ? 4 : 3)) fail("usage: terrain-vertex-probe INPUTS OUTPUT [--lookup-alpha]");
         NSString* input = [NSString stringWithUTF8String:argv[1]];
         NSString* output = [NSString stringWithUTF8String:argv[2]];
         NSError* error = nil;
@@ -101,7 +114,8 @@ int main(int argc, char** argv) {
             id<MTLRenderPipelineState> pipeline = programs[key];
             if (!pipeline) {
                 NSData* nativeMSL = readFile(input, [key stringByAppendingString:@".metal"]);
-                std::string transformed = appendProbe(std::string(static_cast<const char*>(nativeMSL.bytes), nativeMSL.length));
+                std::string transformed =
+                    appendProbe(std::string(static_cast<const char*>(nativeMSL.bytes), nativeMSL.length), lookupAlpha);
                 auto options = [MTLCompileOptions new];
                 options.languageVersion = MTLLanguageVersion3_1;
                 options.mathMode = MTLMathModeRelaxed;
@@ -121,7 +135,7 @@ int main(int argc, char** argv) {
             auto positions = loadBuffer(device, input, draw[@"vertices"]);
             const NSUInteger count = [draw[@"unique_vertices"] unsignedLongLongValue];
             uint32_t layers = [draw[@"layers"] unsignedIntValue];
-            if (!count || count > 1048576 || positions.length != count * 24 ||
+            if (!count || count > 1048576 || positions.length != count * (lookupAlpha ? 16 : 24) ||
                 driver.length != 16 || layers < 1 || layers > 3)
                 fail("Unexpected native input layout");
             auto captured = [device newBufferWithLength:count * 32 options:MTLResourceStorageModeShared];

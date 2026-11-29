@@ -1,0 +1,41 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "ec06e1a1be71c60524ae2b3073db2d7cd6608fd5150cdfead14aee76e8bf7251"
+  },
+  "cast_rows": 26,
+  "diagnostic_completed_gpu_outputs": 4639,
+  "source_archive_gpu_output": 6247,
+  "draws_sharing_lookup": 131,
+  "lookup": {
+    "dimensions": [
+      64,
+      8
+    ],
+    "rgba_sha256": "6bc3ddb47f001a3144edc9f737e03c77070727f8202f9f5a1669ee0256fd23e4",
+    "filter": "bilinear clamp to edge with no mipmapping or anisotropy",
+    "zero_alpha_texels": 16,
+    "all_rgb_channels_equal_one": true
+  },
+  "projected_before_depth": {
+    "replayed_vertices": 8352,
+    "triangles": 2784,
+    "projected_triangles": 1839,
+    "projected_area_px2": 49947312.11656997,
+    "outside_normalized_u_px2": 2715959.737228285,
+    "lookup_zero_domain_px2": 2902258.594721626,
+    "whole_triangles_outside_normalized_u": 11,
+    "whole_triangle_area_outside_normalized_u_px2": 99483.67781221261
+  },
+  "conservative_zero_area_fraction": 0.054376494392523435,
+  "ideal_zero_area_fraction": 0.05810640196109381,
+  "whole_triangle_zero_area_fraction": 0.0019917724016866364
+}

@@ -4048,3 +4048,20 @@ The live diagnostic linked the one-, two- and three-layer shaders. It tied **606
 The two enabled windows changed throughput by **+0.77** and **−1.88 FPS**. P99 increased by **0.044** and **0.177 ms**. The original windows differed by **1.45 FPS** and **0.218 ms** p99. All four windows verified **25,195** consecutive GPU completions across their respective launches with the same 5K render target and cast schedule. The native world readbacks retained terrain detail and the active raid effects.
 
 The separate Metal traces matched **665** control and **620** candidate completions within **42 ns**. The median fragment activity was **6.60 ms** in the control and **6.88 ms** with the flags. Median overall client GPU activity was **7.55** and **7.85 ms**. These traces describe one pair outside the timing windows. The repeated timing comparison gives no throughput gain from this candidate. Use the original terrain pipeline as the performance reference. [Paired timing and post-window GPU stage evidence](results/raid-native-5k-terrain-primitive-ab.json)
+
+### Bound geometric clipping from a shared effect alpha lookup
+
+Start with the verified native 5K ARB capture at GPU output **6247**. The late read-only blended group includes **104** single-texture and **131** dual-texture draws. Every dual-texture draw uses the same 64 × 8 RGBA8 lookup at fragment texture slot zero. Its sampler uses bilinear clamp-to-edge filtering, a single mip level, and anisotropy of one. The other slot carries the main material texture.
+
+Apply `patches/winemetalgl-late-effect-lookup-audit.patch` after the primitive-mask trial and leave `WINEMETALGL_TERRAIN_PRIMITIVE_MASK=0`. Set `OCERZ_WMGL_LATE_ALPHA_LOG` to a fresh `late-blend-alpha.tsv` in a verified 45-second run. The diagnostic reads the original bound Metal view once per texture generation and keeps its values private. Enable the Metal submission log and record the renderer and runtime hashes. The run verified **4,639** GPU completions and the original 26 cast timing rows. The shared lookup's RGB channels are all one. Its alpha is zero only in the outermost column on each edge.
+
+Replay the original vertex function using the captured indexed geometry, driver values and uniforms. The replay returned **8,352** referenced vertices across **2,784** triangles. The analysis clips to the Metal frustum and uses the recorded winding and face culling. It models projected area before depth rejection and preserves overlap between draws.
+
+Clipping where the normalized lookup U falls outside [0, 1] would remove **5.44%** of the modeled area in the dual-texture group. Extending the model to the ideal bilinear zero region reaches **5.81%**. Only **11** whole triangles fell outside [0, 1], representing **0.20%** of the modeled area. Geometric clipping here leaves the bulk of this group's fragment coverage to the existing shader. The continuous area calculation does not include the work needed to preserve visibility and derivatives at partially covered MSAA pixels. [Lookup resource and projected coverage](results/raid-native-5k-effect-lookup.json)
+
+```sh
+python3 benchmarks/analyze-raid-native-5k-effect-lookup.py extract ARCHIVE_CAPTURE DEBUGGER_SESSION PRIVATE_INPUTS
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-vertex-probe.mm -o VERTEX_PROBE
+VERTEX_PROBE PRIVATE_INPUTS PROJECTED --lookup-alpha
+python3 benchmarks/analyze-raid-native-5k-effect-lookup.py summarize DIAGNOSTIC_CASE PRIVATE_INPUTS PROJECTED ARTIFACT_HASHES
+```

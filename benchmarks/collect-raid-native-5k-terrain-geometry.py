@@ -48,7 +48,7 @@ class Debugger:
         return list(REPLAY["json_records"](run.stdout))
 
 
-def read_draws(debugger, terrain):
+def read_draws(debugger, terrain, layout_pattern=LAYOUT):
     draws = []
     for at in range(0, len(terrain), 12):
         batch = terrain[at:at + 12]
@@ -65,7 +65,7 @@ def read_draws(debugger, terrain):
             if (
                 draw["primitiveType"] != "Triangle" or draw["indexType"] not in ("UInt16", "UInt32")
                 or draw["instanceCount"] != "1" or draw["baseInstance"] != "0" or int(draw["indexCount"]) % 3
-                or pipeline["sampleCount"] != "4" or not LAYOUT.fullmatch(layout)
+                or pipeline["sampleCount"] != "4" or not layout_pattern.fullmatch(layout)
                 or not required.issubset(slots)
                 or any("inline" not in slots[name]["values"][-1]["value"] for name in ("buf[0]", "buf[1]"))
             ):
@@ -128,7 +128,7 @@ def resource(debugger, command, path):
     return path.read_bytes()
 
 
-def fetch_inputs(debugger, draws, output):
+def fetch_inputs(debugger, draws, output, vertex_stride=24):
     output.mkdir(exist_ok=True)
     programs = {}
     with tempfile.TemporaryDirectory(prefix="terrain-native-input.") as temporary:
@@ -152,10 +152,10 @@ def fetch_inputs(debugger, draws, output):
             vertices = bytearray()
             for index in ids:
                 final = row["base_vertex"] + index
-                offset = row["vertex_offset"] + 24 * final
-                if final < 0 or not 0 <= offset <= len(raw_vertices) - 24:
+                offset = row["vertex_offset"] + vertex_stride * final
+                if final < 0 or not 0 <= offset <= len(raw_vertices) - vertex_stride:
                     raise ValueError("A vertex references outside its recorded attribute buffer")
-                vertices.extend(raw_vertices[offset:offset + 24])
+                vertices.extend(raw_vertices[offset:offset + vertex_stride])
             encoded = {value: index for index, value in enumerate(ids)}
             payloads = {
                 "uniforms": uniforms, "driver": mode, "vertices": vertices,
