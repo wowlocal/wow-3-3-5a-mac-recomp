@@ -1,0 +1,227 @@
+diff --git a/src/core/api/texture.mm b/src/core/api/texture.mm
+--- a/src/core/api/texture.mm
++++ b/src/core/api/texture.mm
+@@ -808,6 +808,55 @@
+         return out;
+     }
+     return readRegion(ctx, texture, level, slice, x, y, z, w, h, d, storageBytes(storage), MTLBlitOptionNone);
++}
++
++bool nativeSceneHandoffEnabled() {
++    static const bool enabled = [] {
++        const char* value = std::getenv("WINEMETALGL_SCENE_RESOLVE_HANDOFF");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    return enabled;
++}
++
++bool nativeSceneCopy(Context& ctx, const CopySource& src, const Texture& tex,
++                     int srcX, int srcY, NSUInteger srcZ, NSUInteger srcSlice, int dstX, int dstY,
++                     NSUInteger dstZ, NSUInteger dstSlice, int level, int width, int height) {
++    auto* surface = ctx.readSurface();
++    return !ctx.state.readFramebuffer && surface && surface->samples() == 4 &&
++           surface->resolvedColor() == src.texture && tex.target == GL_TEXTURE_RECTANGLE &&
++           src.texture.pixelFormat == MTLPixelFormatRGBA8Unorm &&
++           width == 5120 && height == 2880 && src.width == width && src.height == height &&
++           tex.mtl.width == width && tex.mtl.height == height && tex.mtl.sampleCount == 1 &&
++           !srcX && !srcY && !srcZ && !src.level && !srcSlice &&
++           !dstX && !dstY && !dstZ && !dstSlice && !level;
++}
++
++bool handoffSceneResolve(Context& ctx, Texture& tex, const CopySource& src) {
++    auto* surface = ctx.readSurface();
++    auto& stream = ctx.stream();
++    id<MTLTexture> destination = tex.mtl;
++    if (surface != ctx.drawSurface() || surface->isWindow() || !stream.canHandoffResolvedColor() ||
++        ctx.share().currentContexts.load(std::memory_order_relaxed) != 1 ||
++        tex.immutable || tex.viewOf || tex.formatViews || tex.shaderWrite || tex.mtlAtomics ||
++        tex.generateMipmap || tex.mipmapsPending || tex.storageDirty ||
++        destination.parentTexture || src.texture.parentTexture ||
++        destination.textureType != MTLTextureType2D || src.texture.textureType != MTLTextureType2D ||
++        destination.mipmapLevelCount != 1 || src.texture.mipmapLevelCount != 1 ||
++        destination.storageMode != MTLStorageModePrivate || src.texture.storageMode != MTLStorageModePrivate ||
++        destination.usage != src.texture.usage || destination.cpuCacheMode != src.texture.cpuCacheMode ||
++        destination.hazardTrackingMode != src.texture.hazardTrackingMode ||
++        destination.allowGPUOptimizedContents != src.texture.allowGPUOptimizedContents)
++        return false;
++    id<MTLTexture> transferred = surface->exchangeOffscreenResolve(destination);
++    if (!transferred) return false;
++    tex.mtl = transferred;
++    tex.views.clear();
++    tex.touchSerial = stream.serial();
++    stream.noteResolvedColorHandoff();
++    if (CommandStream::recordNativeSceneCopies())
++        std::fprintf(stderr,"WMGL_SCENE_RESOLVE_HANDOFF %llu\n",(unsigned long long)tex.touchSerial);
++    imageChanged(ctx,tex);
++    return true;
+ }
+
+ // Copies a read-framebuffer region into image (face, level) at (dx, dy, dz).
+@@ -837,14 +886,13 @@
+     const bool raw = dstInfo.baseFormat != GL_ALPHA && dstInfo.baseFormat != GL_LUMINANCE_ALPHA &&
+                      (!dstInfo.storedAlphaIsOne || src.info->storedAlphaIsOne);
+     if (raw && src.texture.pixelFormat == tex.mtl.pixelFormat && tex.target != GL_TEXTURE_1D_ARRAY) {
++        const bool observed = CommandStream::recordNativeSceneCopies();
++        const bool attempt = nativeSceneHandoffEnabled();
++        const bool native = (observed || attempt) &&
++            nativeSceneCopy(ctx,src,tex,x0,y0,srcZ,srcSlice,mx,my,destZ,destSlice,level,cw,ch);
++        if (attempt && native && handoffSceneResolve(ctx,tex,src)) return;
+         id<MTLBlitCommandEncoder> blit = ctx.stream().blit();
+-        if (CommandStream::recordNativeSceneCopies() && !ctx.state.readFramebuffer && ctx.readSurface() &&
+-            ctx.readSurface()->samples() == 4 && ctx.readSurface()->resolvedColor() == src.texture &&
+-            tex.target == GL_TEXTURE_RECTANGLE && src.texture.pixelFormat == MTLPixelFormatRGBA8Unorm &&
+-            cw == 5120 && ch == 2880 && src.width == cw && src.height == ch &&
+-            tex.mtl.width == cw && tex.mtl.height == ch && tex.mtl.sampleCount == 1 &&
+-            !x0 && !y0 && !srcZ && !src.level && !srcSlice && !mx && !my && !destZ && !destSlice && !level)
+-            ctx.stream().markNativeSceneCopy(tex.mtl);
++        if (observed && native) ctx.stream().markNativeSceneCopy(tex.mtl);
+         [blit copyFromTexture:src.texture sourceSlice:srcSlice sourceLevel:src.level sourceOrigin:MTLOriginMake(x0, y0, srcZ)
+                    sourceSize:MTLSizeMake(cw, ch, 1) toTexture:tex.mtl destinationSlice:destSlice
+              destinationLevel:static_cast<NSUInteger>(level) destinationOrigin:MTLOriginMake(mx, my, destZ)];
+diff --git a/src/core/metal/command_stream.h b/src/core/metal/command_stream.h
+--- a/src/core/metal/command_stream.h
++++ b/src/core/metal/command_stream.h
+@@ -131,6 +131,11 @@
+     // storage reallocation): deferred work (setDeferred) stays deferred.
+     id<MTLBlitCommandEncoder> uploadBlit(bool keepPendingClear = false);
+     static bool recordNativeSceneCopies();
++    bool canHandoffResolvedColor() const { return buffer_ && !render_ && !blit_ && !compute_ && !deferred_ && !pending_.any(); }
++    void noteResolvedColorHandoff() {
++        hoistBlocked_ = true;
++        loadDiscard_ = Discard();
++    }
+     void markNativeSceneCopy(id<MTLTexture> destination);
+     void noteNativeSceneTexture(id<MTLTexture> view);
+     // An upload to storage the command buffer being recorded has not used
+diff --git a/src/core/surface.h b/src/core/surface.h
+--- a/src/core/surface.h
++++ b/src/core/surface.h
+@@ -88,6 +88,10 @@
+     bool swap(CommandStream& stream);
+     // Resolves multisampled colour into the single-sample texture for reads.
+     void resolveForRead(CommandStream& stream);
++    // Exchange the private resolve target after its final encoder has closed.
++    // The MSAA color remains authoritative for any later framebuffer read.
++    id<MTLTexture> exchangeOffscreenResolve(id<MTLTexture> replacement);
++
+     // The depth/stencil buffer for reads: resolved (sample 0) into a
+     // single-sample texture when multisampled.
+     id<MTLTexture> resolvedDepthStencil(CommandStream& stream);
+diff --git a/src/core/surface.mm b/src/core/surface.mm
+--- a/src/core/surface.mm
++++ b/src/core/surface.mm
+@@ -421,6 +421,14 @@
+     target.height = height_;
+     target.samples = samples_;
+     target.colorResolve = resolve_;
++}
++
++id<MTLTexture> Surface::exchangeOffscreenResolve(id<MTLTexture> replacement) {
++    if (layer_ || renderSpare_ || !resolve_ || !replacement || replacement == resolve_)
++        return nil;
++    id<MTLTexture> current = resolve_;
++    resolve_ = replacement;
++    return current;
+ }
+
+ void Surface::resolveForRead(CommandStream& stream) {
+diff --git a/tests/gpu/texture_tests.cpp b/tests/gpu/texture_tests.cpp
+--- a/tests/gpu/texture_tests.cpp
++++ b/tests/gpu/texture_tests.cpp
+@@ -593,3 +593,96 @@
+     glDeleteTextures(3, tex);
+     CHECK_GL();
+ }
++
++GPU_TEST(gpu_native_scene_resolve_handoff_preserves_both_storage_owners) {
++    constexpr int width = 5120, height = 2880;
++    gpu::Fixture f(width, height, false, 33, false, 24, false, 4);
++    CHECK(f.ok);
++    if (!f.ok) return;
++    GLint samples = 0;
++    glGetIntegerv(GL_SAMPLES, &samples);
++    CHECK(samples == 4);
++    GLuint snapshot = 0;
++    glGenTextures(1, &snapshot);
++    glBindTexture(GL_TEXTURE_RECTANGLE, snapshot);
++    glTexImage2D(GL_TEXTURE_RECTANGLE, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++    glTexParameteri(GL_TEXTURE_RECTANGLE, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_RECTANGLE, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++
++    const uint8_t red[4]{255,0,0,255}, green[4]{0,255,0,255}, blue[4]{0,0,255,255}, yellow[4]{255,255,0,255};
++    const auto is = [](const std::vector<uint8_t>& data, const uint8_t* rgba) {
++        return data.size() == 4 && std::memcmp(data.data(),rgba,4) == 0;
++    };
++    GLuint vao = gpu::quad();
++    GLuint solid = gpu::program(kQuadVs, R"(#version 330 core
++uniform vec4 fill;
++out vec4 color;
++void main() { color = fill; })");
++    const auto fill = [&](float r, float g, float b) {
++        glUseProgram(solid);
++        glUniform4f(glGetUniformLocation(solid,"fill"),r,g,b,1);
++        glDrawArrays(GL_TRIANGLE_STRIP,0,4);
++    };
++    fill(0,0,1);
++    glEnable(GL_SCISSOR_TEST);
++    glScissor(0,0,width / 2,height);
++    fill(1,0,0);
++    glDisable(GL_SCISSOR_TEST);
++    glCopyTexSubImage2D(GL_TEXTURE_RECTANGLE,0,0,0,0,0,width,height);
++    CHECK_GL();
++
++    // Bind a sampler view of the old snapshot and queue its read.
++    GLuint small = texture2D(GL_RGBA8, 8, 8, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++    GLuint fbo = 0;
++    glGenFramebuffers(1, &fbo);
++    glBindFramebuffer(GL_FRAMEBUFFER,fbo);
++    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,small,0);
++    CHECK(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
++    GLuint p = gpu::program(kQuadVs, R"(#version 330 core
++uniform sampler2DRect scene;
++out vec4 color;
++void main() { color = texture(scene, vec2(1000.5,1000.5)); })");
++    glUseProgram(p);
++    glUniform1i(glGetUniformLocation(p,"scene"), 0);
++    glViewport(0,0,8,8);
++    glDrawArrays(GL_TRIANGLE_STRIP,0,4);
++
++    // A second copy can exchange the root while the earlier draw is queued.
++    glBindFramebuffer(GL_FRAMEBUFFER,0);
++    glViewport(0,0,width,height);
++    fill(0,1,0);
++    glCopyTexSubImage2D(GL_TEXTURE_RECTANGLE,0,0,0,0,0,width,height);
++    glTexSubImage2D(GL_TEXTURE_RECTANGLE,0,7,9,1,1,GL_RGBA,GL_UNSIGNED_BYTE,yellow);
++    CHECK(is(gpu::readRGBA8(7,9,1,1),green));
++
++    glBindFramebuffer(GL_FRAMEBUFFER,fbo);
++    CHECK(is(gpu::readRGBA8(2,2,1,1),red));
++    glUseProgram(p);
++    glViewport(0,0,8,8);
++    glDrawArrays(GL_TRIANGLE_STRIP,0,4);
++    CHECK(is(gpu::readRGBA8(2,2,1,1),green));
++
++    // A partial update takes the original copy path after the root moved.
++    glBindFramebuffer(GL_FRAMEBUFFER,0);
++    glViewport(0,0,width,height);
++    fill(0,0,1);
++    glCopyTexSubImage2D(GL_TEXTURE_RECTANGLE,0,12,11,0,0,2,2);
++    std::vector<uint8_t> texels(static_cast<size_t>(width) * height * 4);
++    glGetTexImage(GL_TEXTURE_RECTANGLE,0,GL_RGBA,GL_UNSIGNED_BYTE,texels.data());
++    bool exact = true;
++    for (int y = 0; y < height && exact; ++y)
++        for (int x = 0; x < width && exact; ++x) {
++            const uint8_t* wanted = x == 7 && y == 9 ? yellow :
++                (x >= 12 && x < 14 && y >= 11 && y < 13) ? blue : green;
++            exact = std::memcmp(texels.data() + (static_cast<size_t>(y)*width+x)*4,wanted,4) == 0;
++        }
++    CHECK(exact);
++    CHECK(is(gpu::readRGBA8(7,9,1,1),blue));
++    glDeleteFramebuffers(1,&fbo);
++    glDeleteTextures(1,&small);
++    glDeleteTextures(1,&snapshot);
++    glDeleteVertexArrays(1,&vao);
++    glDeleteProgram(p);
++    glDeleteProgram(solid);
++    CHECK_GL();
++}

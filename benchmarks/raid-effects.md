@@ -4311,3 +4311,29 @@ python3 benchmarks/analyze-native-5k-tile-handoff.py PRIVATE_GLOW_INPUTS/manifes
   --tile TILE_VALIDATION TILE_TIMING_1 TILE_TIMING_2 --fragment STRIP_VALIDATION STRIP_TIMING_1 STRIP_TIMING_2 \
   --terrain TERRAIN_VALIDATION TERRAIN_TIMING_1 TERRAIN_TIMING_2 --trace NATIVE_TERRAIN_TRACE
 ```
+
+### Exchange the resolved scene backing instead of copying it to the glow texture
+
+Apply `patches/winemetalgl-native-scene-copy-trace.patch` to the reference renderer with the offscreen swap-clock support. Set `OCERZ_WMGL_NATIVE_SCENE_COPY_LOG` to a fresh file. The renderer tags the original full-size `glCopyTexSubImage2D` from the native default framebuffer resolve into a rectangle texture. It checks that the blit encoder received one request and confirms that the first 1280 × 720 glow encoder binds the copied texture or its view. Record the original GPU submissions and a warmed 12-second Metal System Trace in two verified native 5K raid launches.
+
+Export `metal-gpu-intervals`, `metal-application-encoders-list` and `metal-application-command-buffer-submissions`. The analyzer joins the labels to the actual Metal commits, the verified GPU outputs and the first reader's fragment stage. Across **1,251** and **1,262** matched frames, the median GPU time of the **58,982,400-byte** copy was **0.322** and **0.320 ms**. Its p99 was **1.324** and **1.357 ms**. Every first-reader buffer was committed before the copy ended. Its fragment stage started a median **125 ns** after completion in both traces. The copy's active time outside other client GPU work had medians of **0.321** and **0.320 ms**. The full instrumented launch windows supply the source fixture and the GPU trace matches supply the copy timing. [Metal GPU profiling guidance](https://developer.apple.com/documentation/xcode/monitoring-your-metal-apps-graphics-performance/)
+
+Apply `patches/winemetalgl-native-scene-resolve-handoff.patch` on top. Build one renderer and select the trial with `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1`. The guarded path accepts a whole level-zero copy from a 5120 × 2880 offscreen 4× MSAA surface to a matching private, mutable rectangle texture. It requires compatible Metal storage and one current context in the share group. After the source resolve encoder closes, it exchanges the single-sample native backings and invalidates cached sampling views. The scene retains its multisample color for any following framebuffer reads. A later resolve goes into the surface's new backing. Partial copies and unsupported storage use the original blit.
+
+Run `gpu_native_scene_resolve_handoff_preserves_both_storage_owners` with Metal API validation in both modes. The fixture enqueues a draw reading an old snapshot, then performs a second whole copy. It checks that the queued draw retains the previous image, a new draw reads the updated image, writes to the copied texture leave the framebuffer intact, and a partial copy changes only the specified pixels. The first version of the fixture encountered the existing deferred-store validation assertion on a clear-only MSAA pass. The measured copy path uses a draw-bearing scene pass, and the focused test uses that path. All **346** general GPU tests passed in both modes.
+
+The audited live trial verified **2,753** new native 5K completions. All **2,752** consecutive completion gaps contained one exchange of the resolved backing and zero full native blit fallbacks. Record four independent warmed 60-second windows with the original signed runtime, the same maximum supported graphics, 4× MSAA and VSync off. Use the same renderer build in order **0, 1, 1, 0** with copy logging and tracing disabled. Verify the loaded library and the 26 cast timing rows in each launch.
+
+| Order | Scene transfer | GPU-completed FPS | P99 GPU-completion gap |
+| --- | --- | ---: | ---: |
+| 1 | Original blit | 107.950 | 12.678 ms |
+| 2 | Backing exchange | 109.617 | 12.305 ms |
+| 3 | Backing exchange | 109.250 | 12.490 ms |
+| 4 | Original blit | 108.433 | 12.450 ms |
+
+The paired throughput gains were **1.667** and **0.817 FPS**. The control windows differed by **0.483 FPS**. The paired p99 changes were **−0.373** and **+0.040 ms**, with **0.228 ms** between the controls. The four windows verified **26,119** unique GPU completions. Keep the guarded path opt-in. The live reference still uses the blit while the overall FPS and completion-gap targets remain open. [Copy dependency trace, GL correctness and live pairs](results/raid-native-5k-resolve-handoff.json)
+
+```sh
+python3 benchmarks/analyze-native-5k-resolve-copy.py FIRST_COPY_TRACE SECOND_COPY_TRACE --legacy-pid EARLIER_TEST_PID > COPY_REPORT_JSON
+python3 benchmarks/analyze-native-5k-resolve-handoff.py CAPTURE_ROOT FIXTURE_LOGS COPY_REPORT_JSON
+```

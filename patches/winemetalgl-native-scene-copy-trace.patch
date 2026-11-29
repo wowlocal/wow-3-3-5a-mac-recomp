@@ -1,0 +1,158 @@
+diff --git a/src/core/api/texture.mm b/src/core/api/texture.mm
+--- a/src/core/api/texture.mm
++++ b/src/core/api/texture.mm
+@@ -1,3 +1,5 @@
++#include "core/surface.h"
++
+ // Texture and sampler objects: binding, image specification, copies,
+ // read-back and parameters (GL 3.3 sections 3.8, 6.1.3 and 6.1.4).
+
+@@ -836,6 +838,13 @@
+                      (!dstInfo.storedAlphaIsOne || src.info->storedAlphaIsOne);
+     if (raw && src.texture.pixelFormat == tex.mtl.pixelFormat && tex.target != GL_TEXTURE_1D_ARRAY) {
+         id<MTLBlitCommandEncoder> blit = ctx.stream().blit();
++        if (CommandStream::recordNativeSceneCopies() && !ctx.state.readFramebuffer && ctx.readSurface() &&
++            ctx.readSurface()->samples() == 4 && ctx.readSurface()->resolvedColor() == src.texture &&
++            tex.target == GL_TEXTURE_RECTANGLE && src.texture.pixelFormat == MTLPixelFormatRGBA8Unorm &&
++            cw == 5120 && ch == 2880 && src.width == cw && src.height == ch &&
++            tex.mtl.width == cw && tex.mtl.height == ch && tex.mtl.sampleCount == 1 &&
++            !x0 && !y0 && !srcZ && !src.level && !srcSlice && !mx && !my && !destZ && !destSlice && !level)
++            ctx.stream().markNativeSceneCopy(tex.mtl);
+         [blit copyFromTexture:src.texture sourceSlice:srcSlice sourceLevel:src.level sourceOrigin:MTLOriginMake(x0, y0, srcZ)
+                    sourceSize:MTLSizeMake(cw, ch, 1) toTexture:tex.mtl destinationSlice:destSlice
+              destinationLevel:static_cast<NSUInteger>(level) destinationOrigin:MTLOriginMake(mx, my, destZ)];
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -1733,7 +1733,10 @@
+             e.textures[s][index] = view;
+         }
+         if (s == 0) [encoder setVertexTexture:view atIndex:static_cast<NSUInteger>(index)];
+-        else [encoder setFragmentTexture:view atIndex:static_cast<NSUInteger>(index)];
++        else {
++            if (CommandStream::recordNativeSceneCopies()) ctx_.stream().noteNativeSceneTexture(view);
++            [encoder setFragmentTexture:view atIndex:static_cast<NSUInteger>(index)];
++        }
+     };
+     const auto setSampler = [&](int s, int index, id<MTLSamplerState> sampler) {
+         if (index < kTrackedTextures) {
+diff --git a/src/core/metal/command_stream.h b/src/core/metal/command_stream.h
+--- a/src/core/metal/command_stream.h
++++ b/src/core/metal/command_stream.h
+@@ -130,6 +130,9 @@
+     // A blit that writes texture contents the API is replacing (uploads,
+     // storage reallocation): deferred work (setDeferred) stays deferred.
+     id<MTLBlitCommandEncoder> uploadBlit(bool keepPendingClear = false);
++    static bool recordNativeSceneCopies();
++    void markNativeSceneCopy(id<MTLTexture> destination);
++    void noteNativeSceneTexture(id<MTLTexture> view);
+     // An upload to storage the command buffer being recorded has not used
+     // (the caller knows: Texture::touchSerial): recorded in a command buffer
+     // committed just ahead of it, so a render pass in progress goes on. Nil
+@@ -327,6 +330,10 @@
+     bool drawsInPass_ = false;
+     bool frameHasDrawSubmission_ = false;
+     uint64_t earlyDrawCredit_ = 0;
++    uint64_t sceneCopyId_ = 0, sceneCopyBlitTag_ = 0, sceneCopyReaderTag_ = 0;
++    uint32_t blitAccesses_ = 0;
++    bool attemptedSceneCopyReader_ = false;
++    id<MTLTexture> sceneCopyTexture_ = nil;
+     uint32_t drawsSinceCommit_ = 0;
+     uint64_t trianglesSinceCommit_ = 0;
+     uint64_t submissionTraceStream_ = 0;
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -23,6 +23,17 @@
+ namespace {
+ constexpr NSUInteger kVisibilitySlots = 4096;
+
++FILE* nativeSceneCopyLog() {
++    static FILE* file = []() -> FILE* {
++        const char* path = std::getenv("OCERZ_WMGL_NATIVE_SCENE_COPY_LOG");
++        if (!path || !*path) return nullptr;
++        FILE* log = std::fopen(path,"wx");
++        if (log) std::setvbuf(log,nullptr,_IOLBF,0);
++        return log;
++    }();
++    return file;
++}
++
+ FILE* submissionLog() {
+     static FILE* log = []() -> FILE* {
+         const char* path = std::getenv("OCERZ_WMGL_SUBMISSION_LOG");
+@@ -92,6 +103,28 @@
+ static_assert(static_cast<size_t>(CommandStream::PassEnd::Count) == sizeof(stats::Frame::passEnds) / sizeof(uint64_t),
+               "stats::Frame::passEnds has a counter per PassEnd");
+
++bool CommandStream::recordNativeSceneCopies() { return nativeSceneCopyLog() != nullptr; }
++
++void CommandStream::markNativeSceneCopy(id<MTLTexture> destination) {
++    static std::atomic<uint64_t> next{1};
++    const auto id = next.fetch_add(1,std::memory_order_relaxed);
++    sceneCopyTexture_ = destination;
++    sceneCopyId_ = sceneCopyBlitTag_ = id;
++    attemptedSceneCopyReader_ = false;
++    blit_.label = [NSString stringWithFormat:@"WMGL native scene copy %llu", (unsigned long long)id];
++    std::fprintf(nativeSceneCopyLog(),"copy %llu %llu %u %u %u\n",
++                 (unsigned long long)id,(unsigned long long)serial_,
++                 5120u,2880u,5120u*2880u*4u);
++}
++
++void CommandStream::noteNativeSceneTexture(id<MTLTexture> view) {
++    if (!sceneCopyTexture_ || !view || (view != sceneCopyTexture_ && view.parentTexture != sceneCopyTexture_)) return;
++    std::fprintf(nativeSceneCopyLog(),"reader %llu %llu %u %u %u\n",
++                 (unsigned long long)sceneCopyId_,(unsigned long long)serial_,
++                 target_.width,target_.height, sceneCopyReaderTag_ == sceneCopyId_ ? 1u : 0u);
++    sceneCopyTexture_ = nil;
++}
++
+ void CommandStream::endEncoder(PassEnd cause, dispatch_block_t __strong* deferredEnd) {
+     if (render_ && stats::g_enabled) ++stats::frame().passEnds[static_cast<int>(cause)];
+     if (shaderWrites_ && (render_ || compute_)) {
+@@ -121,6 +154,11 @@
+         render_ = nil;
+     }
+     if (blit_) {
++        if (sceneCopyBlitTag_) {
++            std::fprintf(nativeSceneCopyLog(),"closed %llu %llu %u 0 0\n",
++                         (unsigned long long)sceneCopyBlitTag_,(unsigned long long)serial_,blitAccesses_);
++            sceneCopyBlitTag_ = 0;
++        }
+         [blit_ endEncoding];
+         blit_ = nil;
+     }
+@@ -276,6 +314,13 @@
+         stats::Timer t(&stats::Frame::passFenceNanos);
+         waitForShaderWrites(render_, true);
+     }
++    sceneCopyReaderTag_ = 0;
++    if (render_ && sceneCopyTexture_ && !attemptedSceneCopyReader_ && target.width == 1280 && target.height == 720) {
++        attemptedSceneCopyReader_ = true;
++        sceneCopyReaderTag_ = sceneCopyId_;
++        render_.label = [NSString stringWithFormat:@"WMGL native scene reader %llu",
++                                                   (unsigned long long)sceneCopyId_];
++    }
+     if (render_ && queuedRenderEnabled()) {
+         if (!renderQueue_)
+             renderQueue_ = dispatch_queue_create("winemetalgl.render", dispatch_queue_attr_make_with_qos_class(
+@@ -514,7 +559,10 @@
+ id<MTLBlitCommandEncoder> CommandStream::uploadBlit(bool keepPendingClear) {
+     loadDiscard_ = Discard();  // the copies may write the invalidated attachments
+     // A clear recorded after this encoder opened must run before new commands.
+-    if (blit_ && (keepPendingClear || !pending_.any())) return blit_;
++    if (blit_ && (keepPendingClear || !pending_.any())) {
++        if (recordNativeSceneCopies()) ++blitAccesses_;
++        return blit_;
++    }
+     if (!keepPendingClear) resolvePendingClear();
+     endEncoder(PassEnd::Blit);
+     uint32_t start, end;
+@@ -528,6 +576,7 @@
+     } else {
+         blit_ = [commandBuffer() blitCommandEncoder];
+     }
++    if (recordNativeSceneCopies()) blitAccesses_ = 1;
+     waitForShaderWrites(blit_, false);
+     return blit_;
+ }
