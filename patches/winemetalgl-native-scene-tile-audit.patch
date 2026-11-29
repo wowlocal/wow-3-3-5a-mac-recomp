@@ -1,0 +1,322 @@
+diff --git a/src/core/metal/command_stream.h b/src/core/metal/command_stream.h
+--- a/src/core/metal/command_stream.h
++++ b/src/core/metal/command_stream.h
+@@ -223,6 +223,7 @@
+
+     // Called when the recorded work presents a drawable.
+     void present(id<CAMetalDrawable> drawable);
++    void captureSceneTileOutput(uint64_t stream, uint64_t sequence, uint64_t draws, id<MTLTexture> color);
+     static void tracePresentationSubmission(id<MTLCommandBuffer> buffer, uint64_t mailbox, uint64_t sequence);
+
+     // Occlusion queries. Render passes started while visibility is wanted
+@@ -267,6 +268,8 @@
+     bool continuesPass(const RenderTargetDesc& target) const { return render_ && target_ == target; }
+
+ private:
++    bool wantsSceneTileReadback() const;
++    void captureSceneTiles();
+     uint64_t serialSlow();
+     void commitPrelude();
+     void startRender(const RenderTargetDesc& target);
+@@ -323,6 +326,11 @@
+     RenderTargetDesc pendingTarget_;
+     PendingClear pending_;
+     bool drawsInPass_ = false;
++    bool sceneTilesCleared_ = false;
++    uint32_t sceneTilesDrawStart_ = 0, sceneTilesMainDraws_ = 0, sceneTilesCaptured_ = 0;
++    uint64_t sceneTilesMainSerial_ = 0;
++    id<MTLBuffer> sceneTilesPrevious_ = nil, sceneTilesResult_ = nil;
++    id<MTLTexture> sceneTilesColor_ = nil;
+     bool frameHasDrawSubmission_ = false;
+     uint64_t earlyDrawCredit_ = 0;
+     uint32_t drawsSinceCommit_ = 0;
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -22,7 +22,137 @@
+
+ namespace {
+ constexpr NSUInteger kVisibilitySlots = 4096;
++
++constexpr uint32_t kSceneTileWidth = 32, kSceneTileHeight = 16;
++constexpr uint32_t kSceneWidth = 5120, kSceneHeight = 2880;
++constexpr uint32_t kSceneTiles = (kSceneWidth / kSceneTileWidth) * (kSceneHeight / kSceneTileHeight);
++constexpr uint32_t kSceneCaptureFrames = 8;
++constexpr uint32_t kSceneTileWords = 5;
++constexpr uint32_t kScenePixelWords = 9;
++
++const char* sceneTileRequest() {
++    static const char* const value = std::getenv("OCERZ_WMGL_SCENE_TILE_REQUEST");
++    return value && *value ? value : nullptr;
++}
++
++struct SceneTileKernels {
++    id<MTLComputePipelineState> compare;
++    id<MTLComputePipelineState> late;
++};
++
++const SceneTileKernels& sceneTileKernels() {
++    static const SceneTileKernels kernels = [] {
++        NSString* code = @R"MSL(
++#include <metal_stdlib>
++using namespace metal;
++
++struct ScenePixel {
++    uint color[4];
++    uint depth[4];
++    uint stencil;
++};
++struct Tile {
++    uint color, depth, stencil, combined, late;
++};
++
++uint packedColor(texture2d_ms<float> color, uint2 pixel, uint sample) {
++    return pack_float_to_unorm4x8(color.read(pixel, sample));
++}
++void accumulate(threadgroup atomic_uint& total, bool changed, uint lane) {
++    uint n = simd_sum(uint(changed));
++    if (lane == 0) atomic_fetch_add_explicit(&total, n, memory_order_relaxed);
++}
++
++kernel void compareScene(texture2d_ms<float> color [[texture(0)]],
++                         depth2d_ms<float> depth [[texture(1)]],
++                         texture2d_ms<uint> stencil [[texture(2)]],
++                         device ScenePixel* previous [[buffer(0)]],
++                         device Tile* result [[buffer(1)]],
++                         constant uint& compare [[buffer(2)]],
++                         uint2 pixel [[thread_position_in_grid]],
++                         uint2 tile [[threadgroup_position_in_grid]],
++                         uint member [[thread_index_in_threadgroup]],
++                         uint lane [[thread_index_in_simdgroup]]) {
++    threadgroup atomic_uint sums[4];
++    if (member < 4) atomic_store_explicit(sums + member, 0, memory_order_relaxed);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++
++    device ScenePixel& old = previous[pixel.y * color.get_width() + pixel.x];
++    bool colorChanged = false, depthChanged = false;
++    uint stencilWord = 0;
++    for (uint sample = 0; sample < 4; ++sample) {
++        uint c = packedColor(color, pixel, sample);
++        uint d = as_type<uint>(depth.read(pixel, sample));
++        if (compare) {
++            colorChanged |= c != old.color[sample];
++            depthChanged |= d != old.depth[sample];
++        }
++        old.color[sample] = c;
++        old.depth[sample] = d;
++        stencilWord |= (stencil.read(pixel, sample).r & 255u) << (sample * 8u);
++    }
++    bool stencilChanged = compare && stencilWord != old.stencil;
++    old.stencil = stencilWord;
++    accumulate(sums[0], colorChanged, lane);
++    accumulate(sums[1], depthChanged, lane);
++    accumulate(sums[2], stencilChanged, lane);
++    accumulate(sums[3], colorChanged || depthChanged || stencilChanged, lane);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (member == 0) {
++        result[tile.y * (color.get_width() / 32) + tile.x] =
++            {atomic_load_explicit(sums + 0, memory_order_relaxed),
++             atomic_load_explicit(sums + 1, memory_order_relaxed),
++             atomic_load_explicit(sums + 2, memory_order_relaxed),
++             atomic_load_explicit(sums + 3, memory_order_relaxed), 0};
++    }
++}
++
++kernel void compareLate(texture2d_ms<float> color [[texture(0)]],
++                        const device ScenePixel* scene [[buffer(0)]],
++                        device Tile* result [[buffer(1)]],
++                        uint2 pixel [[thread_position_in_grid]],
++                        uint2 tile [[threadgroup_position_in_grid]],
++                        uint member [[thread_index_in_threadgroup]],
++                        uint lane [[thread_index_in_simdgroup]]) {
++    threadgroup atomic_uint sum;
++    if (member == 0) atomic_store_explicit(&sum, 0, memory_order_relaxed);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    const device ScenePixel& old = scene[pixel.y * color.get_width() + pixel.x];
++    bool changed = false;
++    for (uint sample = 0; sample < 4; ++sample)
++        changed |= packedColor(color, pixel, sample) != old.color[sample];
++    accumulate(sum, changed, lane);
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (member == 0) result[tile.y * (color.get_width() / 32) + tile.x].late =
++        atomic_load_explicit(&sum, memory_order_relaxed);
++}
++)MSL";
++        id<MTLDevice> device = Device::get().mtl();
++        NSError* error = nil;
++        id<MTLLibrary> library = [device newLibraryWithSource:code options:nil error:&error];
++        if (!library) {
++            std::fprintf(stderr, "WMGL_SCENE_TILES library error: %s\n", error.localizedDescription.UTF8String);
++            return SceneTileKernels{};
++        }
++        SceneTileKernels result{};
++        result.compare = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"compareScene"]
++                                                              error:&error];
++        if (result.compare)
++            result.late = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"compareLate"]
++                                                               error:&error];
++        if (!result.compare || !result.late)
++            std::fprintf(stderr, "WMGL_SCENE_TILES pipeline error: %s\n", error.localizedDescription.UTF8String);
++        return result;
++    }();
++    return kernels;
++}
+
++void sceneTileDispatch(id<MTLComputeCommandEncoder> encoder) {
++    [encoder dispatchThreadgroups:MTLSizeMake(kSceneWidth / kSceneTileWidth, kSceneHeight / kSceneTileHeight, 1)
++            threadsPerThreadgroup:MTLSizeMake(kSceneTileWidth, kSceneTileHeight, 1)];
++}
++
++
+ FILE* submissionLog() {
+     static FILE* log = []() -> FILE* {
+         const char* path = std::getenv("OCERZ_WMGL_SUBMISSION_LOG");
+@@ -61,6 +191,90 @@
+     }];
+ }
+ }  // namespace
++
++bool CommandStream::wantsSceneTileReadback() const {
++    const char* request = sceneTileRequest();
++    return request && sceneTilesCaptured_ < kSceneCaptureFrames && !sceneTilesResult_ && sceneTilesCleared_ &&
++           target_.width == kSceneWidth && target_.height == kSceneHeight && target_.samples == 4 &&
++           target_.colorResolve && target_.color[0].texture.pixelFormat == MTLPixelFormatRGBA8Unorm &&
++           target_.depth.texture && target_.depth.texture == target_.stencil.texture &&
++           target_.depth.texture.pixelFormat == MTLPixelFormatDepth32Float_Stencil8 &&
++           drawsSinceCommit_ >= sceneTilesDrawStart_ + 750 &&
++           !(storeDiscard_.color & 1u) && !storeDiscard_.depth && !storeDiscard_.stencil &&
++           (sceneTilesCaptured_ || access(request, F_OK) == 0);
++}
++
++void CommandStream::captureSceneTiles() {
++    const SceneTileKernels& kernels = sceneTileKernels();
++    if (!kernels.compare || !kernels.late) return;
++    if (!sceneTilesPrevious_)
++        sceneTilesPrevious_ = [Device::get().mtl()
++            newBufferWithLength:NSUInteger(kSceneWidth) * kSceneHeight * kScenePixelWords * sizeof(uint32_t)
++                        options:MTLResourceStorageModePrivate];
++    id<MTLTexture> stencilView = [target_.depth.texture newTextureViewWithPixelFormat:MTLPixelFormatX32_Stencil8];
++    sceneTilesResult_ = [Device::get().mtl() newBufferWithLength:kSceneTiles * kSceneTileWords * sizeof(uint32_t)
++                                                      options:MTLResourceStorageModeShared];
++    if (!sceneTilesPrevious_ || !sceneTilesResult_ || !stencilView) {
++        std::fprintf(stderr, "WMGL_SCENE_TILES could not allocate the readback resources\n");
++        sceneTilesResult_ = nil;
++        return;
++    }
++    sceneTilesColor_ = target_.color[0].texture;
++    sceneTilesMainSerial_ = serial_;
++    sceneTilesMainDraws_ = drawsSinceCommit_ - sceneTilesDrawStart_;
++    uint32_t compare = sceneTilesCaptured_ != 0;
++    id<MTLComputeCommandEncoder> encode = [commandBuffer() computeCommandEncoder];
++    encode.label = @"Native raid scene tile comparison";
++    [encode setComputePipelineState:kernels.compare];
++    [encode setTexture:sceneTilesColor_ atIndex:0];
++    [encode setTexture:target_.depth.texture atIndex:1];
++    [encode setTexture:stencilView atIndex:2];
++    [encode setBuffer:sceneTilesPrevious_ offset:0 atIndex:0];
++    [encode setBuffer:sceneTilesResult_ offset:0 atIndex:1];
++    [encode setBytes:&compare length:sizeof(compare) atIndex:2];
++    sceneTileDispatch(encode);
++    [encode endEncoding];
++}
++
++void CommandStream::captureSceneTileOutput(uint64_t stream, uint64_t sequence, uint64_t draws,
++                                           id<MTLTexture> color) {
++    if (!sceneTilesResult_) return;
++    if (color != sceneTilesColor_) {
++        std::fprintf(stderr, "WMGL_SCENE_TILES the current output no longer uses the captured scene texture\n");
++        sceneTilesResult_ = nil;
++        sceneTilesColor_ = nil;
++        return;
++    }
++    id<MTLCommandBuffer> commands = commandBuffer();
++    id<MTLComputeCommandEncoder> encode = [commands computeCommandEncoder];
++    encode.label = @"Native raid post-scene tile comparison";
++    [encode setComputePipelineState:sceneTileKernels().late];
++    [encode setTexture:color atIndex:0];
++    [encode setBuffer:sceneTilesPrevious_ offset:0 atIndex:0];
++    id<MTLBuffer> result = sceneTilesResult_;
++    [encode setBuffer:result offset:0 atIndex:1];
++    sceneTileDispatch(encode);
++    [encode endEncoding];
++    const uint64_t words[] = {
++        stream, sequence, draws, submissionTraceStream_, sceneTilesMainSerial_, serial_,
++        sceneTilesMainDraws_, sceneTilesCaptured_, kSceneWidth, kSceneHeight, 4
++    };
++    NSData* header = [NSData dataWithBytes:words length:sizeof(words)];
++    std::string path = std::string(sceneTileRequest()) + "." + std::to_string(sequence) + ".bin";
++    [commands addCompletedHandler:^(id<MTLCommandBuffer> finished) {
++        if (finished.status != MTLCommandBufferStatusCompleted) return;
++        FILE* file = std::fopen(path.c_str(), "wbx");
++        if (!file) return;
++        bool complete = std::fwrite(header.bytes, header.length, 1, file) == 1 &&
++                        std::fwrite(result.contents, result.length, 1, file) == 1;
++        if (std::fclose(file) == 0 && complete)
++            std::fprintf(stderr, "WMGL_SCENE_TILES wrote output %llu\n", static_cast<unsigned long long>(sequence));
++    }];
++    ++sceneTilesCaptured_;
++    sceneTilesColor_ = nil;
++    sceneTilesResult_ = nil;
++    if (sceneTilesCaptured_ == kSceneCaptureFrames) sceneTilesPrevious_ = nil;
++}
+
+ void CommandStream::tracePresentationSubmission(id<MTLCommandBuffer> buffer, uint64_t mailbox, uint64_t sequence) {
+     if (FILE* log = submissionLog()) traceSubmission(log, buffer, "present", mailbox, sequence, 0);
+@@ -103,6 +317,8 @@
+     }
+     shaderWrites_ = false;
+     if (render_) {
++        const bool tileReadback = wantsSceneTileReadback();
++        if (tileReadback) deferredEnd = nullptr;
+         // Every attachment is stored but those invalidated since the pass's last draw.
+         for (size_t i = 0; i < target_.color.size(); ++i) {
+             if (!target_.color[i].texture) continue;
+@@ -119,6 +335,7 @@
+         if (deferredEnd) *deferredEnd = takeDeferredRenderEnd(render_);
+         else [render_ endEncoding];
+         render_ = nil;
++        if (tileReadback) captureSceneTiles();
+     }
+     if (blit_) {
+         [blit_ endEncoding];
+@@ -284,6 +501,11 @@
+     }
+     stats::passStarted(target.width, target.height);
+     target_ = target;
++    if (sceneTileRequest()) {
++        sceneTilesDrawStart_ = drawsSinceCommit_;
++        sceneTilesCleared_ = pass.colorAttachments[0].loadAction == MTLLoadActionClear &&
++                             pass.depthAttachment.loadAction == MTLLoadActionClear;
++    }
+     drawsInPass_ = false;
+     ++passGeneration_;
+ }
+diff --git a/src/core/surface.mm b/src/core/surface.mm
+--- a/src/core/surface.mm
++++ b/src/core/surface.mm
+@@ -399,6 +399,8 @@
+         ms.textureType = MTLTextureType2DMultisample;
+         ms.sampleCount = samples_;
+         ms.usage = MTLTextureUsageRenderTarget;
++        if (width_ == 5120 && height_ == 2880 && samples_ == 4 && std::getenv("OCERZ_WMGL_SCENE_TILE_REQUEST"))
++            ms.usage |= MTLTextureUsageShaderRead;
+         color_ = [device newTextureWithDescriptor:ms];
+         resolve_ = [device newTextureWithDescriptor:desc];
+     } else {
+@@ -418,6 +420,8 @@
+                                                                                    mipmapped:NO];
+         ds.storageMode = MTLStorageModePrivate;
+         ds.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
++        if (width_ == 5120 && height_ == 2880 && samples_ == 4 && std::getenv("OCERZ_WMGL_SCENE_TILE_REQUEST"))
++            ds.usage |= MTLTextureUsagePixelFormatView;
+         if (samples_ > 1) {
+             ds.textureType = MTLTextureType2DMultisample;
+             ds.sampleCount = samples_;
+@@ -720,6 +724,7 @@
+                 offscreenRecordingStream_ = newCompletionStream();
+             const uint64_t recordingStream = offscreenRecordingStream_;
+             const uint64_t sequence = ++offscreenSequence_;
++            stream.captureSceneTileOutput(recordingStream, sequence, draws, color_);
+             const uint64_t dimensions = (uint64_t(width_) << 32) | uint64_t(height_);
+             // The caller switches buffers at its render boundary. The GPU
+             // callback runs after that output's work on this command queue.

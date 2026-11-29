@@ -1,0 +1,1185 @@
+{
+  "tile_size": [
+    32,
+    16
+  ],
+  "tile_count": 28800,
+  "focused_native_sample_validation": {
+    "focus_passed": true,
+    "samples": 4,
+    "modified_sample": 3,
+    "tile_counts": [
+      [
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        0
+      ]
+    ]
+  },
+  "gpu_tests_with_audit_disabled": 344,
+  "captures": [
+    {
+      "verified_fixture": {
+        "viewport": [
+          0,
+          0,
+          5120,
+          2880
+        ],
+        "multisample_count": 4,
+        "world_readback_sha256": "f78f3a0017719cc4a5e74751b2ffee44f1fe0aaeecf006d6667598216f60f7cf",
+        "graphics": {
+          "captured": true,
+          "actual": {
+            "weatherDensity": "3",
+            "ffxGlow": "1",
+            "projectedTextures": "1",
+            "groundEffectDist": "140",
+            "extShadowQuality": "0",
+            "gxVSync": "0",
+            "baseMip": "0",
+            "shadowLevel": "0",
+            "maxFPSBk": "0",
+            "shadowLimit": 0,
+            "format": 3,
+            "farclip": "1277",
+            "caps": [
+              1,
+              1,
+              1,
+              1,
+              0,
+              16,
+              1
+            ],
+            "gxDepthBits": "24",
+            "gxColorBits": "24",
+            "maxFPS": "0",
+            "formats": [
+              24,
+              24,
+              1,
+              24,
+              24,
+              2,
+              24,
+              24,
+              4
+            ],
+            "gxResolution": "5120x2880",
+            "environmentDetail": "1.5",
+            "terrainDetail": 1,
+            "terrainDetailBefore": 1,
+            "gxMultisample": "4",
+            "ffxDeath": "1",
+            "particleDensity": "1",
+            "marker": "complete",
+            "specular": "1",
+            "componentTextureLevel": "9",
+            "textureFilteringMode": "5",
+            "groundEffectDensity": "64"
+          },
+          "expected": {
+            "farclip": 1277,
+            "terrainDetail": 1,
+            "shadowLevel": 0,
+            "particleDensity": 1,
+            "environmentDetail": 1.5,
+            "groundEffectDensity": 64,
+            "groundEffectDist": 140,
+            "baseMip": 0,
+            "extShadowQuality": 0.0,
+            "textureFilteringMode": 5,
+            "weatherDensity": 3,
+            "componentTextureLevel": 9,
+            "specular": 1,
+            "ffxGlow": 1,
+            "ffxDeath": 1,
+            "projectedTextures": 1,
+            "gxResolution": "5120x2880",
+            "gxVSync": 0,
+            "gxMultisample": 4,
+            "maxFPS": 0,
+            "maxFPSBk": 0
+          },
+          "client_limits": {
+            "extShadowQuality": 0.0
+          },
+          "issues": []
+        },
+        "verified_cast_rows": 26,
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 6213,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 2704,
+          "first_sequence": 4134,
+          "last_sequence": 6837,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 24993489250,
+          "measurement_duration_ns": 25000000000,
+          "average_completed_fps": 108.12,
+          "p99_gpu_completion_gap_ns": 12337459,
+          "min_draws": 902,
+          "max_draws": 1188
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "0a7b66fb6b572ac883343ea8ebd80cb208963f70593f80a9476dc97a30b4a4ee"
+        }
+      },
+      "isolation": {
+        "method": "verified legacy GPU completion brackets",
+        "legacy_completed_frames_during_capture": 0,
+        "legacy_gpu_completion_brackets_ns": [
+          487136038876625,
+          487255462665125
+        ],
+        "verified_capture_gpu_range_ns": [
+          487142875820125,
+          487254851994000
+        ],
+        "launcher_observation_timeout_after_capture": true
+      },
+      "outputs": [
+        {
+          "sequence": 7026,
+          "draws": 1114,
+          "scene_draws": 1015,
+          "scene_submission": 12744,
+          "final_submission": 12745,
+          "changed": {
+            "color": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "depth": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "post_scene_color": {
+              "pixels": 14646609,
+              "tiles": 28777
+            }
+          }
+        },
+        {
+          "sequence": 7027,
+          "draws": 1109,
+          "scene_draws": 1010,
+          "scene_submission": 12746,
+          "final_submission": 12747,
+          "changed": {
+            "color": {
+              "pixels": 5641413,
+              "tiles": 15522
+            },
+            "depth": {
+              "pixels": 1192976,
+              "tiles": 3459
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5938714,
+              "tiles": 15527
+            },
+            "post_scene_color": {
+              "pixels": 14692337,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7949824,
+                "rectangles": 1431,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "64": {
+                "damage_pixels": 9756672,
+                "rectangles": 524,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "128": {
+                "damage_pixels": 11853824,
+                "rectangles": 91,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 13025280,
+                "rectangles": 23,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 630784
+          }
+        },
+        {
+          "sequence": 7028,
+          "draws": 1109,
+          "scene_draws": 1010,
+          "scene_submission": 12748,
+          "final_submission": 12749,
+          "changed": {
+            "color": {
+              "pixels": 4585119,
+              "tiles": 14007
+            },
+            "depth": {
+              "pixels": 1093887,
+              "tiles": 3374
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5075472,
+              "tiles": 14100
+            },
+            "post_scene_color": {
+              "pixels": 14694100,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7219200,
+                "rectangles": 772,
+                "bounding_rectangle_pixels": 13516800
+              },
+              "64": {
+                "damage_pixels": 8161280,
+                "rectangles": 306,
+                "bounding_rectangle_pixels": 13598720
+              },
+              "128": {
+                "damage_pixels": 9617408,
+                "rectangles": 114,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "256": {
+                "damage_pixels": 11567104,
+                "rectangles": 27,
+                "bounding_rectangle_pixels": 13762560
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1228800
+          }
+        },
+        {
+          "sequence": 7029,
+          "draws": 1109,
+          "scene_draws": 1010,
+          "scene_submission": 12750,
+          "final_submission": 12751,
+          "changed": {
+            "color": {
+              "pixels": 4723127,
+              "tiles": 14090
+            },
+            "depth": {
+              "pixels": 1073765,
+              "tiles": 3368
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5180832,
+              "tiles": 14207
+            },
+            "post_scene_color": {
+              "pixels": 14697700,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7273984,
+                "rectangles": 714,
+                "bounding_rectangle_pixels": 14663680
+              },
+              "64": {
+                "damage_pixels": 8155136,
+                "rectangles": 279,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "128": {
+                "damage_pixels": 9445376,
+                "rectangles": 114,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 11255808,
+                "rectangles": 33,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 958464
+          }
+        },
+        {
+          "sequence": 7030,
+          "draws": 1104,
+          "scene_draws": 1005,
+          "scene_submission": 12752,
+          "final_submission": 12753,
+          "changed": {
+            "color": {
+              "pixels": 5158088,
+              "tiles": 14601
+            },
+            "depth": {
+              "pixels": 1106207,
+              "tiles": 3387
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5598593,
+              "tiles": 14649
+            },
+            "post_scene_color": {
+              "pixels": 14698870,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7500288,
+                "rectangles": 777,
+                "bounding_rectangle_pixels": 14663680
+              },
+              "64": {
+                "damage_pixels": 8468480,
+                "rectangles": 337,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "128": {
+                "damage_pixels": 10084352,
+                "rectangles": 116,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 12058624,
+                "rectangles": 27,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1190400
+          }
+        },
+        {
+          "sequence": 7031,
+          "draws": 1097,
+          "scene_draws": 998,
+          "scene_submission": 12754,
+          "final_submission": 12755,
+          "changed": {
+            "color": {
+              "pixels": 6057412,
+              "tiles": 15995
+            },
+            "depth": {
+              "pixels": 1157443,
+              "tiles": 3407
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 6454238,
+              "tiles": 16017
+            },
+            "post_scene_color": {
+              "pixels": 14702202,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 8200704,
+                "rectangles": 1052,
+                "bounding_rectangle_pixels": 14663680
+              },
+              "64": {
+                "damage_pixels": 9517056,
+                "rectangles": 442,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "128": {
+                "damage_pixels": 11485184,
+                "rectangles": 106,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 12894208,
+                "rectangles": 19,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 573440
+          }
+        },
+        {
+          "sequence": 7032,
+          "draws": 1096,
+          "scene_draws": 997,
+          "scene_submission": 12756,
+          "final_submission": 12757,
+          "changed": {
+            "color": {
+              "pixels": 5537975,
+              "tiles": 15354
+            },
+            "depth": {
+              "pixels": 1077480,
+              "tiles": 3366
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 6012453,
+              "tiles": 15453
+            },
+            "post_scene_color": {
+              "pixels": 14700277,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7911936,
+                "rectangles": 666,
+                "bounding_rectangle_pixels": 14417920
+              },
+              "64": {
+                "damage_pixels": 8673280,
+                "rectangles": 258,
+                "bounding_rectangle_pixels": 14581760
+              },
+              "128": {
+                "damage_pixels": 9838592,
+                "rectangles": 101,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 11419648,
+                "rectangles": 32,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1024000
+          }
+        },
+        {
+          "sequence": 7033,
+          "draws": 1096,
+          "scene_draws": 997,
+          "scene_submission": 12758,
+          "final_submission": 12759,
+          "changed": {
+            "color": {
+              "pixels": 5645797,
+              "tiles": 15648
+            },
+            "depth": {
+              "pixels": 1072067,
+              "tiles": 3359
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 6123532,
+              "tiles": 15735
+            },
+            "post_scene_color": {
+              "pixels": 14699722,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 8056320,
+                "rectangles": 741,
+                "bounding_rectangle_pixels": 14499840
+              },
+              "64": {
+                "damage_pixels": 8927232,
+                "rectangles": 318,
+                "bounding_rectangle_pixels": 14581760
+              },
+              "128": {
+                "damage_pixels": 10444800,
+                "rectangles": 116,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 12304384,
+                "rectangles": 29,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 758784
+          }
+        }
+      ],
+      "same_scene_samples_in_all_eight_outputs_tiles": 10525,
+      "same_scene_samples_and_no_post_scene_color_delta_tiles": 0,
+      "largest_unchanged_scene_rectangle_in_all_eight_outputs_pixels": 393216
+    },
+    {
+      "verified_fixture": {
+        "viewport": [
+          0,
+          0,
+          5120,
+          2880
+        ],
+        "multisample_count": 4,
+        "world_readback_sha256": "6c8cc1b9ea7556708c30aa33d14d0a2d847ee0c04e13939e0ce51720161b08cc",
+        "graphics": {
+          "captured": true,
+          "actual": {
+            "weatherDensity": "3",
+            "ffxGlow": "1",
+            "projectedTextures": "1",
+            "groundEffectDist": "140",
+            "extShadowQuality": "0",
+            "gxVSync": "0",
+            "baseMip": "0",
+            "shadowLevel": "0",
+            "maxFPSBk": "0",
+            "shadowLimit": 0,
+            "format": 3,
+            "farclip": "1277",
+            "caps": [
+              1,
+              1,
+              1,
+              1,
+              0,
+              16,
+              1
+            ],
+            "gxDepthBits": "24",
+            "gxColorBits": "24",
+            "maxFPS": "0",
+            "formats": [
+              24,
+              24,
+              1,
+              24,
+              24,
+              2,
+              24,
+              24,
+              4
+            ],
+            "gxResolution": "5120x2880",
+            "environmentDetail": "1.5",
+            "terrainDetail": 1,
+            "terrainDetailBefore": 1,
+            "gxMultisample": "4",
+            "ffxDeath": "1",
+            "particleDensity": "1",
+            "marker": "complete",
+            "specular": "1",
+            "componentTextureLevel": "9",
+            "textureFilteringMode": "5",
+            "groundEffectDensity": "64"
+          },
+          "expected": {
+            "farclip": 1277,
+            "terrainDetail": 1,
+            "shadowLevel": 0,
+            "particleDensity": 1,
+            "environmentDetail": 1.5,
+            "groundEffectDensity": 64,
+            "groundEffectDist": 140,
+            "baseMip": 0,
+            "extShadowQuality": 0.0,
+            "textureFilteringMode": 5,
+            "weatherDensity": 3,
+            "componentTextureLevel": 9,
+            "specular": 1,
+            "ffxGlow": 1,
+            "ffxDeath": 1,
+            "projectedTextures": 1,
+            "gxResolution": "5120x2880",
+            "gxVSync": 0,
+            "gxMultisample": 4,
+            "maxFPS": 0,
+            "maxFPSBk": 0
+          },
+          "client_limits": {
+            "extShadowQuality": 0.0
+          },
+          "issues": []
+        },
+        "verified_cast_rows": 26,
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 13762,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 2717,
+          "first_sequence": 4045,
+          "last_sequence": 6761,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 24995330375,
+          "measurement_duration_ns": 25000000000,
+          "average_completed_fps": 108.64,
+          "p99_gpu_completion_gap_ns": 12204250,
+          "min_draws": 887,
+          "max_draws": 1186
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "0a7b66fb6b572ac883343ea8ebd80cb208963f70593f80a9476dc97a30b4a4ee"
+        }
+      },
+      "isolation": {
+        "method": "guarded process state and completion counter"
+      },
+      "outputs": [
+        {
+          "sequence": 7222,
+          "draws": 996,
+          "scene_draws": 897,
+          "scene_submission": 13040,
+          "final_submission": 13041,
+          "changed": {
+            "color": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "depth": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "post_scene_color": {
+              "pixels": 14699705,
+              "tiles": 28799
+            }
+          }
+        },
+        {
+          "sequence": 7223,
+          "draws": 986,
+          "scene_draws": 887,
+          "scene_submission": 13042,
+          "final_submission": 13043,
+          "changed": {
+            "color": {
+              "pixels": 4646222,
+              "tiles": 14031
+            },
+            "depth": {
+              "pixels": 1126508,
+              "tiles": 3346
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5050809,
+              "tiles": 14112
+            },
+            "post_scene_color": {
+              "pixels": 14699978,
+              "tiles": 28799
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7225344,
+                "rectangles": 872,
+                "bounding_rectangle_pixels": 14090240
+              },
+              "64": {
+                "damage_pixels": 8226816,
+                "rectangles": 342,
+                "bounding_rectangle_pixels": 14090240
+              },
+              "128": {
+                "damage_pixels": 9748480,
+                "rectangles": 125,
+                "bounding_rectangle_pixels": 14090240
+              },
+              "256": {
+                "damage_pixels": 11665408,
+                "rectangles": 26,
+                "bounding_rectangle_pixels": 14417920
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1777664
+          }
+        },
+        {
+          "sequence": 7224,
+          "draws": 986,
+          "scene_draws": 887,
+          "scene_submission": 13044,
+          "final_submission": 13045,
+          "changed": {
+            "color": {
+              "pixels": 4782124,
+              "tiles": 14223
+            },
+            "depth": {
+              "pixels": 1125409,
+              "tiles": 3345
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5209783,
+              "tiles": 14274
+            },
+            "post_scene_color": {
+              "pixels": 14698072,
+              "tiles": 28799
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7308288,
+                "rectangles": 744,
+                "bounding_rectangle_pixels": 13271040
+              },
+              "64": {
+                "damage_pixels": 8151040,
+                "rectangles": 272,
+                "bounding_rectangle_pixels": 13271040
+              },
+              "128": {
+                "damage_pixels": 9289728,
+                "rectangles": 91,
+                "bounding_rectangle_pixels": 13434880
+              },
+              "256": {
+                "damage_pixels": 10616832,
+                "rectangles": 25,
+                "bounding_rectangle_pixels": 13762560
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 2136064
+          }
+        },
+        {
+          "sequence": 7225,
+          "draws": 986,
+          "scene_draws": 887,
+          "scene_submission": 13046,
+          "final_submission": 13047,
+          "changed": {
+            "color": {
+              "pixels": 5021485,
+              "tiles": 14689
+            },
+            "depth": {
+              "pixels": 1125910,
+              "tiles": 3343
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5432296,
+              "tiles": 14724
+            },
+            "post_scene_color": {
+              "pixels": 14697533,
+              "tiles": 28799
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7538688,
+                "rectangles": 780,
+                "bounding_rectangle_pixels": 13598720
+              },
+              "64": {
+                "damage_pixels": 8468480,
+                "rectangles": 315,
+                "bounding_rectangle_pixels": 13598720
+              },
+              "128": {
+                "damage_pixels": 9904128,
+                "rectangles": 108,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "256": {
+                "damage_pixels": 11665408,
+                "rectangles": 25,
+                "bounding_rectangle_pixels": 13762560
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1825280
+          }
+        },
+        {
+          "sequence": 7226,
+          "draws": 987,
+          "scene_draws": 888,
+          "scene_submission": 13048,
+          "final_submission": 13049,
+          "changed": {
+            "color": {
+              "pixels": 5476218,
+              "tiles": 15209
+            },
+            "depth": {
+              "pixels": 1136117,
+              "tiles": 3355
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 5847608,
+              "tiles": 15230
+            },
+            "post_scene_color": {
+              "pixels": 14699489,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 7797760,
+                "rectangles": 783,
+                "bounding_rectangle_pixels": 13680640
+              },
+              "64": {
+                "damage_pixels": 8769536,
+                "rectangles": 316,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "128": {
+                "damage_pixels": 10272768,
+                "rectangles": 122,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "256": {
+                "damage_pixels": 12156928,
+                "rectangles": 21,
+                "bounding_rectangle_pixels": 13762560
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1825280
+          }
+        },
+        {
+          "sequence": 7227,
+          "draws": 987,
+          "scene_draws": 888,
+          "scene_submission": 13050,
+          "final_submission": 13051,
+          "changed": {
+            "color": {
+              "pixels": 5723838,
+              "tiles": 15788
+            },
+            "depth": {
+              "pixels": 1125910,
+              "tiles": 3340
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 6105861,
+              "tiles": 15825
+            },
+            "post_scene_color": {
+              "pixels": 14701808,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 8102400,
+                "rectangles": 758,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "64": {
+                "damage_pixels": 8988672,
+                "rectangles": 307,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "128": {
+                "damage_pixels": 10493952,
+                "rectangles": 112,
+                "bounding_rectangle_pixels": 14745600
+              },
+              "256": {
+                "damage_pixels": 12189696,
+                "rectangles": 24,
+                "bounding_rectangle_pixels": 14745600
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 921600
+          }
+        },
+        {
+          "sequence": 7228,
+          "draws": 987,
+          "scene_draws": 888,
+          "scene_submission": 13052,
+          "final_submission": 13053,
+          "changed": {
+            "color": {
+              "pixels": 6185136,
+              "tiles": 16199
+            },
+            "depth": {
+              "pixels": 1129373,
+              "tiles": 3343
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 6544413,
+              "tiles": 16215
+            },
+            "post_scene_color": {
+              "pixels": 14706146,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 8302080,
+                "rectangles": 683,
+                "bounding_rectangle_pixels": 14254080
+              },
+              "64": {
+                "damage_pixels": 9076736,
+                "rectangles": 256,
+                "bounding_rectangle_pixels": 14254080
+              },
+              "128": {
+                "damage_pixels": 10313728,
+                "rectangles": 92,
+                "bounding_rectangle_pixels": 14417920
+              },
+              "256": {
+                "damage_pixels": 11927552,
+                "rectangles": 25,
+                "bounding_rectangle_pixels": 14417920
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1766400
+          }
+        },
+        {
+          "sequence": 7229,
+          "draws": 989,
+          "scene_draws": 890,
+          "scene_submission": 13054,
+          "final_submission": 13055,
+          "changed": {
+            "color": {
+              "pixels": 6377130,
+              "tiles": 16513
+            },
+            "depth": {
+              "pixels": 1113050,
+              "tiles": 3343
+            },
+            "stencil": {
+              "pixels": 0,
+              "tiles": 0
+            },
+            "any_scene_attachment": {
+              "pixels": 6768686,
+              "tiles": 16543
+            },
+            "post_scene_color": {
+              "pixels": 14708705,
+              "tiles": 28798
+            }
+          },
+          "mask_geometry": {
+            "scene_changes": {
+              "32": {
+                "damage_pixels": 8470016,
+                "rectangles": 609,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "64": {
+                "damage_pixels": 9156608,
+                "rectangles": 225,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "128": {
+                "damage_pixels": 10190848,
+                "rectangles": 73,
+                "bounding_rectangle_pixels": 13762560
+              },
+              "256": {
+                "damage_pixels": 11304960,
+                "rectangles": 20,
+                "bounding_rectangle_pixels": 13762560
+              }
+            },
+            "scene_or_post_scene_color_changes": {
+              "damage_pixels": 14745600,
+              "rectangles": 1,
+              "bounding_rectangle_pixels": 14745600
+            },
+            "largest_unchanged_scene_rectangle_pixels": 1996800
+          }
+        }
+      ],
+      "same_scene_samples_in_all_eight_outputs_tiles": 11340,
+      "same_scene_samples_and_no_post_scene_color_delta_tiles": 0,
+      "largest_unchanged_scene_rectangle_in_all_eight_outputs_pixels": 890880
+    }
+  ]
+}

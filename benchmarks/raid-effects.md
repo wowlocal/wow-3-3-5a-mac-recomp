@@ -4231,3 +4231,21 @@ xcrun swiftc -O benchmarks/metal-replay-contention.swift -o METAL_MARKER
 xcrun clang++ -arch arm64 -std=c++17 -O2 benchmarks/compare-native-5k-burst-rgba.cpp -o ATTACHMENT_COMPARE
 python3 benchmarks/analyze-native-5k-full-replay.py BURST_CASE DEBUGGER_SESSION ORIGINAL_PACKED_FINAL_PNG RESOLVED_REPORT TRACE_1 TRACE_2 TRACE_3
 ```
+
+### Check whether the first native scene pass can retain complete tiles
+
+Apply `patches/winemetalgl-native-scene-tile-audit.patch` to the original burst renderer. Set `OCERZ_WMGL_SCENE_TILE_REQUEST` to a fresh request path and create the file after the warmed 25-second verification window. The capture runs on the same signed runtime, with the original raid schedule and camera, native 5120 × 2880, maximum supported graphics, 4× MSAA and VSync off. The probe admits the first large pass that clears color and depth. At its original end, a compute pass compares the stored RGBA, depth bits and stencil bytes of all four samples at every pixel with the previous scene snapshot. It compares that frame's final MSAA color with the same frame's scene color before swap and exports per-tile counts. The diagnostic enables shader access to the sampled attachments and closes the selected encoder before reading it. Its GPU work runs after the timed window. [Metal stencil texture views](https://developer.apple.com/documentation/metal/mtlpixelformat/x32_stencil8)
+
+The focused Metal test modifies sample 3 in known tiles and independently checks detection of color, depth, stencil, and post-scene color changes. All **344** renderer GPU tests passed with the audit disabled. The two warmed windows verified **2,704** and **2,717** GPU completions. Each was followed by **eight** consecutive measured outputs. The analyzer joins the native attachment comparisons to the first draw submission and final GPU completion of every audited frame. The first launch wrapper timed out while waiting for teardown. The completed capture was recovered using the logged GPU times, with zero completions from the earlier client during the audited launch and an earlier-client completion on either side. The second run verified isolation directly from the guarded process and its completion counter.
+
+Of **28,800** tiles measuring 32 × 16 pixels, **10,525** and **11,340** kept every scene color, depth and stencil sample unchanged across their respective eight-frame sequences. The largest wholly unchanged rectangle covered **2.67%** and **6.04%** of the full target. From frame to frame, the median changed tile area was **53.66%** and **52.88%**. Merging identical horizontal spans across rows gave median covers of **772** and **758** rectangles. A single bounding rectangle covered at least **90%** of the target in every pair. Grouping damage into 256 × 128 regions lowered the median to **27** and **25** rectangles and raised the covered area to **81.78%** and **79.11%**.
+
+In the first pass, depth changed in **7.27–8.09%** of pixels between adjacent snapshots, color changed in **31.10–43.25%**, and stencil matched across each burst. After the first pass, the remaining passes changed at least one color sample in **99.33–99.75%** of pixels. Every tile that preserved its scene samples across all eight frames encountered a later color change. Keep the original complete scene path as the live reference. The measured area and fragmented change masks make full-frame tile retention and a simple scissor update poor candidates. Derive eligibility for any visibility or material cache from the draw inputs that produce those intermediate values. [Exact native sample counts and rectangle bounds](results/raid-native-5k-scene-tiles.json)
+
+```sh
+sed -n '/^#include <metal_stdlib>/,/^).*MSL/p' WMGL_SOURCE/src/core/metal/command_stream.mm |
+  sed '/^).*MSL/d' > TILE_AUDIT_MSL
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-scene-tile-readback.mm -o TILE_TEST
+MTL_DEBUG_LAYER=1 TILE_TEST TILE_AUDIT_MSL > TILE_TEST_JSON
+python3 benchmarks/analyze-native-5k-scene-tiles.py --focused TILE_TEST_JSON --gpu-test-log GPU_TEST_LOG FIRST_CASE SECOND_CASE
+```
