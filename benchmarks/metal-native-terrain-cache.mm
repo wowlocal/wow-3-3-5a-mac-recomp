@@ -11,6 +11,7 @@
 #include <cstring>
 #include <unistd.h>
 #include <string>
+#include <time.h>
 #include <vector>
 
 constexpr NSUInteger Width = 5120, Height = 2880, Samples = 4;
@@ -171,13 +172,15 @@ static Difference compare(const std::vector<uint8_t>& rendered, NSData* referenc
 
 int main(int argc, char** argv) {
     @autoreleasepool {
-        bool checkOnly = false, depthLifetime = false;
+        bool checkOnly = false, depthLifetime = false, producerCost = false;
         for (int i = 3; i < argc; ++i) {
             if (std::strcmp(argv[i], "--check-only") == 0) checkOnly = true;
             else if (std::strcmp(argv[i], "--depth-lifetime") == 0) depthLifetime = true;
+            else if (std::strcmp(argv[i], "--producer-cost") == 0) producerCost = true;
             else fail("Unrecognized native terrain probe argument");
         }
-        if (argc < 3) fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime]");
+        if (argc < 3 || (producerCost && (checkOnly || depthLifetime)))
+            fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime | --producer-cost]");
         NSError* error = nil;
         NSDictionary* manifest = [NSJSONSerialization JSONObjectWithData:readFile([NSString stringWithUTF8String:argv[1]])
                                                                  options:0 error:&error];
@@ -368,7 +371,7 @@ int main(int argc, char** argv) {
                 draw.program = [row[@"program"] unsignedIntValue];
                 if (!vertexCode[vertex]) vertexCode[vertex] = compile(device, readSource(vertex), @"main0");
                 NSArray<NSString*>* stages = @[@"fragment_sources", @"writer_sources", @"reader_sources"];
-                const unsigned programsNeeded = depthLifetime ? 1 : 3;
+                const unsigned programsNeeded = depthLifetime || producerCost ? 1 : 3;
                 for (unsigned mode = 0; mode < programsNeeded; ++mode) {
                     NSString* key = [NSString stringWithFormat:@"%@-%@-%u", vertex.lastPathComponent, program, mode];
                     auto pipeline = pipelines[key];
@@ -413,7 +416,7 @@ int main(int argc, char** argv) {
                 draws.push_back(draw);
             }
             if (draws.size() != 131) fail("The original terrain prefix is incomplete");
-            if (!counter && !depthLifetime) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
+            if (!counter && !depthLifetime && !producerCost) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
             renderOne(draws, 0, 0, true);
             const auto colors = readColor(resolved);
             const auto originalImage = readFile(frame[@"resolved_reference"]);
@@ -440,6 +443,13 @@ int main(int argc, char** argv) {
             NSString* file = [output stringByAppendingPathComponent:[NSString stringWithFormat:@"ref-%lu.rgba", sequence]];
             NSData* captured = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(colors.data()) length:colors.size() freeWhenDone:NO];
             if (![captured writeToFile:file options:NSDataWritingAtomic error:&error]) fail("Unable to save exact replay readback",error);
+            if (producerCost) {
+                if (comparison.pixels) fail("The measured original terrain did not match the archived samples");
+                std::printf("%s{\"sequence\":%lu,\"archive_export_mismatch\":%zu}",
+                            counter++ ? "," : "", sequence, comparison.pixels);
+                scenes.push_back(std::move(draws));
+                continue;
+            }
             if (depthLifetime) {
                 std::array<uint64_t, 2> sampleDiff{};
                 std::array<size_t, 2> pixels{};
@@ -489,6 +499,8 @@ int main(int argc, char** argv) {
         if (depthLifetime) {
             std::printf("],\"private_depth_allocated_bytes\":%lu,\"memoryless_allocated_bytes\":%lu",
                         depth.allocatedSize, transientDepth.allocatedSize);
+        } else if (producerCost) {
+            std::printf("]");
         } else {
             std::printf("],\"cache_construction_ms\":%.6f,\"hit_pixels\":%zu,\"poisoned_pixels\":%zu,"
                         "\"optimized_mismatches\":%llu,\"forced_fallback_mismatches\":%llu",
@@ -496,6 +508,36 @@ int main(int argc, char** argv) {
         }
         if (checkOnly) {
             std::printf("}\n");
+            return 0;
+        }
+        if (producerCost) {
+            struct Cost { uint64_t through_encode, through_commit, wall_through_commit; };
+            constexpr unsigned warm = 32, count = 128;
+            std::array<Cost, count> samples{};
+            for (unsigned i = 0; i < warm + count; ++i) {
+                @autoreleasepool {
+                    const auto& draws = scenes[i % scenes.size()];
+                    const uint64_t before = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+                    const uint64_t wall = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+                    auto commands = [queue commandBuffer];
+                    render(commands, draws, 0, 0, false);
+                    const uint64_t encoded = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+                    [commands commit];
+                    const uint64_t wallAfter = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+                    const uint64_t committed = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+                    [commands waitUntilCompleted];
+                    if (commands.status != MTLCommandBufferStatusCompleted || encoded <= before || committed < encoded)
+                        fail("The measured original terrain producer did not complete", commands.error);
+                    if (i >= warm) samples[i - warm] = {encoded - before, committed - before, wallAfter - wall};
+                }
+            }
+            std::printf(",\"original_producer_cost_ns\":[");
+            for (unsigned i = 0; i < count; ++i) {
+                const auto& row = samples[i];
+                std::printf("%s[%llu,%llu,%llu]", i ? "," : "", row.through_encode, row.through_commit,
+                            row.wall_through_commit);
+            }
+            std::printf("]}\n");
             return 0;
         }
         if (![device supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary])

@@ -1,0 +1,389 @@
+{
+  "documented_single_render_pass_commit": "Metal 4 suspend/resume requires all segments in one queue commit",
+  "measured_uploads": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "cast_rows": 26,
+    "clock_alignment": {
+      "anchor": "final fragment endpoint",
+      "matched_endpoints": 1877,
+      "maximum_error_ns": 42
+    },
+    "matched_upload_buffers": 1876,
+    "complete_verified_output_gaps": 1866,
+    "upload_creation_to_commit_ns": {
+      "mean": 7308234.53891258,
+      "median": 7211521.0,
+      "p99": 9203834
+    },
+    "active_gpu_ns_per_upload": {
+      "mean": 11777.232409381662,
+      "median": 4250.0,
+      "p99": 187625
+    },
+    "p99_output_gaps": 19,
+    "frame_gap_metrics": {
+      "completion_gap_ns": {
+        "mean": 9901344.364415864,
+        "median": 9886895.5,
+        "p99": 13289709
+      },
+      "upload_buffers": {
+        "mean": 1,
+        "median": 1.0,
+        "p99": 1
+      },
+      "upload_active_in_gap_ns": {
+        "mean": 8880.539121114683,
+        "median": 4041.0,
+        "p99": 168667
+      },
+      "upload_overlap_with_other_client_gpu_ns": {
+        "mean": 5001.569131832797,
+        "median": 0.0,
+        "p99": 118709
+      },
+      "isolated_upload_gpu_activity_ns": {
+        "mean": 3878.9699892818862,
+        "median": 0.0,
+        "p99": 75625
+      }
+    },
+    "p99_gap_medians": {
+      "completion_gap_ns": 13791875,
+      "upload_buffers": 1,
+      "upload_active_in_gap_ns": 4125,
+      "upload_overlap_with_other_client_gpu_ns": 4083,
+      "isolated_upload_gpu_activity_ns": 0
+    }
+  },
+  "synchronous_encoder": {
+    "raid_trials": [
+      {
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 6661,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 6534,
+          "first_sequence": 4047,
+          "last_sequence": 10580,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 59994072334,
+          "measurement_duration_ns": 60000000000,
+          "average_completed_fps": 108.88333333333334,
+          "p99_gpu_completion_gap_ns": 12467250,
+          "min_draws": 874,
+          "max_draws": 1164
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "55ada71ab6d7518018e97207f88626000bfcfd86f58a83645d29d5f2cc924b7c"
+        },
+        "cpu_intervals": 6533,
+        "actual_encoder_events": {
+          "E": 32664,
+          "D": 1
+        },
+        "native_5k_4x_encoder_events": 13066,
+        "observed_interval_ns": {
+          "synchronous_encoder_ns": {
+            "mean": 77174.89407622837,
+            "median": 74833,
+            "p99": 115958
+          },
+          "worker_arrival_ns": {
+            "mean": 70963.65528853513,
+            "median": 68959,
+            "p99": 105833
+          },
+          "inside_metal_encoder_call_ns": {
+            "mean": 3398.32358793816,
+            "median": 3127,
+            "p99": 8292
+          },
+          "game_thread_resumption_ns": {
+            "mean": 2812.9151997550894,
+            "median": 2667,
+            "p99": 5875
+          },
+          "native_5k_4x_synchronous_ns": {
+            "mean": 34956.56987601408,
+            "median": 34041,
+            "p99": 51792
+          },
+          "end_encoding_sync_ns": {
+            "mean": 77174.89407622837,
+            "median": 74833,
+            "p99": 115958
+          },
+          "native_5k_4x_end_arrival_ns": {
+            "mean": 31646.59130567886,
+            "median": 30833,
+            "p99": 46834
+          },
+          "other_synchronous_ns": {
+            "mean": 42218.324200214294,
+            "median": 40333,
+            "p99": 77792
+          },
+          "calling_thread_wall_ns": {
+            "mean": 9182999.457829481,
+            "median": 9153416,
+            "p99": 11137292
+          },
+          "calling_thread_cpu_ns": {
+            "mean": 9077942.05694168,
+            "median": 9077583,
+            "p99": 10806208
+          },
+          "gpu_gap_ns": {
+            "mean": 9183234.705954386,
+            "median": 9147000,
+            "p99": 12467250
+          },
+          "wall_minus_cpu_ns": {
+            "mean": 105057.4008878004,
+            "median": 60625,
+            "p99": 212083
+          }
+        },
+        "game_thread_wall_tail": {
+          "intervals": 66,
+          "latency_field": "calling_thread_wall_ns",
+          "cutoff_ns": 11137292,
+          "tail_medians_ns": {
+            "synchronous_encoder_ns": 77021.0,
+            "worker_arrival_ns": 70707.5,
+            "inside_metal_encoder_call_ns": 3603.5,
+            "game_thread_resumption_ns": 2749.5,
+            "native_5k_4x_synchronous_ns": 35041.5,
+            "end_encoding_sync_ns": 77021.0,
+            "native_5k_4x_end_arrival_ns": 31896.5,
+            "other_synchronous_ns": 40480.0,
+            "calling_thread_wall_ns": 12958291.5,
+            "calling_thread_cpu_ns": 9540708.5,
+            "gpu_gap_ns": 12241437.5,
+            "wall_minus_cpu_ns": 3769270.5
+          },
+          "exact_draw_split_pairs": 56,
+          "same_draw_split_paired_delta_ns": {
+            "synchronous_encoder_ns": 6939.0,
+            "worker_arrival_ns": 6020.5,
+            "inside_metal_encoder_call_ns": 853.0,
+            "game_thread_resumption_ns": 250.0,
+            "native_5k_4x_synchronous_ns": 270.5,
+            "end_encoding_sync_ns": 6939.0,
+            "native_5k_4x_end_arrival_ns": 250.0,
+            "other_synchronous_ns": 3751.0,
+            "calling_thread_wall_ns": 4588312.5,
+            "calling_thread_cpu_ns": 588728.0,
+            "gpu_gap_ns": 3629583.0,
+            "wall_minus_cpu_ns": 4058875.0
+          }
+        },
+        "gpu_completion_tail": {
+          "intervals": 66,
+          "latency_field": "gpu_gap_ns",
+          "cutoff_ns": 12467250,
+          "tail_medians_ns": {
+            "synchronous_encoder_ns": 75416.5,
+            "worker_arrival_ns": 68875.5,
+            "inside_metal_encoder_call_ns": 3229.0,
+            "game_thread_resumption_ns": 2584.0,
+            "native_5k_4x_synchronous_ns": 34229.5,
+            "end_encoding_sync_ns": 75416.5,
+            "native_5k_4x_end_arrival_ns": 31395.5,
+            "other_synchronous_ns": 39479.0,
+            "calling_thread_wall_ns": 10771083.0,
+            "calling_thread_cpu_ns": 9606208.5,
+            "gpu_gap_ns": 13342500.0,
+            "wall_minus_cpu_ns": 98958.5
+          },
+          "exact_draw_split_pairs": 63,
+          "same_draw_split_paired_delta_ns": {
+            "synchronous_encoder_ns": -1045,
+            "worker_arrival_ns": -582,
+            "inside_metal_encoder_call_ns": -83,
+            "game_thread_resumption_ns": -44,
+            "native_5k_4x_synchronous_ns": -541,
+            "end_encoding_sync_ns": -1045,
+            "native_5k_4x_end_arrival_ns": -167,
+            "other_synchronous_ns": -875,
+            "calling_thread_wall_ns": 1221751,
+            "calling_thread_cpu_ns": -6209,
+            "gpu_gap_ns": 5464709,
+            "wall_minus_cpu_ns": 31250
+          }
+        }
+      },
+      {
+        "verified_gpu_window": {
+          "stream": 1,
+          "pid": 14139,
+          "window_size": [
+            5120,
+            2880
+          ],
+          "verified_completed_renders": 6500,
+          "first_sequence": 4046,
+          "last_sequence": 10545,
+          "missing_sequences": 0,
+          "gpu_completion_interval_ns": 59993535125,
+          "measurement_duration_ns": 60000000000,
+          "average_completed_fps": 108.31666666666666,
+          "p99_gpu_completion_gap_ns": 12231709,
+          "min_draws": 879,
+          "max_draws": 1191
+        },
+        "artifact_sha256": {
+          "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+          "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+          "renderer_sha256": "55ada71ab6d7518018e97207f88626000bfcfd86f58a83645d29d5f2cc924b7c"
+        },
+        "cpu_intervals": 6499,
+        "actual_encoder_events": {
+          "E": 32494,
+          "D": 1
+        },
+        "native_5k_4x_encoder_events": 12998,
+        "observed_interval_ns": {
+          "synchronous_encoder_ns": {
+            "mean": 79435.27835051547,
+            "median": 76791,
+            "p99": 119792
+          },
+          "worker_arrival_ns": {
+            "mean": 73135.71949530697,
+            "median": 70790,
+            "p99": 109499
+          },
+          "inside_metal_encoder_call_ns": {
+            "mean": 3477.523311278658,
+            "median": 3166,
+            "p99": 8958
+          },
+          "game_thread_resumption_ns": {
+            "mean": 2822.0355439298355,
+            "median": 2666,
+            "p99": 6417
+          },
+          "native_5k_4x_synchronous_ns": {
+            "mean": 36013.46022464995,
+            "median": 34916,
+            "p99": 54875
+          },
+          "end_encoding_sync_ns": {
+            "mean": 79435.27835051547,
+            "median": 76791,
+            "p99": 119792
+          },
+          "native_5k_4x_end_arrival_ns": {
+            "mean": 32720.972149561472,
+            "median": 31707,
+            "p99": 50209
+          },
+          "other_synchronous_ns": {
+            "mean": 43421.81812586552,
+            "median": 41083,
+            "p99": 80958
+          },
+          "calling_thread_wall_ns": {
+            "mean": 9231713.455916295,
+            "median": 9201166,
+            "p99": 10954459
+          },
+          "calling_thread_cpu_ns": {
+            "mean": 9147604.00953993,
+            "median": 9124959,
+            "p99": 10801125
+          },
+          "gpu_gap_ns": {
+            "mean": 9231194.818433605,
+            "median": 9258209,
+            "p99": 12246834
+          },
+          "wall_minus_cpu_ns": {
+            "mean": 84109.4463763656,
+            "median": 61375,
+            "p99": 212458
+          }
+        },
+        "game_thread_wall_tail": {
+          "intervals": 65,
+          "latency_field": "calling_thread_wall_ns",
+          "cutoff_ns": 10954459,
+          "tail_medians_ns": {
+            "synchronous_encoder_ns": 82416,
+            "worker_arrival_ns": 76374,
+            "inside_metal_encoder_call_ns": 3625,
+            "game_thread_resumption_ns": 2750,
+            "native_5k_4x_synchronous_ns": 36375,
+            "end_encoding_sync_ns": 82416,
+            "native_5k_4x_end_arrival_ns": 32374,
+            "other_synchronous_ns": 43501,
+            "calling_thread_wall_ns": 11194000,
+            "calling_thread_cpu_ns": 10976750,
+            "gpu_gap_ns": 10644041,
+            "wall_minus_cpu_ns": 100667
+          },
+          "exact_draw_split_pairs": 31,
+          "same_draw_split_paired_delta_ns": {
+            "synchronous_encoder_ns": 8209,
+            "worker_arrival_ns": 9875,
+            "inside_metal_encoder_call_ns": 833,
+            "game_thread_resumption_ns": 167,
+            "native_5k_4x_synchronous_ns": 5875,
+            "end_encoding_sync_ns": 8209,
+            "native_5k_4x_end_arrival_ns": 5166,
+            "other_synchronous_ns": 2250,
+            "calling_thread_wall_ns": 2420250,
+            "calling_thread_cpu_ns": 2097167,
+            "gpu_gap_ns": 1624625,
+            "wall_minus_cpu_ns": 65208
+          }
+        },
+        "gpu_completion_tail": {
+          "intervals": 65,
+          "latency_field": "gpu_gap_ns",
+          "cutoff_ns": 12246834,
+          "tail_medians_ns": {
+            "synchronous_encoder_ns": 77500,
+            "worker_arrival_ns": 71415,
+            "inside_metal_encoder_call_ns": 3458,
+            "game_thread_resumption_ns": 2708,
+            "native_5k_4x_synchronous_ns": 35542,
+            "end_encoding_sync_ns": 77500,
+            "native_5k_4x_end_arrival_ns": 32043,
+            "other_synchronous_ns": 41709,
+            "calling_thread_wall_ns": 10024917,
+            "calling_thread_cpu_ns": 9883750,
+            "gpu_gap_ns": 12656375,
+            "wall_minus_cpu_ns": 62791
+          },
+          "exact_draw_split_pairs": 64,
+          "same_draw_split_paired_delta_ns": {
+            "synchronous_encoder_ns": -980.5,
+            "worker_arrival_ns": -1646.5,
+            "inside_metal_encoder_call_ns": 21.0,
+            "game_thread_resumption_ns": -104.0,
+            "native_5k_4x_synchronous_ns": -625.0,
+            "end_encoding_sync_ns": -980.5,
+            "native_5k_4x_end_arrival_ns": -1229.0,
+            "other_synchronous_ns": -250.5,
+            "calling_thread_wall_ns": 95021.0,
+            "calling_thread_cpu_ns": 117729.5,
+            "gpu_gap_ns": 4486374.0,
+            "wall_minus_cpu_ns": -4396.0
+          }
+        }
+      }
+    ]
+  }
+}

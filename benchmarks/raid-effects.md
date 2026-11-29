@@ -4182,3 +4182,34 @@ xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -frame
 TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --depth-lifetime > DEPTH_REPLAY_JSON
 python3 benchmarks/analyze-native-5k-depth-lifetime.py DEPTH_REPLAY_JSON
 ```
+
+### Bound earlier upload submission and parallel pass encoding
+
+Metal 4 requires suspended and resumed segments of one render pass to be submitted in the same queue commit. A parallel render command encoder also has one parent pass and executes its children in creation order. These APIs preserve the pass and can parallelize CPU encoding. The earlier live scene-split trial tested executing the GPU prefix before the rest of the pass could be submitted. [Metal 4 suspend and resume](https://developer.apple.com/videos/play/wwdc2025/254/?time=1885) · [Parallel render command encoders](https://developer.apple.com/documentation/metal/mtlparallelrendercommandencoder)
+
+Match commands labeled `WineMetalGL prelude (uploads)` in the native 18-second live trace to the actual Metal commitments and GPU intervals. The diagnostic joined **1,876** upload command buffers and **1,866** complete output gaps. Each verified gap had one upload prelude committed no later than its first draw-bearing buffer. Median command-buffer creation to commit was **7.21 ms**. The prelude's actual GPU activity had a **4.25 µs** median and **187.63 µs p99**. Its activity that did not overlap any other client GPU work had a median of **0 µs** and **75.63 µs p99** inside a completion gap. The same measure had a median of **0 µs** in the 19 p99 tail gaps. This bounds the existing transfer work that could be hidden by committing it earlier. It does not include a claim about changing driver scheduling.
+
+Apply `patches/winemetalgl-native-encoder-drain-audit.patch` to the selected renderer with the existing offscreen swap-clock support. Keep the original signed runtime, immediate swap path, budget 2048, native 5120 × 2880, 4× MSAA, maximum supported quality, VSync off and the original raid fixture. Log actual renderer submissions and swap clocks. Point `OCERZ_WMGL_ENCODER_DRAIN_LOG` to a fresh `encoder-drain.tsv`. Record two warmed 60-second diagnostic windows. An encoder row records entry, worker arrival, completion of the native encoder call and return to the original caller. Only synchronous rows enter waiting-time totals. Worker arrival includes queue scheduling and any earlier batch execution.
+
+The live diagnostics verified **6,534** and **6,500** new GPU completions at **108.88** and **108.32 FPS**. Their p99 gaps were **12.47** and **12.23 ms**. Across the two runs, the game-thread intervals contained a median **74.83–76.79 µs** in synchronous encoder calls. The native 5K/4× pass closure waited a median **30.83–31.71 µs** for worker arrival, with **46.83–50.21 µs** p99. In the GPU-completion tail with matching draw splits, total synchronous time changed by about **−1 µs** in both runs. In the game-thread wall-time tail the matching comparison rose by just **6.94–8.21 µs**. This bounds the observed critical-path opportunity available from eliminating encoder-worker backlog without interrupting the native render pass. Use the original render queue for the live reference. [Upload and encoder timing evidence](results/raid-native-5k-precommit-pipeline.json)
+
+```sh
+python3 benchmarks/analyze-native-5k-upload-prelude.py METAL_TRACE_CASE --legacy-pid EARLIER_PID
+python3 benchmarks/analyze-native-5k-encoder-drains.py FIRST_DRAIN_CASE SECOND_DRAIN_CASE
+```
+
+### Measure the original 131-draw terrain producer
+
+Apply `patches/winemetalgl-terrain-producer-profile.patch` to the renderer with the existing swap clocks and select the original immediate swap path. Set `OCERZ_WMGL_TERRAIN_PRODUCER_LOG` to a fresh file. Use the guest-profile runtime with the original 5120 × 2880 raid fixture, 4× MSAA, maximum supported quality, VSync off and all 26 cast timing rows. The renderer records the game-thread clock at the first and last sampler preparations of a contiguous terrain group. The analyzer requires the original group counts of **22, 57 and 52 draws** and matches the interval to the next verified GPU output by its renderer swap sequence. Use the original i386 image to validate the guest sample attribution.
+
+The 60-second capture verified **6,450** unique GPU completions, **107.48 FPS** and a **12.58 ms** p99 completion gap. The analyzer matched **6,448** consecutive game-thread intervals. The game thread consumed a mean **9.10 ms** of CPU time. Its mean wall time was **3.74 ms** before the first preparation, **0.48 ms** between the first and last preparations and **5.09 ms** after the last. The measured terrain interval had a **0.47 ms** median and **0.59 ms** p99. The median was **0.48 ms** in the slowest one percent of game-thread wall intervals. Work to prepare the first draw and finish the last draw can fall outside the measured terrain interval.
+
+Inside the measured interval, translated guest sampling accounted for **0.170 ms** per output. Direct guest-state access and control-transfer instructions contributed **0.029 ms** and **0.011 ms** of that weight. Even eliminating the entire measured interval would raise a fixed-workload CPU-only estimate from about **110 to 116 FPS**. The direct state and control samples provide a generous budget for savings from compiling this terrain producer as one region.
+
+Run the native replay with the four original color exports and a prepared list of the same 131 draws. The original Metal shaders, textures and draw order reproduce every byte of the archived sample exports. After 32 warmups, the benchmark creates, encodes and commits **128** command buffers using the prepared list. The median calling-thread CPU cost through commit was **0.137 ms** with **0.453 ms** p99. The prepared replay leaves original game-side state updates and input preparation outside its timing. These measurements bound a candidate region and its native encoding cost independently. Keep the original live renderer and translation path for this region. [Verified raid timing, guest attribution and native encoding cost](results/raid-native-5k-terrain-producer.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-native-terrain-cache.mm -o TERRAIN_PROBE
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --producer-cost > PRODUCER_COST_JSON
+python3 benchmarks/analyze-native-5k-terrain-producer.py GUEST_PROFILE_CASE ORIGINAL_I386_IMAGE --native-cost PRODUCER_COST_JSON
+```

@@ -1,0 +1,53 @@
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -7,6 +7,7 @@
+ #include <cstring>
+ #include <mutex>
+ #include <string>
++#include <time.h>
+ #include <unordered_map>
+ #include <vector>
+
+@@ -1684,6 +1685,41 @@
+     preparedSamplers_.resize(program.link.samplers.size());
+     for (size_t i = 0; i < program.link.samplers.size(); ++i)
+         samplerBinding(program, i, preparedSamplers_[i].view, preparedSamplers_[i].sampler, &preparedSamplers_[i].texture);
++    static FILE* terrainProducerLog = []() -> FILE* {
++        const char* path = std::getenv("OCERZ_WMGL_TERRAIN_PRODUCER_LOG");
++        return path && *path ? std::fopen(path, "wx") : nullptr;
++    }();
++    if (terrainProducerLog) {
++        struct Span {
++            uint64_t first = 0, last = 0;
++            std::array<unsigned, 3> draws{};
++        };
++        static thread_local Span span;
++        const auto& fragment = ctx_.arb.bound[1];
++        const uint64_t serial = fragment ? fragment->serial : 0;
++        bool terrain = !ctx_.state.drawFramebuffer && serial >= 38 && serial <= 40 &&
++                       program.link.samplers.size() == serial - 35;
++        if (terrain) {
++            unsigned weights = 0;
++            for (const auto& prepared : preparedSamplers_) {
++                const auto format = prepared.view ? prepared.view.pixelFormat : MTLPixelFormatInvalid;
++                terrain &= format == MTLPixelFormatBC2_RGBA || format == MTLPixelFormatRGBA8Unorm;
++                weights += format == MTLPixelFormatRGBA8Unorm;
++            }
++            terrain &= weights == 1;
++        }
++        if (terrain) {
++            span.last = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++            if (!span.first) span.first = span.last;
++            ++span.draws[serial - 38];
++        } else if (span.first) {
++            std::fprintf(terrainProducerLog, "%llu %llu %llu %u %u %u\n",
++                         (unsigned long long)span.first, (unsigned long long)span.last,
++                         (unsigned long long)clock_gettime_nsec_np(CLOCK_UPTIME_RAW),
++                         span.draws[0], span.draws[1], span.draws[2]);
++            span = {};
++        }
++    }
+     preparedProgram_ = &program;
+     for (size_t i = 0; i < program.link.images.size(); ++i) imageBinding(program, i);
+     prepareImageShadows(program);

@@ -1,0 +1,183 @@
+diff --git a/src/core/metal/command_stream.mm b/src/core/metal/command_stream.mm
+--- a/src/core/metal/command_stream.mm
++++ b/src/core/metal/command_stream.mm
+@@ -280,7 +280,8 @@
+         if (!renderQueue_)
+             renderQueue_ = dispatch_queue_create("winemetalgl.render", dispatch_queue_attr_make_with_qos_class(
+                                                      DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+-        render_ = makeQueuedRenderEncoder(render_, renderQueue_);
++        render_ = makeQueuedRenderEncoder(render_, renderQueue_, serial_, passGeneration_ + 1,
++                                          target.width, target.height, target.samples);
+     }
+     stats::passStarted(target.width, target.height);
+     target_ = target;
+diff --git a/src/core/metal/queued_render_encoder.h b/src/core/metal/queued_render_encoder.h
+--- a/src/core/metal/queued_render_encoder.h
++++ b/src/core/metal/queued_render_encoder.h
+@@ -2,13 +2,15 @@
+
+ #import <Metal/Metal.h>
+ #include <dispatch/dispatch.h>
++#include <cstdint>
+
+ namespace wmgl {
+
+ bool queuedRenderEnabled();
+ bool deferredRenderEndEnabled();
+ id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder,
+-                                                     dispatch_queue_t queue);
++                                                     dispatch_queue_t queue, uint64_t serial, uint64_t pass,
++                                                     unsigned width, unsigned height, unsigned samples);
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder);
+
+ }  // namespace wmgl
+diff --git a/src/core/metal/queued_render_encoder.mm b/src/core/metal/queued_render_encoder.mm
+--- a/src/core/metal/queued_render_encoder.mm
++++ b/src/core/metal/queued_render_encoder.mm
+@@ -8,6 +8,7 @@
+ #include <cstring>
+ #include <memory>
+ #include <utility>
++#include <time.h>
+ #include <vector>
+
+ namespace {
+@@ -193,10 +194,24 @@
+     return log;
+ }
+
++FILE* drainLog() {
++    static FILE* log = []() -> FILE* {
++        const char* path = std::getenv("OCERZ_WMGL_ENCODER_DRAIN_LOG");
++        return path && *path ? std::fopen(path, "wx") : nullptr;
++    }();
++    return log;
++}
++
++uint64_t drainClock() {
++    return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++}
++
+ }  // namespace
+
+ @interface WMGLQueuedRenderEncoder : NSProxy
+-- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue;
++- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue
++                          serial:(uint64_t)serial pass:(uint64_t)pass width:(unsigned)width
++                          height:(unsigned)height samples:(unsigned)samples;
+ - (dispatch_block_t)deferredEndEncoding;
+ @end
+
+@@ -206,19 +221,30 @@
+     BatchPool* pool_;
+     BatchPtr pending_;
+     FILE* log_;
++    FILE* drainLog_;
++    uint64_t serial_, pass_;
++    unsigned width_, height_, samples_;
+     size_t batches_, commands_, bytes_, synchronous_, reused_, unpooled_;
+ }
+
+-- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue {
++- (instancetype)initWithEncoder:(id<MTLRenderCommandEncoder>)encoder queue:(dispatch_queue_t)queue
++                          serial:(uint64_t)serial pass:(uint64_t)pass width:(unsigned)width
++                          height:(unsigned)height samples:(unsigned)samples {
+     encoder_ = encoder;
+     queue_ = queue;
+     pool_ = batchPool(queue);
+     log_ = encoderLog();
++    drainLog_ = drainLog();
++    serial_ = serial;
++    pass_ = pass;
++    width_ = width;
++    height_ = height;
++    samples_ = samples;
+     return self;
+ }
+
+ - (void)accountPending {
+-    if (pending_ && log_) {
++    if (pending_ && (log_ || drainLog_)) {
+         ++batches_;
+         commands_ += pending_->commands.size();
+         bytes_ += pending_->payload.size() * sizeof(uint64_t) +
+@@ -246,6 +272,15 @@
+     auto& batch = [self batch];
+     batch.commands.push_back(std::move(command));
+     if (batch.commands.size() == kCommandsPerBatch) [self flushPending];
++}
++
++- (void)writeDrain:(char)kind begin:(uint64_t)begin start:(uint64_t)start end:(uint64_t)end
++             after:(uint64_t)after {
++    if (drainLog_)
++        std::fprintf(drainLog_, "%c %llu %llu %u %u %u %llu %llu %llu %llu %zu %zu\n", kind,
++                     (unsigned long long)serial_, (unsigned long long)pass_, width_, height_, samples_,
++                     (unsigned long long)begin, (unsigned long long)start, (unsigned long long)end,
++                     (unsigned long long)after, commands_, batches_);
+ }
+
+ - (NSMethodSignature*)methodSignatureForSelector:(SEL)selector {
+@@ -254,16 +289,30 @@
+
+ - (void)forwardInvocation:(NSInvocation*)invocation {
+     if (log_) ++synchronous_;
++    const uint64_t begin = drainLog_ ? drainClock() : 0;
+     [self flushPending];
+-    dispatch_sync(queue_, ^{ [invocation invokeWithTarget:encoder_]; });
++    __block uint64_t start = 0, end = 0;
++    dispatch_sync(queue_, ^{
++        if (begin) start = drainClock();
++        [invocation invokeWithTarget:encoder_];
++        if (begin) end = drainClock();
++    });
++    if (begin) [self writeDrain:'F' begin:begin start:start end:end after:drainClock()];
+ }
+
+ - (BOOL)respondsToSelector:(SEL)selector { return [encoder_ respondsToSelector:selector]; }
+ - (BOOL)conformsToProtocol:(Protocol*)protocol { return [encoder_ conformsToProtocol:protocol]; }
+
+ - (void)endEncoding {
++    const uint64_t begin = drainLog_ ? drainClock() : 0;
+     [self flushPending];
+-    dispatch_sync(queue_, ^{ [encoder_ endEncoding]; });
++    __block uint64_t start = 0, end = 0;
++    dispatch_sync(queue_, ^{
++        if (begin) start = drainClock();
++        [encoder_ endEncoding];
++        if (begin) end = drainClock();
++    });
++    if (begin) [self writeDrain:'E' begin:begin start:start end:end after:drainClock()];
+     [self reportEncoding];
+ }
+
+@@ -277,12 +326,18 @@
+     [self reportEncoding];
+     // The returned block owns the proxy once CommandStream drops its render
+     // encoder. Keeping the last batch here avoids a separate enqueue for it.
++    const uint64_t begin = drainLog_ ? drainClock() : 0;
+     return ^{
++        const uint64_t start = begin ? drainClock() : 0;
+         if (pending_) {
+             issue(*pending_);
+             pending_.reset();
+         }
+         [encoder_ endEncoding];
++        if (begin) {
++            const uint64_t end = drainClock();
++            [self writeDrain:'D' begin:begin start:start end:end after:end];
++        }
+     };
+ }
+
+@@ -397,8 +452,9 @@
+     return enabled;
+ }
+
+-id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder, dispatch_queue_t queue) {
+-    return (id<MTLRenderCommandEncoder>)[[WMGLQueuedRenderEncoder alloc] initWithEncoder:encoder queue:queue];
++id<MTLRenderCommandEncoder> makeQueuedRenderEncoder(id<MTLRenderCommandEncoder> encoder, dispatch_queue_t queue, uint64_t serial, uint64_t pass,
++                                                    unsigned width, unsigned height, unsigned samples) {
++    return (id<MTLRenderCommandEncoder>)[[WMGLQueuedRenderEncoder alloc] initWithEncoder:encoder queue:queue serial:serial pass:pass width:width height:height samples:samples];
+ }
+
+ dispatch_block_t takeDeferredRenderEnd(id<MTLRenderCommandEncoder> encoder) {
