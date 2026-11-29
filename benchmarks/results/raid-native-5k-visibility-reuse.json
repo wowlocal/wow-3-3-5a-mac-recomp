@@ -1,0 +1,483 @@
+{
+  "native_scope": {
+    "viewport": [
+      5120,
+      2880
+    ],
+    "msaa": 4,
+    "draws": 131,
+    "sequences": [
+      6809,
+      6810,
+      6811,
+      6812
+    ],
+    "caster_count": 24,
+    "verified_cast_rows": 26,
+    "archive_artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "b4894561a31fb176dc47a6c77c7e7c302784f5b82ae37e7c14af7d9bf791f4ef"
+    },
+    "adjacent_input_comparisons": [
+      {
+        "sequences": [
+          6809,
+          6810
+        ],
+        "changed_draw_inputs": {
+          "vertices": 0,
+          "triangles": 0,
+          "driver": 0,
+          "uniforms": 131,
+          "fragment_uniforms": 131,
+          "tex": 0,
+          "sam": 0,
+          "cull_mode": 0,
+          "winding": 0,
+          "vertex_program": 0
+        },
+        "changed_uniform_words": {
+          "24.0": 131,
+          "24.1": 131,
+          "24.2": 131,
+          "25.1": 131,
+          "25.2": 131,
+          "26.1": 131,
+          "26.2": 131
+        },
+        "changed_vertex_outputs": {
+          "clip_position": 0,
+          "texture_coordinates_and_fog": 0,
+          "primary_color": 28239,
+          "secondary_color": 22817
+        },
+        "vertex_programs_match": true
+      },
+      {
+        "sequences": [
+          6810,
+          6811
+        ],
+        "changed_draw_inputs": {
+          "vertices": 0,
+          "triangles": 0,
+          "driver": 0,
+          "uniforms": 131,
+          "fragment_uniforms": 131,
+          "tex": 0,
+          "sam": 0,
+          "cull_mode": 0,
+          "winding": 0,
+          "vertex_program": 0
+        },
+        "changed_uniform_words": {
+          "24.0": 131,
+          "24.1": 131,
+          "24.2": 131,
+          "25.0": 131,
+          "26.0": 131
+        },
+        "changed_vertex_outputs": {
+          "clip_position": 0,
+          "texture_coordinates_and_fog": 0,
+          "primary_color": 28137,
+          "secondary_color": 22739
+        },
+        "vertex_programs_match": true
+      },
+      {
+        "sequences": [
+          6811,
+          6812
+        ],
+        "changed_draw_inputs": {
+          "vertices": 0,
+          "triangles": 0,
+          "driver": 0,
+          "uniforms": 131,
+          "fragment_uniforms": 131,
+          "tex": 0,
+          "sam": 0,
+          "cull_mode": 0,
+          "winding": 0,
+          "vertex_program": 0
+        },
+        "changed_uniform_words": {
+          "24.0": 131,
+          "24.1": 131,
+          "24.2": 131,
+          "25.0": 131
+        },
+        "changed_vertex_outputs": {
+          "clip_position": 0,
+          "texture_coordinates_and_fog": 0,
+          "primary_color": 28070,
+          "secondary_color": 23048
+        },
+        "vertex_programs_match": true
+      }
+    ]
+  },
+  "retained_depth": {
+    "sample_validation": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "retained_depth_allocated_bytes": 303300608,
+    "invalid_seed_pixel_diff": 14717390,
+    "setup_gpu_spans_ms": [
+      15.320792,
+      23.1335
+    ],
+    "paired_stage_envelopes_ms": [
+      {
+        "vertex": {
+          "median_ms": [
+            0.09464600000000001,
+            0.12002099999999999
+          ],
+          "p99_ms": [
+            1.283916,
+            0.728167
+          ],
+          "median_paired_delta_ms": 0.038124999999999985,
+          "median_control_repeat_ms": 0.027520999999999997,
+          "faster_pairs": 21
+        },
+        "fragment": {
+          "median_ms": [
+            2.3671875,
+            2.766521
+          ],
+          "p99_ms": [
+            9.597583,
+            9.778416
+          ],
+          "median_paired_delta_ms": 0.5943229999999999,
+          "median_control_repeat_ms": 1.059021,
+          "faster_pairs": 21
+        }
+      },
+      {
+        "vertex": {
+          "median_ms": [
+            0.130354,
+            0.1231045
+          ],
+          "p99_ms": [
+            2.659125,
+            2.361375
+          ],
+          "median_paired_delta_ms": -0.014343749999999988,
+          "median_control_repeat_ms": 0.0334785,
+          "faster_pairs": 25
+        },
+        "fragment": {
+          "median_ms": [
+            2.3670204999999997,
+            2.7570415
+          ],
+          "p99_ms": [
+            9.234625,
+            9.637875
+          ],
+          "median_paired_delta_ms": 0.9444477500000004,
+          "median_control_repeat_ms": 0.3762915,
+          "faster_pairs": 19
+        }
+      }
+    ]
+  },
+  "pruned_indices": {
+    "original_triangles": 49856,
+    "original_draws": 131,
+    "seed_owner_depth_sample_diff": 0,
+    "triangle_pruning_validation": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 36,
+        "resolved_max_channel_delta": 28,
+        "sample_diff": [
+          41,
+          42,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 18167
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 36,
+        "resolved_max_channel_delta": 28,
+        "sample_diff": [
+          41,
+          42,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 18167
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 36,
+        "resolved_max_channel_delta": 28,
+        "sample_diff": [
+          41,
+          42,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 18167
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 36,
+        "resolved_max_channel_delta": 28,
+        "sample_diff": [
+          41,
+          42,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 18167
+      }
+    ],
+    "whole_draw_pruning_validation": [
+      {
+        "sequence": 6809,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "resolved_max_channel_delta": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 36544
+      },
+      {
+        "sequence": 6810,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "resolved_max_channel_delta": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 36544
+      },
+      {
+        "sequence": 6811,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "resolved_max_channel_delta": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 36544
+      },
+      {
+        "sequence": 6812,
+        "archive_export_mismatch": 0,
+        "resolved_pixel_diff": 0,
+        "resolved_max_channel_delta": 0,
+        "sample_diff": [
+          0,
+          0,
+          0
+        ],
+        "visible_draws": 95,
+        "visible_triangles": 18167,
+        "submitted_triangles": 36544
+      }
+    ],
+    "owner_setup_render_spans_ms": [
+      1.301167,
+      3.643208
+    ],
+    "whole_draw_pruning_stage_envelopes_ms": [
+      {
+        "vertex": {
+          "median_ms": [
+            0.1235,
+            0.100958
+          ],
+          "p99_ms": [
+            0.324791,
+            0.19175
+          ],
+          "median_paired_delta_ms": 0.009885250000000012,
+          "median_control_repeat_ms": 0.057478999999999995,
+          "faster_pairs": 23
+        },
+        "fragment": {
+          "median_ms": [
+            2.3689165,
+            2.367229
+          ],
+          "p99_ms": [
+            9.469834,
+            9.462417
+          ],
+          "median_paired_delta_ms": -1.9493854999999995,
+          "median_control_repeat_ms": 3.5456665000000003,
+          "faster_pairs": 29
+        }
+      },
+      {
+        "vertex": {
+          "median_ms": [
+            0.1251045,
+            0.1124165
+          ],
+          "p99_ms": [
+            3.071875,
+            3.242166
+          ],
+          "median_paired_delta_ms": 0.02097874999999999,
+          "median_control_repeat_ms": 0.0600005,
+          "faster_pairs": 22
+        },
+        "fragment": {
+          "median_ms": [
+            2.368,
+            2.3666460000000002
+          ],
+          "p99_ms": [
+            9.321334,
+            9.484
+          ],
+          "median_paired_delta_ms": -0.4006354999999999,
+          "median_control_repeat_ms": 1.1093539999999995,
+          "faster_pairs": 26
+        }
+      }
+    ],
+    "whole_draw_pruning_hardware": {
+      "batches": 48,
+      "joined_active_encoders": 192,
+      "packets_without_windowserver_overlap": 9,
+      "fragment_ms_without_windowserver_overlap": {
+        "median": [
+          2.3641455000000002,
+          2.3618955
+        ],
+        "p99": [
+          2.369125,
+          3.14225
+        ],
+        "paired_delta_median": 0.0006664999999999033,
+        "control_repeat_median": 0.0033759999999998236,
+        "faster_pairs": 4
+      },
+      "vertex_ms": {
+        "median": [
+          0.1360205,
+          0.0999585
+        ],
+        "p99": [
+          0.475833,
+          0.373
+        ],
+        "paired_delta_median": -0.0406145,
+        "control_repeat_median": 0.056395999999999995,
+        "faster_pairs": 25
+      },
+      "fragment_ms": {
+        "median": [
+          2.367479,
+          2.3676880000000002
+        ],
+        "p99": [
+          17.498624,
+          10.727042
+        ],
+        "paired_delta_median": 0.6729789999999998,
+        "control_repeat_median": 0.008624500000000035,
+        "faster_pairs": 19
+      },
+      "union_ms": {
+        "median": [
+          2.514313,
+          2.482438
+        ],
+        "p99": [
+          17.765541,
+          11.099167
+        ],
+        "paired_delta_median": 0.6003229999999999,
+        "control_repeat_median": 0.06354200000000021,
+        "faster_pairs": 19
+      },
+      "windowserver_ms": {
+        "median": [
+          1.798292,
+          4.483145
+        ],
+        "p99": [
+          23.187546,
+          23.187546
+        ],
+        "paired_delta_median": 0.0,
+        "control_repeat_median": 0.0,
+        "faster_pairs": 10
+      }
+    }
+  }
+}

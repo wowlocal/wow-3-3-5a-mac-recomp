@@ -4249,3 +4249,26 @@ xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -frame
 MTL_DEBUG_LAYER=1 TILE_TEST TILE_AUDIT_MSL > TILE_TEST_JSON
 python3 benchmarks/analyze-native-5k-scene-tiles.py --focused TILE_TEST_JSON --gpu-test-log GPU_TEST_LOG FIRST_CASE SECOND_CASE
 ```
+
+### Reuse visibility for the original 131-draw terrain prefix
+
+Start with the four native 5K terrain inputs from outputs **6809–6812**. The original raid ran with 24 casters, all 26 cast timing rows, maximum supported graphics, 4× MSAA and VSync off. The color replay uses the same terrain shaders, texture mips, vertex inputs, culling and winding. Across the four inputs, native vertex replay found identical clip-space positions and changed lighting colors. The ARB audit selected the contiguous opaque prefix with depth writes enabled and alpha testing disabled. The measured replay ends at that prefix.
+
+In `--reuse-depth` mode, render the first input once to seed a native 4× depth/stencil attachment. Load that attachment read-only while rerendering each current frame's colors with the original `LessEqual` test. The reference clears and writes its own depth/stencil. Both arms store the attachment at the pass boundary. The cached allocation was **303,300,608 bytes**. Across all four inputs, resolved color matched the original, along with color, depth and stencil at all **58,982,400** sample positions per output. A deliberate invalid seed changed **14,717,390** resolved pixels. A live scene with later depth writers would also need a writable working attachment. [Metal render pass load and store actions](https://developer.apple.com/documentation/metal/setting-load-and-store-actions/)
+
+In two independent series of **48** interleaved four-pass Metal packets, loading the seed increased the median paired fragment time by **0.59** and **0.94 ms**. The median control spread was **1.06** and **0.38 ms**. The unpaired fragment medians moved from about **2.37** to **2.76 ms** in both series. Keep the immediate depth clear and write path.
+
+The pruning modes write the primitive ID into a native 4× integer attachment while using the original positions and depth test. A compute pass collects the IDs that own any final sample. The owner pass reproduced the original depth bits at every sample. Reusing the same mask across the four sets retained **18,167** of **49,856** triangles. Removing the other triangles changed **36** resolved pixels and **42** depth samples per frame. The timing gate rejected that list. Retaining the complete index stream for every draw with at least one owner removed **36** of **131** draws and **13,312** triangles. This preserved every color, depth and stencil sample in all four replays.
+
+The whole-draw variant used two independent, warmed 48-packet comparisons with the original shaders and clear/store actions. Fragment medians were approximately **2.37 ms** for both arms. The median paired shifts of **−1.95** and **−0.40 ms** were smaller than their respective control spreads of **3.55** and **1.11 ms**.
+
+A separate Metal System Trace joined all **192** labeled encoder passes to hardware activity. In the **nine** packets without observed WindowServer overlap, the paired median fragment change was **+0.0007 ms** with **0.0034 ms** control spread. The unchanged fragment cost after dropping 36 calls keeps the original terrain path as the live reference. These timings cover terrain replay. Full-raid throughput and completion p99 come from the live capture. [Native sample checks, paired GPU timing and active-stage evidence](results/raid-native-5k-visibility-reuse.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-native-terrain-cache.mm -o TERRAIN_PROBE
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --reuse-depth > RETAINED_DEPTH_JSON
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --prune-visibility > TRIANGLE_COMPARISON_JSON
+TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --prune-draws > DRAW_TIMING_JSON
+python3 benchmarks/analyze-native-5k-visibility-reuse.py --depth DEPTH_VALIDATION DEPTH_TIMED_1 DEPTH_TIMED_2 \
+  --pruning TRIANGLE_COMPARISON DRAW_VALIDATION DRAW_TIMED_1 DRAW_TIMED_2 --trace DRAW_TRACE
+```

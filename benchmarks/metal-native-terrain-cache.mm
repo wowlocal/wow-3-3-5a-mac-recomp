@@ -98,9 +98,10 @@ static id<MTLTexture> loadMaterial(id<MTLDevice> device, id<MTLCommandQueue> que
 struct Draw {
     std::array<id<MTLRenderPipelineState>, 3> pipelines;
     id<MTLBuffer> vertices, indices, vertexUniforms, fragmentUniforms, driver, fixed;
+    id<MTLBuffer> visibleIndices;
     std::array<id<MTLTexture>, 5> textures{};
     std::array<id<MTLSamplerState>, 5> samplers{};
-    NSUInteger count, textured;
+    NSUInteger count, textured, visibleCount = 0;
     uint32_t primitiveBase;
     uint32_t program;
 };
@@ -142,7 +143,100 @@ kernel void diff_colors(texture2d_ms<float> before [[texture(0)]], texture2d_ms<
         count += any(before.read(pixel, sample) != after.read(pixel, sample));
     different[pixel.y * before.get_width() + pixel.x] = uchar2(count, 0);
 }
+kernel void diff_visibility(texture2d_ms<float> before [[texture(0)]], texture2d_ms<float> after [[texture(1)]],
+                           depth2d_ms<float> beforeZ [[texture(2)]], depth2d_ms<float> afterZ [[texture(3)]],
+                           texture2d_ms<uint> beforeS [[texture(4)]], texture2d_ms<uint> afterS [[texture(5)]],
+                           device uchar* different [[buffer(0)]], uint2 pixel [[thread_position_in_grid]]) {
+    if (pixel.x >= before.get_width() || pixel.y >= before.get_height()) return;
+    uint color = 0, depth = 0, stencil = 0;
+    for (uint sample = 0; sample < 4; ++sample) {
+        color += any(before.read(pixel,sample) != after.read(pixel,sample));
+        depth += as_type<uint>(beforeZ.read(pixel,sample)) != as_type<uint>(afterZ.read(pixel,sample));
+        stencil += beforeS.read(pixel,sample).r != afterS.read(pixel,sample).r;
+    }
+    const uint offset = 3 * (pixel.y * before.get_width() + pixel.x);
+    different[offset] = uchar(color);
+    different[offset + 1] = uchar(depth);
+    different[offset + 2] = uchar(stencil);
+}
+
+fragment uint visible_owner(uint primitive [[primitive_id]], constant uint& base [[buffer(0)]]) {
+    return base + primitive + 1;
+}
+
+kernel void collect_owners(texture2d_ms<uint> owners [[texture(0)]], device atomic_uint* flags [[buffer(0)]],
+                           constant uint& primitives [[buffer(1)]], uint2 pixel [[thread_position_in_grid]]) {
+    for (uint sample = 0; sample < 4; ++sample) {
+        uint owner = owners.read(pixel, sample).r;
+        if (!owner) continue;
+        if (owner > primitives) {
+            atomic_store_explicit(flags + (primitives + 31) / 32, 1, memory_order_relaxed);
+            continue;
+        }
+        uint index = owner - 1;
+        uint bit = 1u << (index % 32);
+        if ((atomic_load_explicit(flags + index / 32, memory_order_relaxed) & bit) == 0)
+            atomic_fetch_or_explicit(flags + index / 32, bit, memory_order_relaxed);
+    }
+}
 )MSL";
+
+static id<MTLBuffer> collectOwners(id<MTLDevice> device, id<MTLCommandQueue> queue,
+                                   id<MTLTexture> owners, uint32_t triangles) {
+    auto function = compile(device, [NSString stringWithUTF8String:debugExport], @"collect_owners");
+    NSError* error = nil;
+    auto pipeline = [device newComputePipelineStateWithFunction:function error:&error];
+    const auto words = (triangles + 31) / 32;
+    auto flags = [device newBufferWithLength:(words + 1) * sizeof(uint32_t) options:MTLResourceStorageModeShared];
+    if (!pipeline || !flags) fail("Unable to build the terrain visibility readback", error);
+    std::memset(flags.contents, 0, flags.length);
+    auto commands = [queue commandBuffer];
+    auto encoder = [commands computeCommandEncoder];
+    [encoder setComputePipelineState:pipeline];
+    [encoder setTexture:owners atIndex:0];
+    [encoder setBuffer:flags offset:0 atIndex:0];
+    [encoder setBytes:&triangles length:sizeof(triangles) atIndex:1];
+    [encoder dispatchThreads:MTLSizeMake(Width, Height, 1) threadsPerThreadgroup:MTLSizeMake(16, 8, 1)];
+    [encoder endEncoding];
+    [commands commit];
+    [commands waitUntilCompleted];
+    if (commands.status != MTLCommandBufferStatusCompleted || static_cast<const uint32_t*>(flags.contents)[words])
+        fail("The per-sample terrain owner lay outside the original index stream", commands.error);
+    return flags;
+}
+
+struct VisibilityCounts {
+    NSUInteger draws = 0;
+    NSUInteger owners = 0;
+    NSUInteger submitted = 0;
+};
+
+static VisibilityCounts retainVisibleTriangles(id<MTLDevice> device, std::vector<Draw>& draws,
+                                                id<MTLBuffer> ownership, bool wholeDraws) {
+    const auto* flags = static_cast<const uint32_t*>(ownership.contents);
+    VisibilityCounts counts;
+    for (auto& draw : draws) {
+        const auto* full = static_cast<const uint32_t*>(draw.indices.contents);
+        std::vector<uint32_t> filtered;
+        for (NSUInteger triangle = 0; triangle < draw.count / 3; ++triangle) {
+            const auto index = draw.primitiveBase + triangle;
+            if ((index / 32 + 1) * sizeof(uint32_t) >= ownership.length)
+                fail("A terrain draw exceeded the cached primitive range");
+            if (flags[index / 32] & (1u << (index % 32)))
+                filtered.insert(filtered.end(), full + triangle * 3, full + (triangle + 1) * 3);
+        }
+        if (filtered.empty()) continue;
+        draw.visibleCount = wholeDraws ? draw.count : filtered.size();
+        draw.visibleIndices = draw.visibleCount == draw.count ? draw.indices :
+            [device newBufferWithBytes:filtered.data() length:filtered.size() * sizeof(uint32_t)
+                               options:MTLResourceStorageModeShared];
+        if (!draw.visibleIndices) fail("Unable to upload the retained terrain triangles");
+        ++counts.draws;
+        counts.owners += filtered.size() / 3;
+        counts.submitted += draw.visibleCount / 3;
+    }
+    return counts;
+}
 
 static std::vector<uint8_t> readColor(id<MTLTexture> color) {
     std::vector<uint8_t> bytes(ImageBytes);
@@ -172,15 +266,22 @@ static Difference compare(const std::vector<uint8_t>& rendered, NSData* referenc
 
 int main(int argc, char** argv) {
     @autoreleasepool {
-        bool checkOnly = false, depthLifetime = false, producerCost = false;
+        bool checkOnly = false, depthLifetime = false, producerCost = false, reuseDepth = false;
+        bool pruneTriangles = false, pruneDraws = false;
         for (int i = 3; i < argc; ++i) {
             if (std::strcmp(argv[i], "--check-only") == 0) checkOnly = true;
             else if (std::strcmp(argv[i], "--depth-lifetime") == 0) depthLifetime = true;
             else if (std::strcmp(argv[i], "--producer-cost") == 0) producerCost = true;
+            else if (std::strcmp(argv[i], "--reuse-depth") == 0) reuseDepth = true;
+            else if (std::strcmp(argv[i], "--prune-visibility") == 0) pruneTriangles = true;
+            else if (std::strcmp(argv[i], "--prune-draws") == 0) pruneDraws = true;
             else fail("Unrecognized native terrain probe argument");
         }
-        if (argc < 3 || (producerCost && (checkOnly || depthLifetime)))
-            fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime | --producer-cost]");
+        const unsigned modes = depthLifetime + producerCost + reuseDepth + pruneTriangles + pruneDraws;
+        if (argc < 3 || modes > 1 || (producerCost && checkOnly))
+            fail("usage: metal-native-terrain-cache MANIFEST OUTPUT [--check-only] [--depth-lifetime | --reuse-depth | --prune-visibility | --prune-draws | --producer-cost]");
+        const bool materialCache = modes == 0;
+        const bool pruneVisibility = pruneTriangles || pruneDraws;
         NSError* error = nil;
         NSDictionary* manifest = [NSJSONSerialization JSONObjectWithData:readFile([NSString stringWithUTF8String:argv[1]])
                                                                  options:0 error:&error];
@@ -220,20 +321,33 @@ int main(int argc, char** argv) {
         depthDesc.depthCompareFunction = MTLCompareFunctionLessEqual;
         depthDesc.depthWriteEnabled = YES;
         auto depthState = [device newDepthStencilStateWithDescriptor:depthDesc];
+        id<MTLDepthStencilState> readOnlyDepth = nil;
+        if (reuseDepth) {
+            depthDesc.depthWriteEnabled = NO;
+            readOnlyDepth = [device newDepthStencilStateWithDescriptor:depthDesc];
+            if (!readOnlyDepth) fail("Unable to configure read-only Metal depth");
+        }
         auto multisample = target(device, MTLPixelFormatRGBA8Unorm, Samples, MTLStorageModePrivate,
                                   MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
         auto resolved = target(device, MTLPixelFormatRGBA8Unorm, 1, MTLStorageModeShared, MTLTextureUsageRenderTarget);
-        auto depth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModePrivate,
-                            MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        auto baselineDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModePrivate,
-                                    MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+        MTLTextureUsage depthUsage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+        if (reuseDepth || pruneVisibility) depthUsage |= MTLTextureUsagePixelFormatView;
+        auto depth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModePrivate, depthUsage);
+        auto baselineDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModePrivate, depthUsage);
         auto baselineSamples = target(device, MTLPixelFormatRGBA8Unorm, Samples, MTLStorageModePrivate,
                                       MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        id<MTLTexture> transientDepth = nil, cacheBlend = nil, cacheKeys = nil, cacheDepth = nil;
+        id<MTLTexture> transientDepth = nil, cacheBlend = nil, cacheKeys = nil, cacheDepth = nil, ownerTexture = nil;
+        id<MTLFunction> ownerFragment = nil;
         if (depthLifetime) {
             transientDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModeMemoryless,
                                     MTLTextureUsageRenderTarget);
-        } else {
+        } else if (reuseDepth) {
+            cacheDepth = target(device, MTLPixelFormatDepth32Float_Stencil8, Samples, MTLStorageModePrivate, depthUsage);
+        } else if (pruneVisibility) {
+            ownerTexture = target(device, MTLPixelFormatR32Uint, Samples, MTLStorageModePrivate,
+                                  MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+            ownerFragment = compile(device, [NSString stringWithUTF8String:debugExport], @"visible_owner");
+        } else if (materialCache) {
             cacheBlend = target(device, MTLPixelFormatRGBA32Float, 1, MTLStorageModePrivate,
                                 MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
             cacheKeys = target(device, MTLPixelFormatRG32Uint, 1, MTLStorageModePrivate,
@@ -245,9 +359,12 @@ int main(int argc, char** argv) {
                                 uint32_t policy, bool captureSamples, id<MTLCounterSampleBuffer> counterBuffer = nil,
                                 NSUInteger counterOffset = 0, NSString* label = nil) {
             auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
-            const bool build = !depthLifetime && mode == 1;
-            const bool read = !depthLifetime && mode == 2;
-            pass.colorAttachments[0].texture = build ? cacheBlend :
+            const bool build = materialCache && mode == 1;
+            const bool read = materialCache && mode == 2;
+            const bool loadPriorDepth = reuseDepth && mode == 2;
+            const bool invalidSeed = reuseDepth && mode == 1 && policy == 1;
+            const bool writeOwners = pruneVisibility && mode == 1, retained = pruneVisibility && mode == 2;
+            pass.colorAttachments[0].texture = writeOwners ? ownerTexture : build ? cacheBlend :
                                                  mode == 0 && captureSamples ? baselineSamples : multisample;
             pass.colorAttachments[0].loadAction = MTLLoadActionClear;
             pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
@@ -257,6 +374,8 @@ int main(int argc, char** argv) {
                 pass.colorAttachments[1].loadAction = MTLLoadActionClear;
                 pass.colorAttachments[1].clearColor = MTLClearColorMake(0, 0, 0, 0);
                 pass.colorAttachments[1].storeAction = MTLStoreActionStore;
+            } else if (writeOwners) {
+                pass.colorAttachments[0].storeAction = MTLStoreActionStore;
             } else {
                 pass.colorAttachments[0].resolveTexture = resolved;
                 pass.colorAttachments[0].storeAction = captureSamples ? MTLStoreActionStoreAndMultisampleResolve :
@@ -265,16 +384,17 @@ int main(int argc, char** argv) {
             auto boundDepth = depth;
             if (depthLifetime) {
                 if (mode == 2) boundDepth = transientDepth;
-            } else if (build) {
+            } else if (build || (reuseDepth && mode != 0)) {
                 boundDepth = cacheDepth;
             } else if (mode == 0 && captureSamples) {
                 boundDepth = baselineDepth;
             }
             pass.depthAttachment.texture = pass.stencilAttachment.texture = boundDepth;
-            pass.depthAttachment.loadAction = pass.stencilAttachment.loadAction = MTLLoadActionClear;
-            const bool storeDepth = depthLifetime ? mode == 0 : captureSamples;
+            pass.depthAttachment.loadAction = pass.stencilAttachment.loadAction = loadPriorDepth ? MTLLoadActionLoad : MTLLoadActionClear;
+            const bool storeDepth = reuseDepth || pruneVisibility || (depthLifetime ? mode == 0 : captureSamples);
             pass.depthAttachment.storeAction = storeDepth ? MTLStoreActionStore : MTLStoreActionDontCare;
-            pass.stencilAttachment.storeAction = depthLifetime && mode == 0 ? MTLStoreActionStore : MTLStoreActionDontCare;
+            pass.stencilAttachment.storeAction = reuseDepth || pruneVisibility || (depthLifetime && mode == 0)
+                                                  ? MTLStoreActionStore : MTLStoreActionDontCare;
             if (counterBuffer) {
                 auto counter = pass.sampleBufferAttachments[0];
                 counter.sampleBuffer = counterBuffer;
@@ -283,10 +403,14 @@ int main(int argc, char** argv) {
                 counter.startOfFragmentSampleIndex = counterOffset + 2;
                 counter.endOfFragmentSampleIndex = counterOffset + 3;
             }
-            pass.depthAttachment.clearDepth = 1.0;
+            pass.depthAttachment.clearDepth = invalidSeed ? 0.0 : 1.0;
             auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
             if (label) encoder.label = label;
-            [encoder setDepthStencilState:depthState];
+            if (invalidSeed) {
+                [encoder endEncoding];
+                return;
+            }
+            [encoder setDepthStencilState:loadPriorDepth ? readOnlyDepth : depthState];
             [encoder setFrontFacingWinding:MTLWindingClockwise];
             [encoder setCullMode:MTLCullModeBack];
             if (read) {
@@ -294,13 +418,21 @@ int main(int argc, char** argv) {
                 [encoder setFragmentTexture:cacheKeys atIndex:6];
             }
             for (const auto& draw : draws) {
-                [encoder setRenderPipelineState:draw.pipelines[depthLifetime ? 0 : mode]];
+                const NSUInteger count = retained ? draw.visibleCount : draw.count;
+                if (!count) continue;
+                [encoder setRenderPipelineState:draw.pipelines[materialCache || writeOwners ? mode : 0]];
                 [encoder setVertexBuffer:draw.vertexUniforms offset:0 atIndex:0];
                 [encoder setVertexBuffer:draw.driver offset:0 atIndex:1];
                 [encoder setVertexBuffer:draw.vertices offset:0 atIndex:20];
+                if (writeOwners) {
+                    [encoder setFragmentBytes:&draw.primitiveBase length:sizeof(draw.primitiveBase) atIndex:0];
+                    [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count indexType:MTLIndexTypeUInt32
+                                         indexBuffer:draw.indices indexBufferOffset:0];
+                    continue;
+                }
                 [encoder setFragmentBuffer:draw.fragmentUniforms offset:0 atIndex:0];
                 [encoder setFragmentBuffer:draw.fixed offset:0 atIndex:2];
-                if (!depthLifetime && mode) {
+                if (materialCache && mode) {
                     const std::array<uint32_t, 2> options{draw.primitiveBase, policy};
                     [encoder setFragmentBytes:options.data() length:sizeof(options) atIndex:3];
                 }
@@ -308,8 +440,8 @@ int main(int argc, char** argv) {
                     [encoder setFragmentTexture:draw.textures[i] atIndex:i];
                     [encoder setFragmentSamplerState:draw.samplers[i] atIndex:i];
                 }
-                [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:draw.count indexType:MTLIndexTypeUInt32
-                                     indexBuffer:draw.indices indexBufferOffset:0];
+                [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count indexType:MTLIndexTypeUInt32
+                                     indexBuffer:retained ? draw.visibleIndices : draw.indices indexBufferOffset:0];
             }
             [encoder endEncoding];
         };
@@ -326,11 +458,19 @@ int main(int argc, char** argv) {
         auto exportPipeline = [device newComputePipelineStateWithFunction:exportFunction error:&error];
         auto exportBuffer = [device newBufferWithLength:ImageBytes options:MTLResourceStorageModeShared];
         if (!exportPipeline || !exportBuffer) fail("Unable to compare the original debugger sample view", error);
-        auto compareFunction = compile(device, [NSString stringWithUTF8String:debugExport],
-                                       depthLifetime ? @"diff_colors" : @"diff_samples");
+        const bool fullSampleComparison = reuseDepth || pruneVisibility;
+        NSString* compareEntry = fullSampleComparison ? @"diff_visibility" : depthLifetime ? @"diff_colors" : @"diff_samples";
+        auto compareFunction = compile(device, [NSString stringWithUTF8String:debugExport], compareEntry);
         auto comparePipeline = [device newComputePipelineStateWithFunction:compareFunction error:&error];
-        auto mismatchBuffer = [device newBufferWithLength:Width * Height * 2 options:MTLResourceStorageModeShared];
+        const unsigned sampleChannels = fullSampleComparison ? 3 : 2;
+        auto mismatchBuffer = [device newBufferWithLength:Width * Height * sampleChannels options:MTLResourceStorageModeShared];
         if (!comparePipeline || !mismatchBuffer) fail("Unable to compare native multisample color and depth", error);
+        id<MTLTexture> stencilBefore = nil, stencilAfter = nil;
+        if (fullSampleComparison) {
+            stencilBefore = [baselineDepth newTextureViewWithPixelFormat:MTLPixelFormatX32_Stencil8];
+            stencilAfter = [reuseDepth ? cacheDepth : depth newTextureViewWithPixelFormat:MTLPixelFormatX32_Stencil8];
+            if (!stencilBefore || !stencilAfter) fail("Unable to read native multisample stencil");
+        }
         const auto mismatchedSamples = [&] {
             auto commands = [queue commandBuffer];
             auto encoder = [commands computeCommandEncoder];
@@ -339,7 +479,11 @@ int main(int argc, char** argv) {
             [encoder setTexture:multisample atIndex:1];
             if (!depthLifetime) {
                 [encoder setTexture:baselineDepth atIndex:2];
-                [encoder setTexture:depth atIndex:3];
+                [encoder setTexture:reuseDepth ? cacheDepth : depth atIndex:3];
+            }
+            if (fullSampleComparison) {
+                [encoder setTexture:stencilBefore atIndex:4];
+                [encoder setTexture:stencilAfter atIndex:5];
             }
             [encoder setBuffer:mismatchBuffer offset:0 atIndex:0];
             [encoder dispatchThreads:MTLSizeMake(Width,Height,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];
@@ -348,22 +492,27 @@ int main(int argc, char** argv) {
             [commands waitUntilCompleted];
             if (commands.status != MTLCommandBufferStatusCompleted)
                 fail("Unable to read per-sample pixel and depth matches", commands.error);
-            std::array<uint64_t, 2> different{};
+            std::array<uint64_t, 3> different{};
             const auto* values = static_cast<const uint8_t*>(mismatchBuffer.contents);
             for (size_t i = 0; i < Width*Height; ++i) {
-                different[0] += values[2*i];
-                different[1] += values[2*i+1];
+                for (unsigned channel = 0; channel < sampleChannels; ++channel)
+                    different[channel] += values[sampleChannels*i+channel];
             }
             return different;
         };
         std::printf("{\"viewport\":[%lu,%lu],\"msaa\":%lu,\"frames\":[",Width,Height,Samples);
         unsigned counter = 0;
-        uint64_t mismatch = 0, forcedFallbackMismatch = 0;
+        uint64_t mismatch = 0, forcedFallbackMismatch = 0, invalidDepthPixels = 0;
         size_t hitPixels = 0, poisonedPixels = 0;
         double buildMs = 0;
+        id<MTLBuffer> ownership = nil;
+        uint32_t terrainTriangles = 0;
+        bool visibilityMatches = true;
+        uint64_t ownershipDepthDiff = 0;
         std::vector<std::vector<Draw>> scenes;
         for (NSDictionary* frame in manifest[@"frames"]) {
             std::vector<Draw> draws;
+            uint32_t nextPrimitive = 0;
             for (NSDictionary* row in frame[@"draws"]) {
                 NSString* vertex = row[@"vertex_source"];
                 NSString* program = [row[@"program"] stringValue];
@@ -371,21 +520,24 @@ int main(int argc, char** argv) {
                 draw.program = [row[@"program"] unsignedIntValue];
                 if (!vertexCode[vertex]) vertexCode[vertex] = compile(device, readSource(vertex), @"main0");
                 NSArray<NSString*>* stages = @[@"fragment_sources", @"writer_sources", @"reader_sources"];
-                const unsigned programsNeeded = depthLifetime || producerCost ? 1 : 3;
+                const unsigned programsNeeded = materialCache ? 3 : pruneVisibility ? 2 : 1;
                 for (unsigned mode = 0; mode < programsNeeded; ++mode) {
                     NSString* key = [NSString stringWithFormat:@"%@-%@-%u", vertex.lastPathComponent, program, mode];
                     auto pipeline = pipelines[key];
                     if (!pipeline) {
+                        const bool writeOwners = pruneVisibility && mode == 1;
                         NSString* fragmentKey = [NSString stringWithFormat:@"%@-%u", program, mode];
-                        if (!fragmentCode[fragmentKey])
+                        if (!writeOwners && !fragmentCode[fragmentKey])
                             fragmentCode[fragmentKey] = compile(device, readSource(manifest[stages[mode]][program]), @"main0");
                         auto descriptor = [MTLRenderPipelineDescriptor new];
                         descriptor.vertexFunction = vertexCode[vertex];
-                        descriptor.fragmentFunction = fragmentCode[fragmentKey];
+                        descriptor.fragmentFunction = writeOwners ? ownerFragment : fragmentCode[fragmentKey];
                         descriptor.vertexDescriptor = attributes;
-                        descriptor.rasterSampleCount = mode == 1 ? 1 : Samples;
-                        descriptor.colorAttachments[0].pixelFormat = mode == 1 ? MTLPixelFormatRGBA32Float : MTLPixelFormatRGBA8Unorm;
-                        if (mode == 1) descriptor.colorAttachments[1].pixelFormat = MTLPixelFormatRG32Uint;
+                        const bool cacheWriter = materialCache && mode == 1;
+                        descriptor.rasterSampleCount = cacheWriter ? 1 : Samples;
+                        descriptor.colorAttachments[0].pixelFormat = writeOwners ? MTLPixelFormatR32Uint :
+                                                                    cacheWriter ? MTLPixelFormatRGBA32Float : MTLPixelFormatRGBA8Unorm;
+                        if (cacheWriter) descriptor.colorAttachments[1].pixelFormat = MTLPixelFormatRG32Uint;
                         descriptor.depthAttachmentPixelFormat = descriptor.stencilAttachmentPixelFormat = MTLPixelFormatDepth32Float_Stencil8;
                         pipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
                         if (!pipeline) fail("Unable to build the original or cached terrain render pipeline", error);
@@ -405,6 +557,10 @@ int main(int argc, char** argv) {
                 if (draw.count % 3 || draw.count * 4 != draw.indices.length || draw.vertices.length % 24 ||
                     draw.textured < 3 || draw.textured > 5 || draw.driver.length != 16 || draw.fixed.length != 6384)
                     fail("The original terrain draw has a different input layout");
+                if (pruneVisibility) {
+                    if (draw.primitiveBase != nextPrimitive) fail("The terrain primitive IDs are not contiguous");
+                    nextPrimitive += static_cast<uint32_t>(draw.count / 3);
+                }
                 for (NSUInteger i = 0; i < draw.textured; ++i) {
                     const auto name = [row[@"slots"][i] stringValue];
                     draw.textures[i] = textures[name];
@@ -416,7 +572,7 @@ int main(int argc, char** argv) {
                 draws.push_back(draw);
             }
             if (draws.size() != 131) fail("The original terrain prefix is incomplete");
-            if (!counter && !depthLifetime && !producerCost) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
+            if (!counter && materialCache) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
             renderOne(draws, 0, 0, true);
             const auto colors = readColor(resolved);
             const auto originalImage = readFile(frame[@"resolved_reference"]);
@@ -447,6 +603,50 @@ int main(int argc, char** argv) {
                 if (comparison.pixels) fail("The measured original terrain did not match the archived samples");
                 std::printf("%s{\"sequence\":%lu,\"archive_export_mismatch\":%zu}",
                             counter++ ? "," : "", sequence, comparison.pixels);
+                scenes.push_back(std::move(draws));
+                continue;
+            }
+            if (pruneVisibility) {
+                if (comparison.pixels) fail("The original terrain did not match the captured sample export");
+                if (!ownership) {
+                    terrainTriangles = nextPrimitive;
+                    buildMs = renderOne(draws, 1, 0, false) * 1000.0;
+                    ownershipDepthDiff = mismatchedSamples()[1];
+                    ownership = collectOwners(device, queue, ownerTexture, terrainTriangles);
+                }
+                if (nextPrimitive != terrainTriangles) fail("The replay changes the original terrain ownership range");
+                const auto keep = retainVisibleTriangles(device, draws, ownership, pruneDraws);
+                if (!keep.draws || !keep.owners) fail("The ownership pass captured no terrain");
+                renderOne(draws, 2, 0, true);
+                const auto pixels = compare(readColor(resolved), captured);
+                const auto samples = mismatchedSamples();
+                visibilityMatches &= !pixels.pixels && !samples[0] && !samples[1] && !samples[2] && !ownershipDepthDiff;
+                std::printf("%s{\"sequence\":%lu,\"archive_export_mismatch\":%zu,\"resolved_pixel_diff\":%zu,"
+                            "\"resolved_max_channel_delta\":%u,\"sample_diff\":[%llu,%llu,%llu],"
+                            "\"visible_draws\":%zu,\"visible_triangles\":%zu,\"submitted_triangles\":%zu}",
+                            counter++ ? "," : "", sequence, comparison.pixels, pixels.pixels, pixels.maxDelta,
+                            samples[0], samples[1], samples[2], keep.draws, keep.owners, keep.submitted);
+                scenes.push_back(std::move(draws));
+                continue;
+            }
+            if (reuseDepth) {
+                if (comparison.pixels) fail("The original terrain did not match the captured sample export");
+                if (!counter) buildMs = renderOne(draws, 1, 0, false) * 1000.0;
+                renderOne(draws, 2, 0, true);
+                const auto pixels = compare(readColor(resolved), captured).pixels;
+                const auto samples = mismatchedSamples();
+                if (pixels || samples[0] || samples[1] || samples[2])
+                    fail("Retained depth did not match the original native color, depth and stencil samples");
+                if (counter + 1 == [manifest[@"frames"] count]) {
+                    renderOne(draws, 1, 1, false);
+                    renderOne(draws, 2, 0, true);
+                    invalidDepthPixels = compare(readColor(resolved), captured).pixels;
+                    if (!invalidDepthPixels) fail("The invalid retained depth did not change the validation image");
+                    renderOne(scenes.front(), 1, 0, false);
+                }
+                std::printf("%s{\"sequence\":%lu,\"archive_export_mismatch\":%zu,\"resolved_pixel_diff\":%zu,"
+                            "\"sample_diff\":[%llu,%llu,%llu]}", counter++ ? "," : "", sequence, comparison.pixels,
+                            pixels, samples[0], samples[1], samples[2]);
                 scenes.push_back(std::move(draws));
                 continue;
             }
@@ -499,6 +699,14 @@ int main(int argc, char** argv) {
         if (depthLifetime) {
             std::printf("],\"private_depth_allocated_bytes\":%lu,\"memoryless_allocated_bytes\":%lu",
                         depth.allocatedSize, transientDepth.allocatedSize);
+        } else if (pruneVisibility) {
+            std::printf("],\"prune_mode\":\"%s\",\"original_triangles\":%u,\"original_draws\":131,\"owner_pass_ms\":%.6f,"
+                        "\"owner_depth_sample_diff\":%llu,\"eligibility_passed\":%s",
+                        pruneDraws ? "draws" : "triangles", terrainTriangles, buildMs,
+                        ownershipDepthDiff, visibilityMatches ? "true" : "false");
+        } else if (reuseDepth) {
+            std::printf("],\"retained_depth_setup_ms\":%.6f,\"retained_depth_allocated_bytes\":%lu,"
+                        "\"invalid_depth_pixel_diff\":%llu", buildMs, cacheDepth.allocatedSize, invalidDepthPixels);
         } else if (producerCost) {
             std::printf("]");
         } else {
@@ -506,7 +714,7 @@ int main(int argc, char** argv) {
                         "\"optimized_mismatches\":%llu,\"forced_fallback_mismatches\":%llu",
                         buildMs, hitPixels, poisonedPixels, mismatch, forcedFallbackMismatch);
         }
-        if (checkOnly) {
+        if (checkOnly || (pruneVisibility && !visibilityMatches)) {
             std::printf("}\n");
             return 0;
         }
@@ -587,7 +795,7 @@ int main(int argc, char** argv) {
                 const auto& frame = scenes[(batch/2)%scenes.size()];
                 auto commands = [queue commandBuffer];
                 for (unsigned i = 0; i < order.size(); ++i) {
-                    NSString* label = tracePath ? [NSString stringWithFormat:@"%@ %u %u %u", depthLifetime ? @"terrain-depth" : @"terrain-cache",
+                    NSString* label = tracePath ? [NSString stringWithFormat:@"%@ %u %u %u", depthLifetime || reuseDepth ? @"terrain-depth" : @"terrain-cache",
                                                                                batch, i, order[i]] : nil;
                     render(commands,frame,order[i],0,false,counters,i*4,label);
                 }
