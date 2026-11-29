@@ -1,0 +1,52 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "7f45ffa10f4e9f506f4880a2a62b6f029fc980c5309240eb7027822885ebcfb6"
+  },
+  "cast_rows": 26,
+  "verified_game_gpu_completions": 2675,
+  "native_terrain_groups": 2,
+  "draws_per_group": 131,
+  "materials_by_format": {
+    "BC2": 9,
+    "RGBA8": 131
+  },
+  "matched_mip_levels": 212,
+  "matched_material_bytes": 3883248,
+  "material_payloads_sha256": "973e415e2d866820304e5b7546a86b07062d424ea26ac39e00342cd67abda445",
+  "archived_fixed_function": {
+    "layout": {
+      "block_bytes": 6384,
+      "fog_offset": 6192,
+      "fog_bytes": 32,
+      "alpha_offset": 6224
+    },
+    "captured_bind_ranges": 12,
+    "opaque_draws_compared_per_pair": 131,
+    "changes": {
+      "sha256": [
+        0,
+        0,
+        0
+      ],
+      "fog_sha256": [
+        0,
+        0,
+        0
+      ],
+      "alpha": [
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

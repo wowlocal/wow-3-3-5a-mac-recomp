@@ -1,0 +1,154 @@
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -7,6 +7,7 @@
+ #include <cstring>
+ #include <mutex>
+ #include <set>
++#include <unistd.h>
+ #include <string>
+ #include <unordered_map>
+ #include <vector>
+@@ -1698,55 +1699,97 @@
+     preparedSamplers_.resize(program.link.samplers.size());
+     for (size_t i = 0; i < program.link.samplers.size(); ++i)
+         samplerBinding(program, i, preparedSamplers_[i].view, preparedSamplers_[i].sampler, &preparedSamplers_[i].texture);
+-    static FILE* auditMaterial = []() -> FILE* {
+-        auto* path = std::getenv("OCERZ_WMGL_EFFECT_MATERIAL_LOG");
+-        return path && *path ? std::fopen(path, "wx") : nullptr;
+-    }();
+-    if (auditMaterial && ctx_.arb.bound[1] && ctx_.arb.bound[1]->serial == 20 && program.link.samplers.size() == 2) {
+-        static std::set<std::pair<GLuint, uint64_t>> emitted;
+-        for (size_t i = 0; i < preparedSamplers_.size(); i++) {
+-            const auto& binding = preparedSamplers_[i];
+-            id<MTLTexture> view = binding.view;
+-            const int slot = program.link.samplers[i].stageTexture[static_cast<int>(Stage::Fragment)];
+-            if (slot != 1 || !binding.texture || !view || view.textureType != MTLTextureType2D ||
+-                view.width > 256 || view.height > 256 || view.swizzle.alpha != MTLTextureSwizzleAlpha)
+-                continue;
+-            const bool bc1 = view.pixelFormat == MTLPixelFormatBC1_RGBA;
+-            if (!bc1 && view.pixelFormat != MTLPixelFormatBC3_RGBA) continue;
+-            const GLuint name = binding.texture->name;
+-            const uint64_t generation = binding.texture->version;
+-            if (!emitted.emplace(name, generation).second) continue;
++    static const char* terrainMaterialRequest = std::getenv("OCERZ_WMGL_TERRAIN_CACHE_REQUEST");
++    static const char* terrainMaterialLog = std::getenv("OCERZ_WMGL_TERRAIN_CACHE_LOG");
++    static FILE* auditMaterial = terrainMaterialLog && *terrainMaterialLog ? std::fopen(terrainMaterialLog, "wx") : nullptr;
++    if (auditMaterial && terrainMaterialRequest) {
++        struct BoundMaterial {
++            RefPtr<Texture> object;
++            id<MTLTexture> view;
++            uint64_t generation;
++        };
++        static std::vector<BoundMaterial> inputs;
++        static bool previousTerrain = false;
++        static unsigned groups = 0, draws = 0;
++        const auto& fragment = ctx_.arb.bound[1];
++        const uint64_t programID = fragment ? fragment->serial : 0;
++        const bool terrain = !ctx_.state.drawFramebuffer && programID >= 38 && programID <= 40 &&
++                             program.link.samplers.size() == programID - 35;
++        if (terrain && !previousTerrain && groups < 2 && ::access(terrainMaterialRequest, F_OK) == 0)
++            draws = 1;
++        else if (terrain && draws)
++            ++draws;
+
+-            struct Level { size_t width, height, row, length, offset; };
+-            std::vector<Level> levels;
+-            const size_t block = bc1 ? 8 : 16;
+-            size_t length = 0;
+-            for (size_t level = 0; level < view.mipmapLevelCount; ++level) {
+-                const size_t width = std::max<size_t>(1, view.width >> level);
+-                const size_t height = std::max<size_t>(1, view.height >> level);
+-                const size_t row = ((width + 3) / 4) * block;
+-                const size_t bytes = row * ((height + 3) / 4);
+-                levels.push_back({width, height, row, bytes, length});
+-                length += bytes;
+-            }
+-            id<MTLBuffer> staging = [Device::get().mtl() newBufferWithLength:length options:MTLResourceStorageModeShared];
+-            if (!staging) continue;
+-            id<MTLBlitCommandEncoder> blit = ctx_.stream().blit();
+-            for (size_t level = 0; level < levels.size(); ++level) {
+-                const auto& mip = levels[level];
+-                [blit copyFromTexture:view sourceSlice:0 sourceLevel:level sourceOrigin:MTLOriginMake(0, 0, 0)
+-                           sourceSize:MTLSizeMake(mip.width, mip.height, 1) toBuffer:staging destinationOffset:mip.offset
+-               destinationBytesPerRow:mip.row destinationBytesPerImage:mip.length];
+-            }
+-            ctx_.stream().finish();
+-            std::fprintf(auditMaterial, "M 20 %d %u %llu %s %zu %zu %zu ",
+-                         slot, name, static_cast<unsigned long long>(generation), bc1 ? "BC1" : "BC3",
+-                         size_t(view.width), size_t(view.height), levels.size());
+-            const auto* bytes = static_cast<const uint8_t*>(staging.contents);
+-            for (size_t at = 0; at < length; ++at) std::fprintf(auditMaterial, "%02x", unsigned(bytes[at]));
++        if (terrain && draws) {
++            std::fprintf(auditMaterial, "D %u %u %llu", groups, draws,
++                         static_cast<unsigned long long>(programID));
++            for (size_t i = 0; i < preparedSamplers_.size(); ++i) {
++                const auto& binding = preparedSamplers_[i];
++                id<MTLTexture> view = binding.view;
++                const int slot = program.link.samplers[i].stageTexture[static_cast<int>(Stage::Fragment)];
++                const bool weight = view && view.pixelFormat == MTLPixelFormatRGBA8Unorm;
++                const bool color = view && view.pixelFormat == MTLPixelFormatBC2_RGBA;
++                if (slot < 0 || !binding.texture || !view || view.textureType != MTLTextureType2D ||
++                    (!weight && !color) || view.width > 256 || view.height > 256 ||
++                    (weight && view.mipmapLevelCount != 1)) {
++                    std::fprintf(auditMaterial, " invalid");
++                    continue;
++                }
++                const auto generation = binding.texture->version;
++                auto existing = std::find_if(inputs.begin(), inputs.end(), [&](const auto& asset) {
++                    return asset.object.get() == binding.texture && asset.view == view && asset.generation == generation;
++                });
++                const size_t index = existing - inputs.begin();
++                if (existing == inputs.end()) inputs.push_back({RefPtr<Texture>(binding.texture), view, generation});
++                std::fprintf(auditMaterial, " %d:%zu", slot, index);
++            }
+             std::fputc('\n', auditMaterial);
++        }
++        if (!terrain && draws) {
++            struct Readback {
++                size_t asset, level, width, height, row, length, offset;
++            };
++            std::vector<Readback> copy;
++            size_t total = 0;
++            for (size_t index = 0; index < inputs.size(); ++index) {
++                const auto& material = inputs[index];
++                if (material.object->version != material.generation) continue;
++                const bool weight = material.view.pixelFormat == MTLPixelFormatRGBA8Unorm;
++                for (size_t level = 0; level < material.view.mipmapLevelCount; ++level) {
++                    const size_t width = std::max<size_t>(1, material.view.width >> level);
++                    const size_t height = std::max<size_t>(1, material.view.height >> level);
++                    const size_t pitch = weight ? width * 4 : ((width + 3) / 4) * 16;
++                    const size_t length = pitch * (weight ? height : ((height + 3) / 4));
++                    total = (total + 15) & ~size_t(15);
++                    copy.push_back({index, level, width, height, pitch, length, total});
++                    total += length;
++                }
++            }
++            id<MTLBuffer> staging = total ? [Device::get().mtl() newBufferWithLength:total options:MTLResourceStorageModeShared] : nil;
++            if (staging) {
++                id<MTLBlitCommandEncoder> blit = ctx_.stream().blit();
++                for (const auto& row : copy)
++                    [blit copyFromTexture:inputs[row.asset].view sourceSlice:0 sourceLevel:row.level
++                           sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(row.width, row.height, 1)
++                                toBuffer:staging destinationOffset:row.offset destinationBytesPerRow:row.row
++                   destinationBytesPerImage:row.length];
++                ctx_.stream().finish();
++                const auto* bytes = static_cast<const uint8_t*>(staging.contents);
++                for (const auto& row : copy) {
++                    const auto& asset = inputs[row.asset];
++                    std::fprintf(auditMaterial, "M %u %zu %zu %s %zu %zu ",
++                                 groups, row.asset, row.level, asset.view.pixelFormat == MTLPixelFormatBC2_RGBA ? "BC2" : "RGBA8",
++                                 row.width, row.height);
++                    for (size_t i = 0; i < row.length; ++i) std::fprintf(auditMaterial, "%02x", unsigned(bytes[row.offset + i]));
++                    std::fputc('\n', auditMaterial);
++                }
++            }
++            std::fprintf(auditMaterial, "G %u %u %zu %zu\n", groups++, draws, inputs.size(), copy.size());
+             std::fflush(auditMaterial);
++            draws = 0;
++            inputs.clear();
+         }
++        previousTerrain = terrain;
+     }
+     preparedProgram_ = &program;
+     for (size_t i = 0; i < program.link.images.size(); ++i) imageBinding(program, i);

@@ -4109,3 +4109,18 @@ python3 benchmarks/analyze-raid-native-5k-terrain-lighting.py extract BURST_CASE
 VERTEX_PROBE PRIVATE_INPUTS/output-SEQUENCE PRIVATE_INPUTS/lighting-SEQUENCE --terrain-lighting
 python3 benchmarks/analyze-raid-native-5k-terrain-lighting.py report PRIVATE_INPUTS
 ```
+
+### Verify native texture and fixed-function inputs for a terrain material cache
+
+Apply `patches/winemetalgl-terrain-cache-input-audit.patch` after the late-effect material audit and leave the experimental terrain shader disabled. Set `OCERZ_WMGL_TERRAIN_CACHE_LOG` to a fresh `terrain-cache-input.tsv` and set `OCERZ_WMGL_TERRAIN_CACHE_REQUEST` to the capture trigger. Create the trigger after the verified 25-second native 5K gameplay window. The audit reads the original material views at the end of each of the next two complete opaque terrain groups. Each group has **131** draws. The warmed window verified **2,675** unique GPU completions, 4× MSAA, maximum supported quality and all **26** cast timing rows.
+
+Both groups used identical ordered texture bindings. The actual mip readbacks matched all **3,883,248 bytes** across **212** levels of **nine BC2 textures and 131 RGBA8 weight textures**. The material verifier checks the order of the linked terrain programs against the earlier native four-output burst and can write those inputs to a private replay package.
+
+Use the captured fragment shader's Metal layout to read its fixed-function block from the original per-draw fragment binding. The layout probe measured **6,384 bytes** for the block. The capture contained **12** distinct bound ranges. Verify both endpoints of each repeated range in the captured draw order. For all three adjacent pairs in the burst, the full block bytes matched at every terrain draw, including the original fog and alpha-test fields. Together with the vertex results, these witnesses delimit material sampling from the changing lighting inputs for the captured opaque group. The cache itself still needs an exact native replay and paired timing. [Material bytes and fixed-function bindings](results/raid-native-5k-terrain-material-inputs.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-fixed-layout.mm -o FIXED_LAYOUT_PROBE
+FIXED_LAYOUT_PROBE CAPTURED_TERRAIN_FRAGMENT > FIXED_LAYOUT_JSON
+python3 benchmarks/collect-native-5k-terrain-fixed.py BURST_CASE DEBUGGER_SESSION PRIVATE_INPUTS FIXED_LAYOUT_JSON > FIXED_PROOF_JSON
+python3 benchmarks/verify-raid-native-5k-terrain-materials.py MATERIAL_CASE PRIVATE_INPUTS --fixed-proof FIXED_PROOF_JSON --private-package PRIVATE_MATERIALS
+```
