@@ -4369,3 +4369,29 @@ python3 benchmarks/analyze-native-5k-cpu-partition.py METAL_CASE --legacy-pid EA
   --counters TOP_DOWN_CASE --processing PROCESSING_CASE --delivery DELIVERY_CASE \
   --guest-profile EARLIER_GUEST_CASE --i386 ORIGINAL_I386_EXECUTABLE --tso-witness NATIVE_HELPER_RESULT
 ```
+
+### Refresh renderer PGO on the current native 5K raid
+
+Use the same renderer source as the measured copy-free handoff and the same signed i386 runtime. Keep `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in all launches. The CPU trace attributed **1.61 ms** per output to native draw submission. The existing profile predates renderer changes and emits LLVM value-site warnings in `DrawState::issue`.
+
+Configure one ARM64 Ninja build tree with `WMGL_HOST_ONLY=ON`, `WMGL_LTO=ON`, `CMAKE_BUILD_TYPE=Release` and `CMAKE_EXPORT_COMPILE_COMMANDS=ON`. Enable `WMGL_PGO_GENERATE` and collect two separate warmed 60-second runs into fresh `wmgl-%p%c.profraw` files. Verify the fixed camera, the 26 cast timing rows, the native 5120 × 2880 render target, maximum supported settings, 4× MSAA and VSync off. The application records new GPU completions during training for fixture verification. Continuous mode preserves the counters after the launcher stops the client. [Clang profile-guided optimization](https://clang.llvm.org/docs/UsersManual.html#profile-guided-optimization)
+
+Merge the raw profiles with `llvm-profdata`. Reconfigure with `WMGL_PGO_GENERATE=OFF` and build once with the old indexed profile and once with the new profile. Preserve the two libraries, compile command databases, compiler diagnostics and Mach-O load commands under `artifacts/stale` and `artifacts/fresh`. Check that the native optimized compile commands match after normalizing the profile path and that the two binaries have no instrumentation counters.
+
+The training launches verified **9,922** GPU completions. Both profiles contain the same `DrawState::issue` function hash and **163** counters for that function. Both optimized builds used Apple Clang 21 and matched **79** compiler commands after normalizing the profile path. All recorded LLVM profile warnings in both builds concerned value sites, including the warning in `DrawState::issue`. The warning counts were **602** and **694**. LLVM's continuous mode omits value profiling. Executable text fell from **10,914,660** to **6,985,256 bytes** with the refreshed profile. [LLVM continuous instrumentation](https://clang.llvm.org/docs/UsersManual.html#cmdoption-fprofile-continuous)
+
+Measure independent warmed 60-second windows under `native-5k-pgo-refresh-ORDER-PROFILE` in stale, fresh, fresh, stale order. Use each selected library with profiling off and verify its actual process mapping. After timing, run the same GPU suite against each library with the guarded handoff enabled and record the library loaded by the test process.
+
+| Order | Profile | GPU-completed FPS | P99 GPU-completion gap |
+| --- | --- | ---: | ---: |
+| 1 | Previous | 108.683 | 12.628 ms |
+| 2 | Refreshed | 110.033 | 12.393 ms |
+| 3 | Refreshed | 108.167 | 12.334 ms |
+| 4 | Previous | 108.450 | 12.482 ms |
+
+The paired FPS changes were **+1.350** and **−0.283 FPS** against a **0.233 FPS** control repeat spread. P99 shortened by **0.236** and **0.148 ms**, with **0.146 ms** between the controls. The four windows verified **26,124** unique GPU completions. Both libraries passed the full **346-test** GPU suite. The saved live views showed the fixed camera and active raid effects. Keep the previous profile as the throughput reference and retain the refreshed build for comparison. [Training, compiler parity and paired native 5K windows](results/raid-native-5k-pgo-refresh.json)
+
+```sh
+xcrun llvm-profdata merge -o fresh.profdata FIRST.profraw SECOND.profraw
+python3 benchmarks/analyze-native-5k-pgo-refresh.py CAPTURE_ROOT BUILD_ROOT
+```
