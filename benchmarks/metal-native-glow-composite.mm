@@ -1,14 +1,18 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
+#include "metal-native-msaa-border.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 constexpr NSUInteger Width = 5120, Height = 2880, Samples = 4, Pixels = Width * Height;
+constexpr NSUInteger TileWidth = 32, TileHeight = 16;
 constexpr auto Format = MTLPixelFormatRGBA8Unorm;
 
 [[noreturn]] static void fail(const char* message, NSError* error = nil) {
@@ -62,13 +66,14 @@ struct Glow {
 };
 
 static id<MTLRenderPipelineState> pipeline(id<MTLDevice> device, id<MTLFunction> vertex, id<MTLFunction> fragment,
-                                           MTLVertexDescriptor* layout = nil) {
+                                           MTLVertexDescriptor* layout = nil, bool writeColor = true) {
     auto descriptor = [MTLRenderPipelineDescriptor new];
     descriptor.vertexFunction = vertex;
     descriptor.fragmentFunction = fragment;
     descriptor.vertexDescriptor = layout;
     descriptor.rasterSampleCount = Samples;
     descriptor.colorAttachments[0].pixelFormat = Format;
+    if (!writeColor) descriptor.colorAttachments[0].writeMask = MTLColorWriteMaskNone;
     NSError* error = nil;
     auto result = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
     if (!result) fail("Unable to link the captured glow pipeline", error);
@@ -87,6 +92,13 @@ fragment float4 seed_scene(float4 position [[position]], texture2d<float> source
 }
 fragment float4 seed_control(uint sample [[sample_id]]) {
     return float4(sample % 2, 1, 0, 0);
+}
+fragment float4 seed_position_control(float4 position [[position]], uint sample [[sample_id]],
+                                       texture2d<float> source [[texture(0)]]) {
+    uint2 xy = uint2(position.xy);
+    if (xy.x > 0 && xy.y > 0 && xy.x + 1 < source.get_width() && xy.y + 1 < source.get_height())
+        return source.read(xy);
+    return float4(xy.x % 256, xy.y % 256, sample * 53, (sample + 1) * 31) / 255.0f;
 }
 kernel void packed_export(texture2d_ms<float> source [[texture(0)]], device uchar4* destination [[buffer(0)]],
                           uint2 position [[thread_position_in_grid]]) {
@@ -127,6 +139,30 @@ fragment float4 restore_border(float4 position [[position]], uint sample [[sampl
 }
 )MSL";
 
+static NSString* const TileBorder = @R"MSL(
+#include <metal_stdlib>
+#include <metal_imageblocks>
+using namespace metal;
+struct TileColor {
+    half4 color [[color(0)]];
+};
+void save_pixel(imageblock<TileColor> data, ushort2 xy, device uint* border) {
+    for (ushort sample = 0; sample < 4; ++sample)
+        border[sample] = pack_float_to_unorm4x8(float4(data.read(xy, sample, imageblock_data_rate::sample).color));
+}
+kernel void save_tile_border(imageblock<TileColor> data,
+                              constant uint2& size [[buffer(1)]], device uint* border [[buffer(0)]],
+                              uint2 tile [[threadgroup_position_in_grid]], uint2 tid [[thread_position_in_threadgroup]]) {
+    uint lane = tid.x + 16*tid.y;
+    uint x = tile.x * 32, y = tile.y * 16;
+    if (y == 0) save_pixel(data, ushort2(lane,0), border + (x+lane)*4);
+    if (y + 16 == size.y) save_pixel(data, ushort2(lane,15), border + (size.x+x+lane)*4);
+    if (lane >= 16) return;
+    if (x == 0) save_pixel(data, ushort2(0,lane), border + (2*size.x+y+lane)*4);
+    if (x + 32 == size.x) save_pixel(data, ushort2(31,lane), border + (2*size.x+size.y+y+lane)*4);
+}
+)MSL";
+
 static void wait(id<MTLCommandBuffer> commands) {
     [commands commit];
     [commands waitUntilCompleted];
@@ -135,8 +171,14 @@ static void wait(id<MTLCommandBuffer> commands) {
 
 int main(int argc, const char** argv) {
     @autoreleasepool {
-        if (argc < 2 || argc > 3 || (argc == 3 && std::strcmp(argv[2], "--check-only")))
-            fail("usage: metal-native-glow-composite CAPTURE_MANIFEST [--check-only]");
+        bool checkOnly = false, tileHandoff = false, fragmentHandoff = false;
+        for (int i = 2; i < argc; ++i) {
+            if (!std::strcmp(argv[i],"--check-only")) checkOnly = true;
+            else if (!std::strcmp(argv[i],"--tile-handoff")) tileHandoff = true;
+            else if (!std::strcmp(argv[i],"--fragment-handoff")) fragmentHandoff = true;
+            else fail("usage: metal-native-glow-composite CAPTURE_MANIFEST [--check-only] [--tile-handoff | --fragment-handoff]");
+        }
+        if (argc < 2 || (tileHandoff && fragmentHandoff)) fail("A manifest and at most one handoff mode are required");
         auto device = MTLCreateSystemDefaultDevice();
         auto queue = [device newCommandQueue];
         if (!queue || ![device supportsTextureSampleCount:Samples]) fail("Native 4× MSAA is required");
@@ -180,6 +222,7 @@ int main(int argc, const char** argv) {
         address.mipFilter = MTLSamplerMipFilterNotMipmapped;
         address.sAddressMode = address.tAddressMode = MTLSamplerAddressModeClampToEdge;
         auto sampler = [device newSamplerStateWithDescriptor:address];
+        const std::array<uint32_t, 2> dimensions{Width,Height};
         const auto inputBuffer = [&](NSString* path, NSUInteger length = 0) {
             auto data = bytes(path, length);
             auto result = [device newBufferWithBytes:data.bytes length:data.length options:MTLResourceStorageModeShared];
@@ -229,7 +272,7 @@ int main(int argc, const char** argv) {
         };
         const auto compose = [&](id<MTLCommandBuffer> commands, const Glow& glow, const Output& target, bool discard,
                                  bool clipped, bool restore = false, id<MTLCounterSampleBuffer> counters = nil,
-                                 NSUInteger offset = 0) {
+                                 NSUInteger offset = 0, id<MTLTexture> freshlyResolved = nil) {
             auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
             auto color = pass.colorAttachments[0];
             color.texture = target.color;
@@ -247,16 +290,10 @@ int main(int argc, const char** argv) {
             auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
             [encoder setViewport:MTLViewport{0,0,Width,Height,0,1}];
             if (restore) {
-                const std::array<uint32_t, 2> dimensions{Width,Height};
-                const std::array<MTLScissorRect, 4> rows{{{0,0,Width,1}, {0,Height-1,Width,1},
-                                                        {0,1,1,Height-2}, {Width-1,1,1,Height-2}}};
                 [encoder setRenderPipelineState:edgeFill];
                 [encoder setFragmentBuffer:border offset:0 atIndex:0];
                 [encoder setFragmentBytes:dimensions.data() length:sizeof(dimensions) atIndex:1];
-                for (const auto& edge : rows) {
-                    [encoder setScissorRect:edge];
-                    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-                }
+                drawNativeBorderStrips(encoder,Width,Height);
             }
             [encoder setScissorRect:MTLScissorRect{0,0,Width-(clipped ? 2 : 0),Height}];
             [encoder setRenderPipelineState:glow.pipeline];
@@ -265,7 +302,7 @@ int main(int argc, const char** argv) {
             [encoder setVertexBuffer:glow.fixed offset:0 atIndex:2];
             [encoder setVertexBuffer:glow.vertices offset:0 atIndex:20];
             [encoder setFragmentBuffer:glow.fixed offset:0 atIndex:2];
-            [encoder setFragmentTexture:glow.scene atIndex:0];
+            [encoder setFragmentTexture:freshlyResolved ?: glow.scene atIndex:0];
             [encoder setFragmentTexture:glow.blur atIndex:1];
             [encoder setFragmentSamplerState:sampler atIndex:0];
             [encoder setFragmentSamplerState:sampler atIndex:1];
@@ -356,11 +393,122 @@ int main(int argc, const char** argv) {
                         discardDiff[0], borderDiff[0], borderDiff[1], clipped[1]);
             if (archiveInteriorMismatch || !loadDiff[0] || loadDiff[1] || borderDiff[0] || borderDiff[1] || !clipped[1]) {
                 std::printf("],\"eligible\":false}\n");
-                return argc == 3 ? 0 : 1;
+                return checkOnly ? 0 : 1;
             }
         }
         std::printf("],\"eligible\":true");
-        if (argc == 3) {
+        if (tileHandoff || fragmentHandoff) {
+            if (![device supportsFamily:MTLGPUFamilyApple7])
+                fail("The native GPU lacks tile shaders and memoryless textures");
+            auto alternate = pipeline(device, cover, [utilities newFunctionWithName:@"seed_position_control"]);
+            id<MTLRenderPipelineState> tile = nil, fragment = nil;
+            if (tileHandoff) {
+                auto tileLibrary = library(device, TileBorder, false);
+                auto tileDescriptor = [MTLTileRenderPipelineDescriptor new];
+                tileDescriptor.tileFunction = [tileLibrary newFunctionWithName:@"save_tile_border"];
+                tileDescriptor.rasterSampleCount = Samples;
+                tileDescriptor.threadgroupSizeMatchesTileSize = NO;
+                tileDescriptor.colorAttachments[0].pixelFormat = Format;
+                tile = [device newRenderPipelineStateWithTileDescriptor:tileDescriptor
+                                                                 options:MTLPipelineOptionNone reflection:nil error:&error];
+                if (!tile) fail("The Metal per-sample tile function did not link", error);
+            } else {
+                auto fragments = library(device, NativeMSAABorderShader, false);
+                fragment = pipeline(device, [fragments newFunctionWithName:@"border_cover"],
+                                     [fragments newFunctionWithName:@"save_fragment_border"], nil, false);
+            }
+            auto memoryless = texture(device, Width, Height, Samples, MTLStorageModeMemoryless, MTLTextureUsageRenderTarget);
+            std::array<id<MTLTexture>,2> intermediate;
+            for (auto& target : intermediate)
+                target = texture(device, Width, Height, 1, MTLStorageModeShared, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+            const auto runHandoff = [&](const Glow& input, bool sparse, bool sampleControl, NSUInteger index) {
+                auto commands = [queue commandBuffer];
+                auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+                auto color = pass.colorAttachments[0];
+                color.texture = sparse ? memoryless : output[index].color;
+                color.resolveTexture = intermediate[index];
+                color.loadAction = MTLLoadActionDontCare;
+                color.storeAction = sparse ? MTLStoreActionMultisampleResolve : MTLStoreActionStoreAndMultisampleResolve;
+                if (sparse && tileHandoff) {
+                    pass.tileWidth = TileWidth;
+                    pass.tileHeight = TileHeight;
+                    pass.imageblockSampleLength = tile.imageblockSampleLength;
+                }
+                auto encoder = [commands renderCommandEncoderWithDescriptor:pass];
+                [encoder setRenderPipelineState:sampleControl ? alternate : sceneSeed];
+                [encoder setFragmentTexture:input.scene atIndex:0];
+                [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                if (sparse && tileHandoff) {
+                    [encoder setRenderPipelineState:tile];
+                    [encoder setTileBuffer:border offset:0 atIndex:0];
+                    [encoder setTileBytes:dimensions.data() length:sizeof(dimensions) atIndex:1];
+                    [encoder dispatchThreadsPerTile:MTLSizeMake(16,2,1)];
+                } else if (sparse) {
+                    [encoder setRenderPipelineState:fragment];
+                    [encoder setFragmentBuffer:border offset:0 atIndex:0];
+                    [encoder setFragmentBytes:dimensions.data() length:sizeof(dimensions) atIndex:1];
+                    drawNativeBorderStrips(encoder,Width,Height);
+                }
+                [encoder endEncoding];
+                compose(commands,input,output[index],sparse,false,sparse,nil,0,intermediate[index]);
+                wait(commands);
+                if (commands.GPUEndTime <= commands.GPUStartTime) fail("The two-pass GPU handoff had no GPU timestamps");
+                return (commands.GPUEndTime-commands.GPUStartTime)*1000.0;
+            };
+            const auto compareResolved = [&](id<MTLTexture> first, id<MTLTexture> second) {
+                std::vector<uint32_t> a(Pixels), b(Pixels);
+                for (unsigned i : {0u,1u})
+                    [(i ? second : first) getBytes:(i ? b : a).data() bytesPerRow:Width*4
+                                       fromRegion:MTLRegionMake2D(0,0,Width,Height) mipmapLevel:0];
+                NSUInteger count = 0;
+                for (NSUInteger pixel = 0; pixel < Pixels; ++pixel) count += a[pixel] != b[pixel];
+                return count;
+            };
+            std::printf(",\"handoff_export_mode\":\"%s\",\"tile_handoff_validation\":[",
+                        tileHandoff ? "tile" : "border_fragments");
+            for (unsigned frame = 0; frame < inputs.size(); ++frame) {
+                std::array<NSUInteger,2> scene{}, composite{}, samples{};
+                for (bool vary : {false,true}) {
+                    runHandoff(inputs[frame],false,vary,0);
+                    runHandoff(inputs[frame],true,vary,1);
+                    scene[vary] = compareResolved(intermediate[0],intermediate[1]);
+                    composite[vary] = compareResolved(output[0].resolve,output[1].resolve);
+                    samples[vary] = compareSamples()[0];
+                }
+                std::printf("%s{\"sequence\":%lu,\"scene_resolved_diff\":[%lu,%lu],"
+                            "\"composite_resolved_diff\":[%lu,%lu],\"composite_sample_diff\":[%lu,%lu]}",
+                            frame ? "," : "", inputs[frame].sequence, scene[0], scene[1],
+                            composite[0], composite[1], samples[0], samples[1]);
+                if (scene[0] || scene[1] || composite[0] || composite[1] || samples[0] || samples[1]) {
+                    std::printf("],\"tile_handoff_eligible\":false}\n");
+                    return checkOnly ? 0 : 1;
+                }
+            }
+            std::printf("],\"tile_handoff_eligible\":true,\"memoryless_scene_bytes\":%lu",memoryless.allocatedSize);
+            if (!checkOnly) {
+                constexpr unsigned warm = 12, measures = 48;
+                std::printf(",\"stage_batches_ms\":[");
+                for (unsigned group = 0; group < warm + measures; ++group) {
+                    @autoreleasepool {
+                        const auto& input = inputs[(group/2)%inputs.size()];
+                        const bool reverse = group % 2 != 0;
+                        const std::array<bool,4> order{reverse,!reverse,!reverse,reverse};
+                        std::array<double,4> gpu{};
+                        for (unsigned i = 0; i < order.size(); ++i)
+                            gpu[i] = runHandoff(input,order[i],false,0);
+                        if (group < warm) continue;
+                        std::printf("%s[",group == warm ? "" : ",");
+                        for (unsigned i = 0; i < order.size(); ++i)
+                            std::printf("%s[%u,%.6f]", i ? "," : "",order[i] ? 2 : 0,gpu[i]);
+                        std::printf("]");
+                    }
+                }
+                std::printf("]");
+            }
+            std::printf("}\n");
+            return 0;
+        }
+        if (checkOnly) {
             std::printf("}\n");
             return 0;
         }

@@ -4290,3 +4290,24 @@ MTL_DEBUG_LAYER=1 GLOW_PROBE PRIVATE_INPUTS/manifest.json --check-only > VALIDAT
 GLOW_PROBE PRIVATE_INPUTS/manifest.json > TIMING_JSON
 python3 benchmarks/analyze-native-5k-glow-composite.py PRIVATE_INPUTS/manifest.json VALIDATION_JSON FIRST_TIMING_JSON SECOND_TIMING_JSON
 ```
+
+### Keep the main MSAA color tile-local until the handoff to glow
+
+In the verified archives **6809–6812**, the native main passes had **863–868** draws. They ended with `StoreAndMultisampleResolve` on the native 4× color target. Each copied **58,982,400 bytes** from the resolved texture into the full-size texture sampled by glow. The API journal shows zero explicit MSAA texture reads or source bindings between the scene and glow. Glow loads the same MSAA color attachment when it starts. This records the resource use for the four archived frames.
+
+Measure a two-pass replay using the saved scene color as input and the captured glow shader and blur texture. The reference stores the complete MSAA texture and resolves it. The two trials resolve from a memoryless attachment and preserve the samples on the one-pixel perimeter. One uses a tile function over 32 × 16 tiles. The other uses framebuffer fetch in four scissored strips. The second pass restores the perimeter and runs the captured glow draw. Both variants produced identical scene resolves, composite resolves and composite MSAA samples across all four inputs, including a fill with distinct values by position and sample ID. The initial tile shader used a one-row dispatch with the built-in thread index and changed edge samples. A rectangular dispatch with explicit two-dimensional indexing passed the same check. [Metal tile rendering and imageblocks](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering) · [Metal per-sample inputs and framebuffer fetch](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf)
+
+In two warmed **48-packet** series, the tile export shortened the paired two-pass GPU span by **0.265** and **0.263 ms**. The strip export shortened it by **0.389** and **0.375 ms**, with median control spreads of **0.190** and **0.151 ms**. The strip variant's p99 shortened in one series and lengthened in the other. These series measure the color handoff with an archived color seed and original glow draw. The archived full-size texture copy itself is outside the replay.
+
+Repeat the strip export with the original **131** indexed terrain draws and attached depth and stencil. Keep the same depth and stencil store actions. The memoryless color attachment uses **zero backing bytes**, compared with **240,123,904 allocated bytes** for the original private MSAA color. The retained perimeter uses **256,000 bytes**. All resolved color, **63,984** retained color sample positions and every depth and stencil sample matched in all four terrain inputs.
+
+The two native terrain timing series changed fragment-stage medians by **−0.055** and **−0.048 ms** in paired packets. The respective reference spreads were **0.024** and **0.128 ms**. Metal System Trace joined **192** encoder passes. In its **eight** packets without observed WindowServer overlap, the paired median changed by **−0.076 ms** with **0.027 ms** control spread. Across all traced packets the spread was **0.954 ms** and the candidate's fragment p99 increased. This supports a small GPU saving in the uncontended terrain subset. A complete live implementation would need to validate all uses of the MSAA and resolved textures before choosing the memoryless attachment. Keep the original live path. [Archive resource use, exact sample checks and paired timings](results/raid-native-5k-tile-handoff.json)
+
+```sh
+GLOW_PROBE PRIVATE_GLOW_INPUTS/manifest.json --tile-handoff > TILE_TIMING
+GLOW_PROBE PRIVATE_GLOW_INPUTS/manifest.json --fragment-handoff > STRIP_TIMING
+TERRAIN_PROBE PRIVATE_TERRAIN_INPUTS/replay-cache.json PRIVATE_IMAGES --border-handoff > TERRAIN_TIMING
+python3 benchmarks/analyze-native-5k-tile-handoff.py PRIVATE_GLOW_INPUTS/manifest.json BURST_CASE DEBUGGER_SESSION \
+  --tile TILE_VALIDATION TILE_TIMING_1 TILE_TIMING_2 --fragment STRIP_VALIDATION STRIP_TIMING_1 STRIP_TIMING_2 \
+  --terrain TERRAIN_VALIDATION TERRAIN_TIMING_1 TERRAIN_TIMING_2 --trace NATIVE_TERRAIN_TRACE
+```
