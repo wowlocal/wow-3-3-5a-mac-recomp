@@ -1,0 +1,106 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -19592,8 +19592,81 @@
+ enum {
+     QUAD_PACKET_BEGIN = 0x881651, QUAD_PACKET_END = 0x881aad,
+     QUAD_PACKET_BITS = 20, QUAD_PACKET_STRIDE = 256,
++};
++
++/* Warm object data in the observed scene update and consumer loops.
++ * Hints are issued only with an input already present in a guest register.
++ * The original pointer loads, tests and calls still run in their old order. */
++typedef struct {
++    uint32_t pc, verify_from;
++    uint8_t greg, signature_size;
++    uint8_t signature[12];
++    uint16_t offsets[2];
++} ScenePrefetchSite;
++
++static const ScenePrefetchSite scene_prefetch_sites[] = {
++    { 0x980636, 0x980636, OCERZ_RBX, 11,
++      { 0x8b,0x7b,0x48,0x85,0xff,0x75,0xe3,0xf6,0x43,0x11,0x10 }, { 0x10, 0x17c } },
++    { 0x97e6b0, 0x97e6b0, OCERZ_RBX, 11,
++      { 0x8b,0x53,0x48,0x85,0xd2,0x0f,0x84,0xe9,0x1a,0x00,0x00 }, { 0x10, 0x2a4 } },
++    { 0x964cd5, 0x964ccf, OCERZ_RAX, 12,
++      { 0x8b,0x80,0x50,0x01,0x00,0x00,0x89,0x85,0x58,0xfd,0xff,0xff }, { 0x10, 0 } },
++    { 0x967f46, 0x967f40, OCERZ_RAX, 12,
++      { 0x8b,0x80,0x50,0x01,0x00,0x00,0x89,0x85,0xec,0xfe,0xff,0xff }, { 0x108, 0 } },
+ };
++
++static int scene_prefetch_policy(void)
++{
++    const char *value = getenv("OCERZ_M32_SCENE_PREFETCH");
++    return value && value[0] == '1' && !value[1];
++}
++
++static int scene_prefetch_signature(const ScenePrefetchSite *site)
++{
++    sigjmp_buf guard, *previous = ocerz_jit_decode_recover;
++    volatile int matched = 0;
++    if (sigsetjmp(guard, 0) == 0) {
++        ocerz_jit_decode_recover = &guard;
++        int prot = ocerz_addr_prot(site->verify_from);
++        uint64_t end = site->verify_from + site->signature_size - 1;
++        if (prot >= 0 && (prot & PROT_READ) && (prot & PROT_EXEC) && !(prot & PROT_WRITE)
++            && (site->verify_from >> 12) == (end >> 12)) {
++            const volatile uint8_t *code = ocerz_g2h(site->verify_from);
++            unsigned i = 0;
++            while (i < site->signature_size && code[i] == site->signature[i])
++                ++i;
++            matched = i == site->signature_size;
++        }
++    }
++    ocerz_jit_decode_recover = previous;
++    return matched;
++}
+
++static void emit_scene_prefetch(A64Buf *b, uint64_t pc, uint64_t materialized_previous_pc)
++{
++    for (unsigned i = 0; i < sizeof(scene_prefetch_sites) / sizeof(scene_prefetch_sites[0]); ++i) {
++        const ScenePrefetchSite *site = &scene_prefetch_sites[i];
++        if (site->pc != pc)
++            continue;
++        int slot = pin_slot(site->greg);
++        if (slot < 0 || (site->verify_from != site->pc && materialized_previous_pc != site->verify_from) ||
++            !scene_prefetch_signature(site))
++            return;
++        int pointer = pin_hreg(slot);
++        uint32_t *start = b->p;
++        for (unsigned h = 0; h < 2 && site->offsets[h]; ++h) {
++            /* W addition keeps the original 32-bit arena wrap. PRFM is a
++             * hint and does not perform an extra guest load or change NZCV. */
++            a64_add_imm(b, 0, JT0, pointer, site->offsets[h]);
++            a64_emit32(b, 0xf8a04800u | ((unsigned)JT0 << 16) | ((unsigned)JGB << 5));
++        }
++        if (!b->overflow && getenv("OCERZ_M32_SCENE_PREFETCH_LOG"))
++            fprintf(stderr,"ocerz: scene prefetch emitted at %#x with W%d offsets %#x %#x words %08x,%08x\n",
++                    site->pc,pointer,site->offsets[0],site->offsets[1],start[0],start[1]);
++        return;
++    }
++}
++
+ enum {
+     INLINE_BOUNDS_BEGIN = 0x740d73, INLINE_BOUNDS_END = 0x740df0,
+     INLINE_MATRIX = 128, INLINE_INPUT = 164, INLINE_OUTPUT = 188,
+@@ -26773,6 +26846,7 @@
+                            raid_desc_enabled();
+     const int quad_trace = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF && quad_packet_path();
+     const int bounds_inline = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF ? inline_bounds_mode() : 0;
++    const int scene_prefetch = mode32 && !g_trap_block && tcm == OCERZ_TC_OFF ? scene_prefetch_policy() : 0;
+     X86Insn scratch[JIT_MAX_BLOCK_INSNS];
+     int n = 0;
+     uint64_t pc = rip;
+@@ -27721,6 +27795,12 @@
+         g_ea_plain = 0;
+         g_ea_lowhoisted = 0;
+         lanerec_note((uint32_t)(b.p - entry));
++        if (scene_prefetch && g_pin_class == 3 && !g_lowptr && !g_l0_fixed &&
++            jgb_usable() && ocerz_guest_base) {
++            uint64_t last = i > 0 && !g_mov_skip[i-1] && g_mov_sink_at[i-1] < 0 ?
++                blk->insns[i-1].rip : 0;
++            emit_scene_prefetch(&b, insn->rip, last);
++        }
+         if (i == 0 && prep_trace && raid_desc_marker(rip))
+             emit_raid_desc_marker(&b, insn);
+         if (i == 0 && quad_trace && quad_packet_site(rip))

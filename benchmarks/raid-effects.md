@@ -4395,3 +4395,39 @@ The paired FPS changes were **+1.350** and **−0.283 FPS** against a **0.233 FP
 xcrun llvm-profdata merge -o fresh.profdata FIRST.profraw SECOND.profraw
 python3 benchmarks/analyze-native-5k-pgo-refresh.py CAPTURE_ROOT BUILD_ROOT
 ```
+
+### Prefetch data during original scene preparation
+
+The native 5K CPU Counters capture attributed **21.44%** of recorded cycles to critical L1 data-cache misses with no micro-ops executing. In the original scene preparation under `0x73f8e0`, the object-update loop reads the next object's links after the current object's update returns. The consumer loop also follows its link after the body. Test prefetching data behind pointers already loaded into original guest registers during this phase. [Native 5K CPU attribution and counters](results/raid-native-5k-cpu-partition.json)
+
+Apply `patches/aarchx-m32-raid-scene-prefetch-trial.patch` after the bounds-inline trial patch. Build one ARM64 runtime for both arms. Disable the translation cache and leave the bounds-inline trial off. Set `OCERZ_M32_SCENE_PREFETCH=1` to add the hints. Each site checks for the expected i386 bytes on a readable, executable, non-writable page. It uses the existing offset arena and pinned guest registers. The model-pointer sites also require the original pointer-producing instruction immediately before the hint in the same translated block. Other code continues through the ordinary translator.
+
+| Original site | Input register | Byte offsets |
+| --- | --- | --- |
+| `0x980636` | EBX | `0x10`, `0x17c` |
+| `0x97e6b0` | EBX | `0x10`, `0x2a4` |
+| `0x964cd5` | EAX | `0x10` |
+| `0x967f46` | EAX | `0x108` |
+
+The emitted ARM64 instructions form each address with a 32-bit add and issue a `PRFM PLDL1KEEP` using the host guest-base register. The original pointer loads, tests and calls remain in order. A focused M4 Pro probe exercised guest-address wraparound and the 32-bit indexed hint on a protected page, and checked NZCV. The general i386 suite passed **812** checks in each mode. The diagnostic raid verified **2,650** new 5K GPU completions. The JIT generation log verified the first add and hint encodings at all four sites. The log measures code emission. [Arm PRFM instruction semantics](https://developer.arm.com/documentation/ddi0602/2026-03/Base-Instructions/PRFM--literal---Prefetch-memory--literal--?lang=en)
+
+Use the previously qualified copy-free handoff renderer in both arms. Record independent warmed 60-second windows in order **0, 1, 1, 0** with the original camera, 24 casters, all 26 cast timing rows, native 5120 × 2880, maximum supported quality, 4× MSAA and VSync off. Run timing with the emission log and GPU submission diagnostics disabled. The fixture checks the native viewport and render target, graphics variables, complete world readback, process isolation and consecutive GPU-completion sequence.
+
+| Order | Scene prefetch | Unique GPU completions | GPU-completed FPS | P99 GPU-completion gap |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Off | 6,455 | 107.567 | 12.372 ms |
+| 2 | On | 6,493 | 108.200 | 12.451 ms |
+| 3 | On | 6,496 | 108.250 | 12.683 ms |
+| 4 | Off | 6,469 | 107.800 | 12.445 ms |
+
+The pairs gained **0.633** and **0.450 FPS** against **0.233 FPS** between controls. P99 lengthened by **0.080** and **0.238 ms** against **0.074 ms** between controls. The four windows verified **25,913** unique GPU completions. The saved world views showed the fixed camera and overlapping effects at different animation phases. Each run verified all 26 cast timing rows. Keep the original JIT mode as the reference. The throughput changes were below one percent and both pairs had longer p99 gaps.
+
+Join the earlier Metal trace with the same handoff renderer to the original swap clocks. The **1,453** matched intervals averaged **9.929 ms** wall time, **9.774 ms** on the game-thread CPU and **7.705 ms** of active client GPU work. Fragment activity averaged **7.184 ms** within the GPU work. CPU and GPU overlapped for **7.556–7.696 ms**, bounded by their measured durations and elapsed time. The game thread spent **0.155 ms** off CPU. The GPU spent **0.427 ms** idle with matched committed render work pending and **1.796 ms** idle without it. A buffer already committed to Metal can include hardware gaps.
+
+At the measured instrumented service times, removing GPU work or the game thread's off-CPU time leaves a CPU-only ideal of **102.3 FPS**. Removing all game-thread work leaves a GPU-only ideal of **129.8 FPS**. These estimates hold the remaining work fixed and use measured throughput within the instrumented trace. The uninstrumented A/B gives live throughput. The remaining work calls for reducing actual CPU preparation and fragment work. The measured overlap leaves little room to reach the target through scheduling alone. [Native timing pairs, verified fixture and aligned CPU and GPU activity](results/raid-native-5k-scene-prefetch.json)
+
+```sh
+xcrun clang -arch arm64 -O2 -Wall -Wextra -Werror benchmarks/test-native-scene-prefetch.c -o PRFM_PROBE
+PRFM_PROBE > VALIDATION/focused.json
+python3 benchmarks/analyze-native-5k-scene-prefetch.py CAPTURE_ROOT VALIDATION METAL_CASE --legacy-pid EARLIER_PARTICIPANT_PID
+```
