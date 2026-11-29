@@ -4015,3 +4015,27 @@ TERRAIN_VERTEX_PROBE PRIVATE_INPUTS REPLAY_ROOT/projected > REPLAY_ROOT/vertex-r
 TERRAIN_PRIMITIVE_PROBE > REPLAY_ROOT/primitive-probe.json
 python3 benchmarks/summarize-raid-native-5k-terrain-geometry.py CAPTURE_DIR PRIVATE_INPUTS REPLAY_ROOT/projected
 ```
+
+### Skip proven-zero detail layers on live terrain primitives
+
+Apply `patches/winemetalgl-terrain-primitive-mask-trial.patch` after the zero-weight terrain shader trial. Use one ARM64 PGO build and the verified original signed runtime for both arms. Leave the earlier zero-weight shader trial disabled. Mode 0 uses the original terrain pipeline. Set `WINEMETALGL_TERRAIN_PRIMITIVE_MASK=1` for mode 1. Both arms retain the original indexed draws, native 5120 × 2880 render target, maximum supported quality, 4× MSAA, VSync off and the original cast schedule.
+
+The candidate recognizes the ARB color blend and the matching vertex calculation that produces weight-map coordinates. From the original normalized weight texture upload it builds a per-channel table of nonzero texels. For an eligible indexed triangle it checks a conservative bound on the bilinear footprint. A per-draw fragment buffer carries the resulting flags in original primitive order. Reuse requires the original vertex buffer and version, exact index bytes, the current texture upload and the six coordinate coefficients. The proof also requires the effective texture view and weight sampler to match. Stale or unsupported resources use the original texture samples.
+
+Metal interpolates the default fragment inputs at the pixel center. A 4× MSAA sample can fall inside a sliver while the center lies outside, where the triangle's UV bounds no longer apply. The shader uses a flag only when all four lanes of a raster quad are active and every lane has four covered samples. Partial quads execute the original samples and keep implicit derivatives. A link or Metal compile failure uses the original shader. [Metal shading language and fragment interpolation](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf)
+
+Run the full GPU suite in both modes with the shader disk cache disabled and save `gpu-coverage-MODE.log`. Run the focused `arb_terrain_primitive_masks_preserve_filtered_msaa_color` fixture in both modes as `focused-coverage-MODE.log`. Mode 1 uses `WINEMETALGL_TERRAIN_ZERO_WEIGHT_LOG=1` and a fresh output path named `focused-coverage-1.tsv` via `OCERZ_WMGL_TERRAIN_PRIMITIVE_LOG`. The fixture exercises an original draw, a triangle-mask calculation, a cache hit and an identical subimage upload that invalidates the proof. Save the separate native Metal guard comparison under `terrain-primitive-live-5k/native-coverage.json`.
+
+Capture `native-5k-terrain-primitive-verify-coverage-1` with the per-draw and Metal submission logs on. Save the mode and log switches in `terrain-primitive-mode.txt`. The reporter joins classifications to verified GPU-completed outputs by the native submission serial. A flag counts a triangle and a layer, with no assumption about the number of fragments that execution actually skipped.
+
+Run the four warmed 60-second windows in modes 0, 1, 1 and 0 as `native-5k-terrain-primitive-timed-ORDER-MODE` with both diagnostic logs off. Use separate six-second Metal System Trace windows after the third and fourth measurements. The trace reporter checks the process and frame boundaries against the original GPU completion log.
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-primitive-probe.mm -o TERRAIN_PRIMITIVE_PROBE
+TERRAIN_PRIMITIVE_PROBE --guard-coverage > CAPTURE_ROOT/terrain-primitive-live-5k/native-coverage.json
+python3 benchmarks/summarize-raid-native-5k-terrain-primitive.py CAPTURE_ROOT --diagnostic verify-coverage-1 --include-timings --legacy-pid EARLIER_TEST_PID
+```
+
+The guarded native probe matched all **58,982,400 bytes** twice with different inputs at 5120 × 2880 and 4× MSAA. Disabling the guard left **120** pixels different along the sliver. An intentionally wrong flag changed the guarded image. Both WineMetalGL modes passed **346** tests and returned the same focused RGBA checksum, including classification, cache reuse and invalidation.
+
+The live diagnostic linked the one-, two- and three-layer shaders. It tied **606,006** classifications to **4,626** verified GPU completions. The median active output received **40,379** per-triangle layer flags. The recorded classifications reused an existing proof for every draw in that window. The full-size readback retained the raid camera, terrain and overlapping spell effects. The same fixture verified its 25 actors and 26 cast timing rows. [Native readbacks and live activation](results/raid-native-5k-terrain-primitive-ab.json)

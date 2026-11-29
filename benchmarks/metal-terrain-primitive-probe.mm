@@ -58,6 +58,22 @@ fragment float4 terrain_classified(In in [[stage_in]], uint primitive [[primitiv
         color = layer.sample(colorSampler, in.colorUV);
     return terrain_blend(base.sample(colorSampler, in.colorUV), color, w);
 }
+fragment float4 terrain_covered(In in [[stage_in]], uint primitive [[primitive_id]],
+                                uint samples [[sample_mask]], uint lane [[thread_index_in_simdgroup]],
+                                constant uchar* flags [[buffer(0)]],
+                                texture2d<float> base [[texture(0)]],
+                                texture2d<float> layer [[texture(1)]],
+                                texture2d<float> mask [[texture(2)]],
+                                sampler colorSampler [[sampler(0)]], sampler maskSampler [[sampler(1)]]) {
+    const float w = mask.sample(maskSampler, in.maskUV).x;
+    const bool helper = simd_is_helper_thread();
+    const auto ballot = (simd_vote::vote_t)simd_ballot(!helper && (samples & 15u) == 15u);
+    const bool complete = !helper && ((ballot >> (lane & ~3u)) & 15u) == 15u;
+    float4 color = float4(0);
+    if (!complete || !flags[primitive])
+        color = layer.sample(colorSampler, in.colorUV);
+    return terrain_blend(base.sample(colorSampler, in.colorUV), color, w);
+}
 )MSL";
 
 struct Vertex {
@@ -115,7 +131,7 @@ struct Fixture {
     id<MTLRenderPipelineState> original, candidate;
 };
 
-static unsigned buildMesh(Fixture& f) {
+static unsigned buildMesh(Fixture& f, bool coverage) {
     std::vector<Vertex> vertices;
     std::vector<uint16_t> indices;
     std::vector<uint8_t> flags;
@@ -123,15 +139,27 @@ static unsigned buildMesh(Fixture& f) {
     for (unsigned i = 0; i < TotalTriangles; ++i) {
         const float x = -1.05f + float(i % Columns) * 0.18f + (i >= DrawTriangles ? 0.043f : 0);
         const float y = -1.10f + float((i / Columns) % Rows) * 0.30f - (i >= DrawTriangles ? 0.028f : 0);
-        const bool zero = (i * 7 + i / Columns) % 5 < 2;
+        const bool sliver = coverage && i == TotalTriangles - 1;
+        const bool zero = sliver || (i * 7 + i / Columns) % 5 < 2;
         const float z = i >= DrawTriangles ? 0.3f : 0.45f;
         const float u = zero ? 0.04f : 0.61f;
         const float textureShift = float(i % 7) * 0.17f;
-        const std::array<Vertex, 3> triangle{
+        std::array<Vertex, 3> triangle{
             Vertex{{x * 0.76f, y * 0.76f, z * 0.76f, 0.76f}, {u, 0.02f}, {textureShift, 0.2f}},
             Vertex{{(x + 0.30f) * 1.24f, (y + 0.04f) * 1.24f, z * 1.24f, 1.24f}, {u + 0.26f, 0.2f}, {18.4f, textureShift}},
             Vertex{{(x + 0.66f) * 0.98f, (y + 0.35f) * 0.98f, z * 0.98f, 0.98f}, {u + 0.08f, 0.86f}, {textureShift, 1.57f}},
         };
+        if (sliver) {
+            // The top row's covered sample lies in the triangle while its
+            // center extrapolates across the weight boundary.
+            const auto vertex = [](float px, float py, float weightU) {
+                return Vertex{{2 * px / Width - 1, 1 - 2 * py / Height, 0.01f, 1},
+                              {weightU, 0.4f}, {px / 128, 0.25f}};
+            };
+            triangle = {vertex(700.1f, Height / 2 + 0.10f, 0.38f),
+                        vertex(850.1f, Height / 2 + 0.10f, 0.38f),
+                        vertex(850.1f, Height / 2 + 0.22f, 0.43f)};
+        }
         for (const auto& v : triangle) {
             indices.push_back(static_cast<uint16_t>(vertices.size()));
             vertices.push_back(v);
@@ -183,7 +211,9 @@ static void render(const Fixture& f, bool classified, std::vector<unsigned char>
     [f.resolved getBytes:image.data() bytesPerRow:Width * 4 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
 }
 
-int main() {
+int main(int argc, char** argv) {
+    const bool coverage = argc == 2 && std::strcmp(argv[1], "--guard-coverage") == 0;
+    if (argc != (coverage ? 2 : 1)) fail("Usage: metal-terrain-primitive-probe [--guard-coverage]");
     @autoreleasepool {
         Fixture f{};
         f.device = MTLCreateSystemDefaultDevice();
@@ -206,6 +236,12 @@ int main() {
         pipeline.fragmentFunction = [library newFunctionWithName:@"terrain_classified"];
         f.candidate = [f.device newRenderPipelineStateWithDescriptor:pipeline error:&error];
         if (!f.candidate) fail("Unable to compile the primitive-classified sampler path", error);
+        const auto unguarded = f.candidate;
+        if (coverage) {
+            pipeline.fragmentFunction = [library newFunctionWithName:@"terrain_covered"];
+            f.candidate = [f.device newRenderPipelineStateWithDescriptor:pipeline error:&error];
+            if (!f.candidate) fail("Unable to compile the full-coverage primitive path", error);
+        }
         f.color = attachment(f.device, MTLPixelFormatRGBA8Unorm, Samples);
         f.depth = attachment(f.device, MTLPixelFormatDepth32Float, Samples);
         f.resolved = attachment(f.device, MTLPixelFormatRGBA8Unorm, 1);
@@ -223,7 +259,7 @@ int main() {
         f.colorSampler = [f.device newSamplerStateWithDescriptor:sampler];
         f.base = material(f.device, 71, false);
         f.mask = material(f.device, 0, true);
-        unsigned zeroTriangles = buildMesh(f);
+        unsigned zeroTriangles = buildMesh(f, coverage);
         std::vector<unsigned char> original(ImageBytes), tested(ImageBytes);
         for (unsigned phase = 0; phase < 2; phase++) {
             f.layer = material(f.device, 37 + phase * 31, false);
@@ -231,12 +267,25 @@ int main() {
             render(f, true, tested);
             if (original != tested) fail("First/native versus classified terrain pixels differ");
         }
+        unsigned unguardedPixels = 0;
+        if (coverage) {
+            const auto guarded = f.candidate;
+            f.candidate = unguarded;
+            render(f, true, tested);
+            f.candidate = guarded;
+            for (size_t i = 0; i < ImageBytes; i += 4)
+                unguardedPixels += std::memcmp(original.data() + i, tested.data() + i, 4) != 0;
+            if (!unguardedPixels) fail("The sliver did not expose extrapolation with four samples");
+        }
         std::memset(f.flags.contents, 1, f.flags.length);
         render(f, true, tested);
         if (original == tested) fail("The negative control did not exercise the nonzero layer");
         std::printf("{\"viewport\":[%lu,%lu],\"msaa\":%lu,\"triangles\":%lu,"
                     "\"classified_zero\":%u,\"complete_image_comparisons\":2,\"bytes_per_image\":%lu,"
-                    "\"invalid_classification_changed_image\":true}\n",
+                    "\"invalid_classification_changed_image\":true",
                     Width, Height, Samples, TotalTriangles, zeroTriangles, ImageBytes);
+        if (coverage)
+            std::printf(",\"coverage_guard\":true,\"unguarded_mismatching_pixels\":%u", unguardedPixels);
+        std::printf("}\n");
     }
 }

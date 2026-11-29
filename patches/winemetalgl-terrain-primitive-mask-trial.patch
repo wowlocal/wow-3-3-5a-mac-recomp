@@ -1,0 +1,905 @@
+diff --git a/src/core/api/copy_image.mm b/src/core/api/copy_image.mm
+--- a/src/core/api/copy_image.mm
++++ b/src/core/api/copy_image.mm
+@@ -129,6 +129,9 @@
+     if (!aligned(src, srcX, srcY, srcWidth, srcHeight, sbw, sbh) || !aligned(dst, dstX, dstY, dstWidth, dstHeight, dbw, dbh))
+         return ctx.setError(GL_INVALID_VALUE);
+     if (!srcWidth || !srcHeight || !srcDepth) return;
++    if (dstTarget != GL_RENDERBUFFER) {
++        if (Texture* texture = ctx.texture(dstName)) texture->root().terrainMaskUpload.reset();
++    }
+     id<MTLTexture> source = src.mtl;
+     if (src.samples > 1 && src.mtl.pixelFormat != dst.mtl.pixelFormat) {
+         // Multisample textures cannot go through a buffer: copy from a view
+diff --git a/src/core/api/texture.mm b/src/core/api/texture.mm
+--- a/src/core/api/texture.mm
++++ b/src/core/api/texture.mm
+@@ -11,6 +11,7 @@
+ #include <unordered_map>
+ #include <vector>
+
++#include "core/compat/terrain_primitives.h"
+ #include "core/context.h"
+ #include "core/draw.h"
+ #include "core/format/block_encode.h"
+@@ -263,7 +264,9 @@
+     }
+ }
+
+-void imageChanged(Context& ctx, Texture& tex) {
++void imageChanged(Context& ctx, Texture& tex, bool preserveTerrainMask = false) {
++    if (preserveTerrainMask && tex.terrainMaskUpload && tex.terrainMaskUpload->version == tex.version)
++        tex.terrainMaskUpload->version = tex.version + 1;
+     ++tex.version;
+     ctx.markDirty(kDirtyTextures | kDirtyFramebuffer);
+     // Another context of the share group sees what this one recorded once
+@@ -336,7 +339,7 @@
+         metalRegion(tex, x, y, z, w, h, d);
+         uploadStaged(ctx, tex, face, level, x, y, z, w, h, d, staging, static_cast<size_t>(w) * texel,
+                      static_cast<size_t>(w) * h * texel);
+-        imageChanged(ctx, tex);
++        imageChanged(ctx, tex, true);
+         return;
+     }
+     std::vector<uint8_t> texels(bytes);
+@@ -811,6 +814,7 @@
+ // Copies a read-framebuffer region into image (face, level) at (dx, dy, dz).
+ void copyRegion(Context& ctx, Texture& tex, int face, int level, int dx, int dy, int dz, int x, int y, int w, int h,
+                 const CopySource& src) {
++    tex.root().terrainMaskUpload.reset();
+     const TextureImage& image = tex.image(face, level);
+     // Pixels outside the read framebuffer are undefined; skip them.
+     const int x0 = std::max(0, x), y0 = std::max(0, y);
+@@ -1127,7 +1131,7 @@
+         // levels stay for when they come back (Foundation builds a mip chain
+         // a level at a time every frame, issue #12), up to a bound.
+         if (tex->views.size() > 64) tex->views.clear();
+-        imageChanged(ctx, *tex);
++        imageChanged(ctx, *tex, true);
+         return;
+     }
+     case GL_TEXTURE_SWIZZLE_R: case GL_TEXTURE_SWIZZLE_G: case GL_TEXTURE_SWIZZLE_B: case GL_TEXTURE_SWIZZLE_A:
+diff --git a/src/core/compat/arb_program.cpp b/src/core/compat/arb_program.cpp
+--- a/src/core/compat/arb_program.cpp
++++ b/src/core/compat/arb_program.cpp
+@@ -1309,6 +1309,8 @@
+             if (a.maskSample == b.sample) return {};
+     return layers;
+ }
++
++#include "core/compat/terrain_primitive_plan.inc"
+
+ class Emitter {
+ public:
+@@ -1322,8 +1324,11 @@
+     std::string run() {
+         const bool vs = p_.kind == Kind::Vertex;
+         const bool guarded = !vs && o_.skipZeroWeightLayers && !p_.guardedLayers.empty();
+-        std::string s = guarded ? "#version 450 compatibility\n" : "#version 130\n";
+-        if (guarded) {
++        const bool primitive = !vs && o_.primitiveTerrainMasks && !p_.guardedLayers.empty();
++        std::string s = (guarded || primitive) ? "#version 450 compatibility\n" : "#version 130\n";
++        if (primitive)
++            s += "layout(std140) uniform WmglTerrainMasks { uvec4 wmgl_terrain_flags[256]; };\n";
++        if (guarded || primitive) {
+             s += "#extension GL_KHR_shader_subgroup_basic : require\n"
+                  "#extension GL_KHR_shader_subgroup_ballot : require\n";
+         }
+@@ -1480,6 +1485,32 @@
+                      "    if (!wmgl_complete || ((wmgl_needed" + id + "[wmgl_quad_word] >> wmgl_quad_shift) & 15u) != 0u) "
+                      "wmgl_layer" + id + " = " + texture(b_.code[index]) + ";\n";
+                 s += instruction(b_.code[index], "wmgl_layer" + id);
++            }
++        } else if (primitive) {
++            // A partially covered pixel can interpolate outside the triangle
++            // at its center with MSAA. Only complete raster quads may use
++            // the proof. All other lanes keep the original implicit samples.
++            s += "    uint wmgl_prim = uint(gl_PrimitiveID);\n"
++                 "    uint wmgl_quad = gl_SubgroupInvocationID & ~3u;\n"
++                 "    uvec4 wmgl_covered = subgroupBallot(!gl_HelperInvocation && "
++                 "(uint(gl_SampleMaskIn[0]) & 15u) == 15u);\n"
++                 "    bool wmgl_complete = !gl_HelperInvocation && "
++                 "((wmgl_covered[wmgl_quad >> 5u] >> (wmgl_quad & 31u)) & 15u) == 15u;\n"
++                 "    uint wmgl_flags = wmgl_complete && wmgl_prim < 4096u ? "
++                 "(wmgl_terrain_flags[wmgl_prim >> 4u][(wmgl_prim >> 2u) & 3u] "
++                 ">> ((wmgl_prim & 3u) * 8u)) & 255u : 0u;\n";
++            for (size_t index = 0; index < b_.code.size(); index++) {
++                auto found = std::find_if(p_.guardedLayers.begin(), p_.guardedLayers.end(),
++                                          [&](const auto& plane) { return plane.sample == index; });
++                if (found == p_.guardedLayers.end()) {
++                    s += instruction(b_.code[index]);
++                    continue;
++                }
++                const auto bit = std::to_string(1u << found->weightComponent);
++                const std::string name = "wmgl_layer" + std::to_string(index);
++                s += "    vec4 " + name + " = vec4(0.0);\n"
++                     "    if ((wmgl_flags & " + bit + "u) == 0u) " + name + " = " + texture(b_.code[index]) + ";\n";
++                s += instruction(b_.code[index], name);
+             }
+         } else {
+             for (const Instruction& in : b_.code) s += instruction(in);
+@@ -1750,6 +1781,20 @@
+         out->body.reset();
+     }
+     return out;
++}
++
++int primitiveTerrainMaskUnit(const Parsed& vertex, const Parsed& fragment) {
++    const auto layers = fragment.guardedLayers.size();
++    if (!vertex.body || !fragment.body || !layers || layers > 3) return -1;
++    const auto maskSample = fragment.guardedLayers[0].maskSample;
++    const auto& mask = fragment.body->code[maskSample];
++    uint32_t components = 0;
++    for (const auto& layer : fragment.guardedLayers) {
++        if (layer.maskSample != maskSample || layer.weightComponent >= layers) return -1;
++        components |= 1u << layer.weightComponent;
++    }
++    if (components != (1u << layers) - 1 || !terrainMaskOutput(*vertex.body, mask.src[0].index, int(layers))) return -1;
++    return mask.unit;
+ }
+
+ EmitKey emitKey(const Parsed& p, const EmitOptions& o) {
+@@ -1762,6 +1807,7 @@
+         const uint32_t pointCoords = o.pointCoordReplace & p.texCoordRead;
+         std::memcpy(key.data() + 2, &pointCoords, sizeof pointCoords);
+         key[6] = static_cast<char>(o.skipZeroWeightLayers && !p.guardedLayers.empty());
++        key[7] = static_cast<char>(o.primitiveTerrainMasks && !p.guardedLayers.empty());
+     }
+     return key;
+ }
+diff --git a/src/core/compat/arb_program.h b/src/core/compat/arb_program.h
+--- a/src/core/compat/arb_program.h
++++ b/src/core/compat/arb_program.h
+@@ -99,6 +99,7 @@
+     uint8_t clipPlanes = 0;     // vertex (position-invariant): user clip planes enabled
+     uint32_t pointCoordReplace = 0;  // fragment: texture coordinates replaced by gl_PointCoord
+     bool skipZeroWeightLayers = false;
++    bool primitiveTerrainMasks = false;
+ };
+
+ // The uniform array of a stage's program.env[] (`env`) or program.local[]:
+@@ -107,8 +108,9 @@
+
+ // The bits of EmitOptions that change emit()'s output for this program
+ // (cache keys).
+-using EmitKey = std::array<char, 7>;
++using EmitKey = std::array<char, 8>;
+ EmitKey emitKey(const Parsed& program, const EmitOptions& options);
++int primitiveTerrainMaskUnit(const Parsed& vertex, const Parsed& fragment);
+
+ inline constexpr char kPackedVertexParameters[] = "arb_vpPacked";
+ struct UniformPadding {
+diff --git a/src/core/compat/arb_programs.mm b/src/core/compat/arb_programs.mm
+--- a/src/core/compat/arb_programs.mm
++++ b/src/core/compat/arb_programs.mm
+@@ -16,6 +16,18 @@
+ #include "core/program.h"
+ #include "core/util/log.h"
+
++namespace wmgl {
++
++bool terrainPrimitiveEnabled() {
++    static const bool enabled = [] {
++        auto* value = std::getenv("WINEMETALGL_TERRAIN_PRIMITIVE_MASK");
++        return value && !std::strcmp(value, "1");
++    }();
++    return enabled;
++}
++
++}  // namespace wmgl
++
+ namespace wmgl::compat {
+ namespace {
+
+@@ -156,6 +168,10 @@
+                               !ctx.state.drawFramebuffer && !ctx.state.sampleShading && !f.alphaTest &&
+                               (mode == GL_TRIANGLES || mode == GL_TRIANGLE_STRIP || mode == GL_TRIANGLE_FAN) &&
+                               terrainWeightTextures(ctx, *fp);
++    fo.primitiveTerrainMasks = terrainPrimitiveEnabled() && !fo.skipZeroWeightLayers && vp && fp &&
++                               !fp->guardedLayers.empty() && !ctx.state.drawFramebuffer &&
++                               !ctx.state.sampleShading && !f.alphaTest && mode == GL_TRIANGLES &&
++                               terrainWeightTextures(ctx, *fp);
+     vo.flat = fo.flat = f.shadeModel == GL_FLAT;
+     vo.clipPlanes = static_cast<uint8_t>(ctx.state.clipDistanceEnables & 0xff);
+     // Back colours: VERTEX_PROGRAM_TWO_SIDE after a vertex program, two-sided lighting after fixed-function.
+@@ -199,6 +215,12 @@
+     if (it == cache.end()) {
+         // Programs reloaded or deleted leave entries behind: start over past a bound.
+         if (cache.size() >= 1024) cache.clear();
++        int maskUnit = fo.primitiveTerrainMasks ? arb::primitiveTerrainMaskUnit(*vp, *fp) : -1;
++        if (fo.primitiveTerrainMasks && maskUnit < 0 && terrainWeightLog()) {
++            std::fprintf(stderr, "winemetalgl: terrain primitive UV guard declined program %llu\n",
++                         (unsigned long long)stage[0]->serial);
++        }
++        fo.primitiveTerrainMasks = maskUnit >= 0;
+         std::string vs, fs;
+         arb::UniformPadding padding = vp ? arb::uniformPadding(*vp) : arb::UniformPadding{};
+         if (vp) vs = arb::emit(*vp, vo, &padding);
+@@ -210,14 +232,37 @@
+             if (vp->genericRead >> n & 1u) bindings["arb_attrib" + std::to_string(n)] = static_cast<GLuint>(n);
+         std::string log;
+         ArbLinked linked;
+-        linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++        int terrainSlot = -1;
++        auto linkStages = [&] {
++            auto program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++            if (!fo.primitiveTerrainMasks) return program;
++            constexpr auto fragment = shader::Stage::Fragment;
++            if (program && program->linked->function(fragment)) {
++                for (const auto& block : program->linked->link.blocks) {
++                    const int slot = block.stageSlot[static_cast<int>(fragment)];
++                    if (block.name == "WmglTerrainMasks" && slot >= 0) {
++                        terrainSlot = slot;
++                        return program;
++                    }
++                }
++            }
++            if (terrainWeightLog())
++                std::fprintf(stderr, "winemetalgl: terrain primitive shader fallback (link, Metal or mask slot)\n%s\n",
++                             log.c_str());
++            terrainSlot = -1;
++            fo.primitiveTerrainMasks = false;
++            fs = arb::emit(*fp, fo);
++            log.clear();
++            return linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++        };
++        linked.program = linkStages();
+         if (fo.skipZeroWeightLayers) {
+             if (!linked.program) {
+                 std::fprintf(stderr, "winemetalgl: zero-weight terrain shader fallback\n%s\n", log.c_str());
+                 fo.skipZeroWeightLayers = false;
+                 fs = arb::emit(*fp, fo);
+                 log.clear();
+-                linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++                linked.program = linkStages();
+             } else if (terrainWeightLog()) {
+                 std::fprintf(stderr, "winemetalgl: zero-weight terrain shader %llu layers=%zu\n",
+                              static_cast<unsigned long long>(stage[1]->serial), fp->guardedLayers.size());
+@@ -232,7 +277,7 @@
+                 padding = {};
+                 vs = arb::emit(*vp, vo, &padding);
+                 log.clear();
+-                linked.program = linkInternalProgram(vs, fs, "ff_tex", log, bindings);
++                linked.program = linkStages();
+             } else {
+                 linked.packedOffset = offset + packed.first * 16;
+                 linked.packedSource = packed.base;
+@@ -255,6 +300,12 @@
+         } else {
+             WMGL_TRACE(Shader, "ARB program %zu built", cache.size() + 1);
+             Program& p = *linked.program;
++            if (terrainSlot >= 0) {
++                p.linked->terrainPrimitive = {maskUnit, terrainSlot, static_cast<uint8_t>(fp->guardedLayers.size())};
++                if (terrainWeightLog())
++                    std::fprintf(stderr, "winemetalgl: terrain primitive shader %llu layers=%zu slot=%d\n",
++                                 (unsigned long long)stage[1]->serial, fp->guardedLayers.size(), terrainSlot);
++            }
+             for (int i = 0; i < 2; ++i) {
+                 const arb::Parsed* parsed = i == 0 ? vp : fp;
+                 if (!parsed) continue;
+diff --git a/src/core/compat/terrain_primitive_draw.inc b/src/core/compat/terrain_primitive_draw.inc
+new file mode 100644
+--- /dev/null
++++ b/src/core/compat/terrain_primitive_draw.inc
+@@ -0,0 +1,187 @@
++namespace {
++
++FILE* terrainPrimitiveLog() {
++    static FILE* result = []() -> FILE* {
++        const char* path = std::getenv("OCERZ_WMGL_TERRAIN_PRIMITIVE_LOG");
++        return path && *path ? std::fopen(path, "wx") : nullptr;
++    }();
++    return result;
++}
++
++void terrainDeclined(const char* reason) {
++    if (auto* log = terrainPrimitiveLog())
++        std::fprintf(log, "X %s\n", reason);
++}
++
++uint64_t terrainHash(uint64_t value, uint64_t next) {
++    return (value ^ (next + UINT64_C(0x9e3779b97f4a7c15) + (value << 6) + (value >> 2)));
++}
++
++bool maskEndpoint(float p, float origin, float scale, float shift, float& min, float& max) {
++    const float delta = p - origin;
++    volatile float product = delta * scale;
++    const float separate = product + shift, fused = std::fma(delta, scale, shift);
++    if (!std::isfinite(separate) || !std::isfinite(fused) ||
++        std::abs(separate) > 4.f || std::abs(fused) > 4.f)
++        return false;
++    min = std::min(min, std::min(separate, fused));
++    max = std::max(max, std::max(separate, fused));
++    return true;
++}
++
++std::pair<int, int> bilinearRange(float minimum, float maximum, int extent) {
++    int low = int(std::floor(std::clamp(minimum, 0.f, 1.f) * extent - 0.5f));
++    int high = int(std::floor(std::clamp(maximum, 0.f, 1.f) * extent - 0.5f)) + 1;
++    return {std::max(0, low - 1), std::min(extent - 1, high + 1)};
++}
++
++}  // namespace
++
++id<MTLBuffer> DrawState::terrainPrimitiveFlags(
++    LinkedProgram& program, const PipelineKey& key, GLsizei count, const uint8_t* clientIndices,
++    id<MTLBuffer> nativeIndices, NSUInteger indexOffset, MTLIndexType indexType, GLint indexedBase) {
++    const auto& metadata = program.terrainPrimitive;
++    if (metadata.maskSlot < 0) return nil;
++    const auto reject = [](const char* reason) -> id<MTLBuffer> { terrainDeclined(reason); return nil; };
++    if (key.sampleCount != 4 || count <= 0 || count % 3 || unsigned(count / 3) > compat::kTerrainPrimitiveLimit ||
++        ctx_.state.primitiveRestart || ctx_.state.primitiveRestartFixedIndex)
++        return reject("primitive-format");
++    if (metadata.maskUnit < 0 || metadata.maskUnit >= ContextState::kMaxTextureUnits)
++        return reject("mask-unit");
++    const auto& unit = ctx_.state.textureUnits[metadata.maskUnit];
++    Texture* tex = unit.bound[kTex2D].get();
++    if (!tex || !tex->terrainMaskUpload || tex->viewOf || tex->shaderWrite || tex->baseLevel != 0 ||
++        tex->swizzle[0] != GL_RED ||
++        tex->swizzle[1] != GL_GREEN || tex->swizzle[2] != GL_BLUE)
++        return reject("mask-snapshot");
++    const auto& mask = tex->terrainMaskUpload;
++    if (mask->version != tex->version || mask->storage != (__bridge const void*)tex->mtl)
++        return reject("mask-version");
++    const auto& sampler = unit.sampler ? unit.sampler->params : tex->sampler;
++    if (sampler.minFilter != GL_LINEAR || sampler.magFilter != GL_LINEAR || sampler.maxAnisotropy != 1.0f ||
++        sampler.wrapS != GL_CLAMP_TO_EDGE || sampler.wrapT != GL_CLAMP_TO_EDGE || sampler.compareMode != GL_NONE ||
++        sampler.lodBias != 0.0f)
++        return reject("weight-sampler");
++    bool actualView = false;
++    if (preparedProgram_ == &program) {
++        const auto& locations = program.link.samplers;
++        for (size_t i = 0; i < locations.size() && i < preparedSamplers_.size(); i++) {
++            const auto& prepared = preparedSamplers_[i];
++            if (prepared.texture != tex || locations[i].stageTexture[static_cast<int>(Stage::Fragment)] < 0)
++                continue;
++            id<MTLTexture> view = prepared.view;
++            if (view == tex->mtl ||
++                (view.parentTexture == tex->mtl && view.parentRelativeLevel == 0 && view.parentRelativeSlice == 0 &&
++                 view.pixelFormat == MTLPixelFormatRGBA8Unorm && view.textureType == MTLTextureType2D &&
++                 view.swizzle.red == MTLTextureSwizzleRed && view.swizzle.green == MTLTextureSwizzleGreen &&
++                 view.swizzle.blue == MTLTextureSwizzleBlue))
++                actualView = true;
++        }
++    }
++    if (!actualView) return reject("mask-view");
++
++    auto& vao = *ctx_.state.vertexArray;
++    const VertexAttrib& position = attribFor(vao, kConvVertex);
++    Buffer* vertex = position.buffer.get();
++    const auto& attr = key.attributes[kConvVertex];
++    if (!vertex || vertex->mapped || vertex->pinned || !vertex->mtl || !position.enabled ||
++        attr.format != MTLVertexFormatFloat3 || attr.layout >= key.layoutCount ||
++        key.layouts[attr.layout].stride != 24 || encoderState_.vertexBuffers[attr.layout] != vertex->mtl ||
++        (vertex->lastWriteSerial && !ctx_.stream().queue().isComplete(vertex->lastWriteSerial)))
++        return reject("vertex-storage");
++    const uint8_t* positionBytes = vertex->shadowCurrent() ? vertex->shadow.data() : vertex->contents();
++    if (!positionBytes) return reject("vertex-contents");
++    // Exactly the binding and signed base the native drawIndexed call uses.
++    const int64_t first = int64_t(encoderState_.vertexBufferOffsets[attr.layout]) + attr.offset + 24LL * indexedBase;
++    if (first < 0 || first > vertex->size) return reject("vertex-base");
++    const unsigned indexBytes = indexType == MTLIndexTypeUInt16 ? 2 : 4;
++    const size_t byteCount = size_t(count) * indexBytes;
++    const uint8_t* indices = clientIndices;
++    if (!indices) {
++        Buffer* element = vao.elementBuffer.get();
++        if (!nativeIndices || !element || element->mtl != nativeIndices || element->pinned || element->mapped ||
++            indexOffset > size_t(element->size) || byteCount > size_t(element->size) - indexOffset ||
++            (element->lastWriteSerial && !ctx_.stream().queue().isComplete(element->lastWriteSerial)))
++            return reject("index-storage");
++        auto* data = element->shadowCurrent() ? element->shadow.data() : element->contents();
++        if (!data) return reject("index-contents");
++        indices = data + indexOffset;
++    }
++    const auto& env = ctx_.arb.env[0];
++    const unsigned layers = metadata.layers;
++    const std::array<float, 6> coefficients{env[23][0], env[23][1], env[19 + layers][0], env[19 + layers][1],
++                                            env[14 + layers][0], env[14 + layers][1]};
++    std::array<uint32_t, 6> words;
++    std::memcpy(words.data(), coefficients.data(), sizeof words);
++    uint64_t keyValue = terrainHash(reinterpret_cast<uintptr_t>(vertex), reinterpret_cast<uintptr_t>(mask.get()));
++    keyValue = terrainHash(terrainHash(keyValue, uint64_t(first)), vertex->version);
++    keyValue = terrainHash(terrainHash(keyValue, byteCount), indexBytes | (layers << 8));
++    for (auto word : words) keyValue = terrainHash(keyValue, word);
++    uint64_t prefix = 0;
++    std::memcpy(&prefix, indices, std::min(sizeof prefix, byteCount));
++    keyValue = terrainHash(keyValue, prefix);
++    const uint64_t serial = ctx_.stream().serial();
++    auto where = terrainPrimitiveCache_.find(keyValue);
++    if (where != terrainPrimitiveCache_.end()) {
++        const auto& old = where->second;
++        if (old.vertex.get() == vertex && old.mask == mask && old.vertexVersion == vertex->version &&
++            old.first == first && old.words == words && old.layers == layers && old.indexBytes == indexBytes &&
++            old.indices.size() == byteCount && !std::memcmp(old.indices.data(), indices, byteCount)) {
++            if (auto* log = terrainPrimitiveLog())
++                std::fprintf(log, "D %llu %u %u 1\n", (unsigned long long)serial, unsigned(count / 3), old.omitted);
++            return old.flags;
++        }
++    }
++
++    if (!mask->zeroTable)
++        mask->zeroTable = std::make_shared<compat::TerrainMask>(mask->width, mask->height, mask->version,
++                                                                mask->storage, mask->texels.data(), mask->width * 4);
++    const auto& table = *mask->zeroTable;
++    std::array<uint32_t, compat::kTerrainPrimitiveLimit / 4> flags{};
++    unsigned removed = 0;
++    for (unsigned i = 0; i < unsigned(count / 3); i++) {
++        float minX = INFINITY, minY = INFINITY, maxX = -INFINITY, maxY = -INFINITY;
++        bool valid = true;
++        for (unsigned j = 0; j < 3; j++) {
++            uint32_t index = 0;
++            std::memcpy(&index, indices + (i * 3 + j) * indexBytes, indexBytes);
++            const uint64_t at = uint64_t(first) + 24ull * index;
++            if (at > uint64_t(vertex->size) || uint64_t(vertex->size) - at < 12)
++                return reject("vertex-index");
++            float v[2];
++            std::memcpy(v, positionBytes + at, sizeof(v));
++            valid &= maskEndpoint(v[1], coefficients[1], coefficients[3], coefficients[5], minX, maxX) &&
++                     maskEndpoint(v[0], coefficients[0], coefficients[2], coefficients[4], minY, maxY);
++        }
++        if (!valid) continue;
++        const auto [x0, x1] = bilinearRange(minX, maxX, table.width);
++        const auto [y0, y1] = bilinearRange(minY, maxY, table.height);
++        unsigned current = 0;
++        for (unsigned layer = 0; layer < layers; layer++) {
++            if (!table.containsNonzero(layer, x0, x1, y0, y1)) {
++                current |= 1u << layer;
++                ++removed;
++            }
++        }
++        flags[i / 4] |= current << (8 * (i % 4));
++    }
++    id<MTLBuffer> nativeFlags = removed ? [Device::get().mtl() newBufferWithBytes:flags.data() length:sizeof(flags)
++                                                                          options:MTLResourceStorageModeShared] : nil;
++    if (removed && !nativeFlags) return reject("mask-buffer");
++    if (terrainPrimitiveCache_.size() >= 2048) terrainPrimitiveCache_.clear();
++    TerrainPrimitiveEntry replacement;
++    replacement.vertex = position.buffer;
++    replacement.vertexVersion = vertex->version;
++    replacement.mask = mask;
++    replacement.first = first;
++    replacement.words = words;
++    replacement.layers = layers;
++    replacement.indexBytes = indexBytes;
++    replacement.indices.assign(indices, indices + byteCount);
++    replacement.flags = nativeFlags;
++    replacement.omitted = removed;
++    terrainPrimitiveCache_[keyValue] = std::move(replacement);
++    if (auto* log = terrainPrimitiveLog())
++        std::fprintf(log, "D %llu %u %u 0\n", (unsigned long long)serial, unsigned(count / 3), removed);
++    return nativeFlags;
++}
+diff --git a/src/core/compat/terrain_primitive_plan.inc b/src/core/compat/terrain_primitive_plan.inc
+new file mode 100644
+--- /dev/null
++++ b/src/core/compat/terrain_primitive_plan.inc
+@@ -0,0 +1,65 @@
++std::string terrainEnvironmentLane(const std::string& expression, unsigned channel) {
++    const std::string prefix = "arb_vpEnv[";
++    if (expression.compare(0, prefix.size(), prefix) != 0 || expression.back() != ']') return {};
++    const auto id = expression.substr(prefix.size(), expression.size() - prefix.size() - 1);
++    if (id.empty() || id.find_first_not_of("0123456789") != std::string::npos) return {};
++    return "e" + id + kComp[channel];
++}
++
++std::string terrainSymbol(const Body& body, size_t before, const Operand& operand, unsigned lane, unsigned depth) {
++    if (depth > 16 || operand.extended || operand.relative >= 0) return {};
++    const unsigned channel = operand.swizzle[lane];
++    std::string result;
++    if (operand.base == Operand::In && operand.input == Input::Conventional && operand.index == 0) {
++        result = std::string("p") + kComp[channel];
++    } else if (operand.base == Operand::Static) {
++        result = terrainEnvironmentLane(operand.expr, channel);
++    } else if (operand.base == Operand::Array) {
++        if (operand.index < 0 || size_t(operand.index) >= body.arrays.size()) return {};
++        const auto& array = body.arrays[operand.index];
++        if (operand.offset < 0 || size_t(operand.offset) >= array.elements.size()) return {};
++        result = terrainEnvironmentLane(array.elements[operand.offset], channel);
++    } else if (operand.base == Operand::Temp) {
++        size_t at = previousWrite(body, before, operand.index, 1u << channel);
++        if (at == body.code.size()) return {};
++        const auto& op = body.code[at];
++        if (op.saturate) return {};
++        auto a = terrainSymbol(body, at, op.src[0], channel, depth + 1);
++        if (a.empty()) return {};
++        if (op.op == Op::MOV) {
++            result = std::move(a);
++        } else if (op.op == Op::ADD || op.op == Op::SUB || op.op == Op::MUL) {
++            auto b = terrainSymbol(body, at, op.src[1], channel, depth + 1);
++            if (b.empty()) return {};
++            if (op.op == Op::SUB) b = "-" + b;
++            if (b < a) std::swap(a, b);
++            result = "(" + a + (op.op == Op::MUL ? "*" : "+") + b + ")";
++        }
++    }
++    return operand.negate && !result.empty() ? "-" + result : result;
++}
++
++bool terrainMaskOutput(const Body& body, int coordinate, int layers) {
++    for (unsigned lane = 0; lane < 2; lane++) {
++        bool found = false;
++        for (size_t at = body.code.size(); at-- > 0;) {
++            const auto& inst = body.code[at];
++            const auto& dest = inst.dst;
++            if (dest.base != Dest::Out || dest.output != Output::TexCoord || dest.index != coordinate ||
++                !(dest.mask & (1u << lane)))
++                continue;
++            if (inst.saturate || inst.op != Op::ADD) return false;
++            auto a = terrainSymbol(body, at, inst.src[0], lane, 0);
++            auto b = terrainSymbol(body, at, inst.src[1], lane, 0);
++            if (b < a) std::swap(a, b);
++            const char axis = lane ? 'x' : 'y';
++            const std::string expected = "((-e23" + std::string(1, axis) + "+p" + axis + ")*e" +
++                                         std::to_string(19 + layers) + axis + ")";
++            if (a != expected || b != "e" + std::to_string(14 + layers) + axis) return false;
++            found = true;
++            break;
++        }
++        if (!found) return false;
++    }
++    return true;
++}
+diff --git a/src/core/compat/terrain_primitives.h b/src/core/compat/terrain_primitives.h
+new file mode 100644
+--- /dev/null
++++ b/src/core/compat/terrain_primitives.h
+@@ -0,0 +1,62 @@
++#pragma once
++
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <memory>
++#include <vector>
++
++namespace wmgl {
++
++bool terrainPrimitiveEnabled();
++
++namespace compat {
++
++constexpr unsigned kTerrainPrimitiveLimit = 4096;
++constexpr unsigned kTerrainPrimitiveMaskWords = kTerrainPrimitiveLimit / 16;
++
++struct TerrainPrimitiveProgram {
++    int maskUnit = -1, maskSlot = -1;
++    uint8_t layers = 0;
++};
++
++struct TerrainMask {
++    unsigned width, height;
++    uint64_t version;
++    const void* storage;
++    std::array<std::vector<uint32_t>, 3> integrals;
++
++    TerrainMask(unsigned w, unsigned h, uint64_t generation, const void* identity, const uint8_t* data, size_t pitch)
++        : width(w), height(h), version(generation), storage(identity) {
++        const unsigned stride = w + 1;
++        for (unsigned c = 0; c < integrals.size(); c++) {
++            auto& field = integrals[c];
++            field.resize(stride * (h + 1));
++            for (unsigned y = 0; y < h; y++) {
++                uint32_t row = 0;
++                for (unsigned x = 0; x < w; x++) {
++                    row += data[y * pitch + x * 4 + c] != 0;
++                    field[(y + 1) * stride + x + 1] = field[y * stride + x + 1] + row;
++                }
++            }
++        }
++    }
++
++    bool containsNonzero(unsigned c, int x0, int x1, int y0, int y1) const {
++        const auto& area = integrals[c];
++        const unsigned stride = width + 1;
++        return area[(y1 + 1) * stride + x1 + 1] + area[y0 * stride + x0] !=
++               area[(y1 + 1) * stride + x0] + area[y0 * stride + x1 + 1];
++    }
++};
++
++struct TerrainMaskUpload {
++    unsigned width = 0, height = 0;
++    uint64_t version = 0;
++    const void* storage = nullptr;
++    std::vector<uint8_t> texels;
++    std::shared_ptr<TerrainMask> zeroTable;
++};
++
++}  // namespace compat
++}  // namespace wmgl
+diff --git a/src/core/draw.h b/src/core/draw.h
+--- a/src/core/draw.h
++++ b/src/core/draw.h
+@@ -403,7 +403,23 @@
+         id<MTLTexture> view;
+         id<MTLSamplerState> sampler;
+         Texture* texture;
++    };
++    struct TerrainPrimitiveEntry {
++        RefPtr<Buffer> vertex;
++        uint64_t vertexVersion = 0;
++        std::shared_ptr<compat::TerrainMaskUpload> mask;
++        int64_t first = 0;
++        std::array<uint32_t, 6> words{};
++        unsigned layers = 0, indexBytes = 0, omitted = 0;
++        std::vector<uint8_t> indices;
++        id<MTLBuffer> flags = nil;
+     };
++    std::unordered_map<uint64_t, TerrainPrimitiveEntry> terrainPrimitiveCache_;
++    id<MTLBuffer> preparedTerrainFlags_ = nil;
++    id<MTLBuffer> terrainPrimitiveFlags(LinkedProgram& program, const PipelineKey& key, GLsizei count,
++                                      const uint8_t* clientIndices, id<MTLBuffer> nativeIndices,
++                                      NSUInteger indexOffset, MTLIndexType indexType, GLint indexedBase);
++
+     std::vector<PreparedSampler> preparedSamplers_;
+     const LinkedProgram* preparedProgram_ = nullptr;
+     void applyDynamicState(id<MTLRenderCommandEncoder> encoder, const RenderTargetDesc& target);
+diff --git a/src/core/draw.mm b/src/core/draw.mm
+--- a/src/core/draw.mm
++++ b/src/core/draw.mm
+@@ -73,6 +73,7 @@
+     if (a.type == GL_TEXTURE) {
+         Texture* tex = a.texture.get();
+         if (!tex || !ensureTextureStorage(ctx, *tex)) return false;
++        tex->root().terrainMaskUpload.reset();
+         tex->root().touchSerial = ctx.stream().serial();  // rendered to (or read) in this command buffer
+         const int face = a.cubeFace ? static_cast<int>(a.cubeFace - GL_TEXTURE_CUBE_MAP_POSITIVE_X) : 0;
+         const TextureImage& image = tex->image(face, a.level);
+@@ -1213,7 +1214,10 @@
+             const uint64_t serial = ctx_.stream().serial();
+             u.texture->lastUseSerial = serial;
+             u.texture->root().touchSerial = serial;
+-            if (u.access != GL_READ_ONLY) ctx_.stream().noteShaderWrites();
++            if (u.access != GL_READ_ONLY) {
++                u.texture->root().terrainMaskUpload.reset();
++                ctx_.stream().noteShaderWrites();
++            }
+             // Stores to a buffer image change the buffer: CPU reads and later uploads wait for this draw.
+             if (Buffer* buffer = u.texture->buffer.get(); buffer && u.access != GL_READ_ONLY) {
+                 buffer->lastUseSerial = buffer->lastWriteSerial = serial;
+@@ -1360,7 +1364,16 @@
+             if (slot < 0) continue;
+             id<MTLBuffer> buffer = zero;
+             NSUInteger offset = 0;
+-            uniformBlockBuffer(program, b, buffer, offset);
++            if (!vertex && slot == program.terrainPrimitive.maskSlot) {
++                static id<MTLBuffer> fallback = [] {
++                    std::array<uint8_t, compat::kTerrainPrimitiveLimit> empty{};
++                    return [Device::get().mtl() newBufferWithBytes:empty.data() length:empty.size()
++                                                       options:MTLResourceStorageModeShared];
++                }();
++                buffer = preparedTerrainFlags_ ? preparedTerrainFlags_ : fallback;
++            } else {
++                uniformBlockBuffer(program, b, buffer, offset);
++            }
+             // A buffer the encoder has in the slot is not set again; a new offset alone is cheaper.
+             const int tracked = slot - static_cast<int>(shader::kSlotFirstUniformBlock);
+             if (tracked >= 0 && tracked < 14) {
+@@ -2277,6 +2290,8 @@
+ }
+ }  // namespace
+
++#include "core/compat/terrain_primitive_draw.inc"
++
+ bool DrawState::issue(GLenum mode, GLint first, GLsizei count, GLsizei instances, const uint32_t* indexData,
+                       id<MTLBuffer> indexBuffer, NSUInteger indexOffset, MTLIndexType indexType, GLint baseVertex,
+                       GLint minVertex, GLsizei vertexSpan, bool listed, const IndirectSource* indirect,
+@@ -2345,7 +2360,14 @@
+         encoderState_.pipeline = pipeline;
+     }
+     phase.switchTo(&stats::Frame::drawBindNanos);
++    if (program.terrainPrimitive.maskSlot >= 0 && mode == GL_TRIANGLES && !points && !indirect && instances == 1 &&
++        !key.sampleShading && !key.countFragments && (listed || !rotateProvoking(mode, program)) &&
++        (!Device::get().caps().drawOffsets16 || drawOffsetFits(int64_t{baseVertex} - rebase))) {
++        preparedTerrainFlags_ = terrainPrimitiveFlags(program, key, count, clientIndexBytes, indexBuffer, indexOffset,
++                                                     indexType, baseVertex - rebase);
++    }
+     bindDrawState(encoder, program);
++    preparedTerrainFlags_ = nil;
+     if (program.link.xfbVertexCapture) bindCaptureDefaults(encoder, program);
+     phase.switchTo(&stats::Frame::drawEncodeNanos);
+
+diff --git a/src/core/objects.h b/src/core/objects.h
+--- a/src/core/objects.h
++++ b/src/core/objects.h
+@@ -20,6 +20,8 @@
+ #include "core/gl/types.h"
+ #include "core/util/ref.h"
+
++#include "core/compat/terrain_primitives.h"
++
+ namespace wmgl {
+
+ class Program;
+@@ -276,6 +278,7 @@
+     // An image was defined without data (glTexStorage*, glTexImage* with a
+     // null pointer, multisample images): the next new storage starts zeroed.
+     bool zeroStorage = false;
++    std::shared_ptr<compat::TerrainMaskUpload> terrainMaskUpload;
+     // Cached views keyed by (base, max, swizzle, format) for sampling.
+     struct View { uint64_t key; id<MTLTexture> view; };
+     std::vector<View> views;
+diff --git a/src/core/program.h b/src/core/program.h
+--- a/src/core/program.h
++++ b/src/core/program.h
+@@ -12,6 +12,8 @@
+
+ #include "core/shader/compiler.h"
+
++#include "core/compat/terrain_primitives.h"
++
+ namespace wmgl {
+
+ class Program;
+@@ -97,6 +99,7 @@
+     // On the evaluation executable: a Metal tessellation pipeline could not
+     // be built, so its patches are tessellated on the CPU.
+     std::atomic<bool> metalTessellationFailed{false};
++    compat::TerrainPrimitiveProgram terrainPrimitive;
+     // A pass without colour attachments (shadow maps, depth pre-passes) may
+     // draw this program without its fragment function: it writes no depth
+     // or sample mask, discards nothing and writes no memory, so the
+diff --git a/src/core/shader/compiler.cpp b/src/core/shader/compiler.cpp
+--- a/src/core/shader/compiler.cpp
++++ b/src/core/shader/compiler.cpp
+@@ -415,6 +415,18 @@
+
+ }  // namespace
+
++// SPIRV-Cross lowers the single sample-mask element to a scalar at the
++// Metal entry point. The internal ARB wrapper can forward that value to a
++// helper while retaining its SPIR-V array type in the helper's signature.
++void scalarizeTerrainCoverageMask(std::string& msl) {
++    if (msl.find("struct WmglTerrainMasks\n{") == std::string::npos ||
++        msl.find("uint gl_SampleMaskIn [[sample_mask]]") == std::string::npos)
++        return;
++    constexpr char array[] = "thread uint (&gl_SampleMaskIn)[1]";
++    const size_t at = msl.find(array);
++    if (at != std::string::npos) msl.replace(at, sizeof array - 1, "thread uint& gl_SampleMaskIn");
++}
++
+ std::string fragmentSampleMaskInPerSample(const std::string& msl) {
+     size_t body = 0;
+     const std::string mask = fragmentParameter(msl, " [[sample_mask]]", body);
+@@ -4515,6 +4527,7 @@
+             if (s == static_cast<int>(Stage::Fragment)) {
+                 stage.usesPointCoord = patchPointCoord(stage.msl);
+                 stage.flatInputs = hasFlatInputs(stage.msl);
++                scalarizeTerrainCoverageMask(stage.msl);
+                 stage.msl = fragmentSampleMaskInPerSample(stage.msl);
+             }
+             // WINEMETALGL_DUMP_SHADERS=1 prints every generated MSL stage (debugging aid).
+diff --git a/src/core/texture_storage.mm b/src/core/texture_storage.mm
+--- a/src/core/texture_storage.mm
++++ b/src/core/texture_storage.mm
+@@ -922,6 +922,24 @@
+                   const TransientAllocation& staging, size_t bytesPerRow, size_t bytesPerImage) {
+     uploadFromBuffer(ctx, tex, face, level, x, y, z, width, height, depth, staging.buffer, staging.offset, bytesPerRow,
+                      bytesPerImage, false);
++    // Capture the normalized bytes before the transient upload is released.
++    // Bind-time validation also requires the original storage and generation.
++    if (terrainPrimitiveEnabled() && tex.target == GL_TEXTURE_2D && !tex.viewOf && !tex.shaderWrite &&
++        tex.mtl != nil && tex.mtl.pixelFormat == MTLPixelFormatRGBA8Unorm &&
++        face == 0 && level == 0 && x == 0 && y == 0 && z == 0 && depth == 1 && width > 1 && height > 1 &&
++        width <= 128 && height <= 128 && width == int(tex.mtl.width) && height == int(tex.mtl.height) &&
++        staging.data && bytesPerRow >= size_t(width) * 4 && bytesPerImage >= bytesPerRow * size_t(height)) {
++        auto mask = std::make_shared<compat::TerrainMaskUpload>();
++        mask->width = width;
++        mask->height = height;
++        mask->version = tex.version;
++        mask->storage = (__bridge const void*)tex.mtl;
++        mask->texels.resize(size_t(width) * height * 4);
++        const auto* source = static_cast<const uint8_t*>(staging.data);
++        for (int row = 0; row < height; row++)
++            std::memcpy(mask->texels.data() + size_t(row) * width * 4, source + size_t(row) * bytesPerRow, size_t(width) * 4);
++        tex.terrainMaskUpload = std::move(mask);
++    }
+ }
+
+ void uploadFromBuffer(Context& ctx, Texture& tex, int face, int level, int x, int y, int z, int width, int height, int depth,
+@@ -935,6 +953,7 @@
+     // load action of its pass.
+     CommandStream& stream = ctx.stream();
+     Texture& root = tex.root();
++    if (!tex.viewOf ? level == 0 : int(tex.viewMinLevel) + level == 0) root.terrainMaskUpload.reset();
+     const uint64_t serial = stream.serial();
+     const bool clearPending = stream.pendingClearUses(tex.mtl);
+     id<MTLBlitCommandEncoder> blit = !inOrder && root.touchSerial != serial && !clearPending ? stream.preludeUpload() : nil;
+diff --git a/tests/gpu/arb_program_tests.cpp b/tests/gpu/arb_program_tests.cpp
+--- a/tests/gpu/arb_program_tests.cpp
++++ b/tests/gpu/arb_program_tests.cpp
+@@ -2,6 +2,7 @@
+ // issue #25): drawn through their GLSL translation, alone and with
+ // fixed-function code for the other stage.
+
++#include <array>
+ #include <cstring>
+ #include <limits>
+ #include <string>
+@@ -194,6 +195,87 @@
+     std::printf("Zero-weight terrain RGBA FNV-1a %016llx\n", static_cast<unsigned long long>(hash));
+     glDeleteTextures(3, textures);
+     CHECK_GL();
++}
++
++TEST(arb_terrain_primitive_masks_preserve_filtered_msaa_color) {
++    gpu::Fixture fixture(144, 96, false, 33, false, 24, false, 4);
++    CHECK(fixture.ok);
++    if (!fixture.ok) return;
++    loadArb();
++    const char* vp =
++        "!!ARBvp1.0\nTEMP coord;\n"
++        "PARAM env[4] = { program.env[23], program.env[20], {0,0,0,0}, program.env[15] };\n"
++        "MOV result.position, vertex.position;\n"
++        "MOV result.texcoord[0], vertex.position;\n"
++        "MOV result.texcoord[1], vertex.position;\n"
++        "ADD coord, vertex.position, -env[0];\n"
++        "MUL coord.xy, coord, env[1];\n"
++        "ADD result.texcoord[2].xy, coord.yxzw, env[3].yxzw;\nEND\n";
++    const char* fp =
++        "!!ARBfp1.0\nTEMP base, mask, detail, difference, color;\n"
++        "TEX base, fragment.texcoord[0], texture[0], 2D;\n"
++        "TEX mask, fragment.texcoord[2], texture[2], 2D;\n"
++        "TEX detail, fragment.texcoord[1], texture[1], 2D;\n"
++        "SUB difference, detail, base;\n"
++        "MAD color, mask.x, difference, base;\n"
++        "MOV result.color, color;\nEND\n";
++    load(GL_VERTEX_PROGRAM_ARB, vp);
++    load(GL_FRAGMENT_PROGRAM_ARB, fp);
++    glProgramEnvParameter4fARB(GL_VERTEX_PROGRAM_ARB, 23, -1, -1, 0, 0);
++    glProgramEnvParameter4fARB(GL_VERTEX_PROGRAM_ARB, 20, 0.5f, 0.5f, 0, 0);
++    glProgramEnvParameter4fARB(GL_VERTEX_PROGRAM_ARB, 15, 0, 0, 0, 0);
++    glEnable(GL_VERTEX_PROGRAM_ARB);
++    glEnable(GL_FRAGMENT_PROGRAM_ARB);
++
++    GLuint textures[3]{};
++    glGenTextures(3, textures);
++    constexpr int size = 16;
++    for (unsigned unit = 0; unit < 3; unit++) {
++        std::array<uint8_t, size * size * 4> data{};
++        for (int texel = 0; texel < size * size; texel++) {
++            data[4 * texel] = unit == 0 || (unit == 2 && texel % size >= size / 2) ? 255 : 0;
++            data[4 * texel + 1] = unit == 1 ? 255 : 0;
++            data[4 * texel + 3] = 255;
++        }
++        glActiveTexture(GL_TEXTURE0 + unit);
++        glBindTexture(GL_TEXTURE_2D, textures[unit]);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, data.data());
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    }
++    const float vertices[][6] = {{-0.9f,-0.9f,0, 0,0,1}, {0.9f,-0.9f,0, 0,0,1}, {0,-0.4f,0, 0,0,1},
++                                 {-0.9f,0.4f,0, 0,0,1}, {0.9f,0.4f,0, 0,0,1}, {0,0.9f,0, 0,0,1}};
++    const GLushort indices[] = {0,1,2, 3,4,5};
++    GLuint buffers[2]{};
++    glGenBuffers(2, buffers);
++    glBindBuffer(GL_ARRAY_BUFFER, buffers[0]);
++    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
++    glVertexPointer(3, GL_FLOAT, sizeof vertices[0], nullptr);
++    glEnableClientState(GL_VERTEX_ARRAY);
++    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1]);
++    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof indices, indices, GL_STATIC_DRAW);
++    const auto draw = [&] {
++        clear();
++        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
++        CHECK(pixel(72, 10, kRed, 0));
++        CHECK(pixel(72, 73, kGreen, 0));
++        CHECK_GL();
++        return gpu::readRGBA8(0, 0, 144, 96);
++    };
++    const auto first = draw();
++    CHECK(draw() == first);
++
++    // An identical subimage invalidates the proof without changing any of the sampled bytes.
++    const uint8_t same[] = {0, 0, 0, 255};
++    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, same);
++    CHECK(draw() == first);
++    uint64_t hash = 14695981039346656037ull;
++    for (uint8_t byte : first) hash = (hash ^ byte) * 1099511628211ull;
++    std::printf("Terrain primitive RGBA FNV-1a %016llx\n", static_cast<unsigned long long>(hash));
++    glDeleteBuffers(2, buffers);
++    glDeleteTextures(3, textures);
+ }
+
+ TEST(arb_msaa_color_pass_preserves_depth_and_stencil) {

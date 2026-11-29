@@ -1,0 +1,138 @@
+{
+  "viewport": [
+    0,
+    0,
+    5120,
+    2880
+  ],
+  "multisample_count": 4,
+  "verified_settings": {
+    "weatherDensity": "3",
+    "ffxGlow": "1",
+    "projectedTextures": "1",
+    "groundEffectDist": "140",
+    "extShadowQuality": "0",
+    "gxVSync": "0",
+    "baseMip": "0",
+    "shadowLevel": "0",
+    "maxFPSBk": "0",
+    "shadowLimit": 0,
+    "format": 3,
+    "farclip": "1277",
+    "caps": [
+      1,
+      1,
+      1,
+      1,
+      0,
+      16,
+      1
+    ],
+    "gxDepthBits": "24",
+    "gxColorBits": "24",
+    "maxFPS": "0",
+    "formats": [
+      24,
+      24,
+      1,
+      24,
+      24,
+      2,
+      24,
+      24,
+      4
+    ],
+    "gxResolution": "5120x2880",
+    "environmentDetail": "1.5",
+    "terrainDetail": 1,
+    "terrainDetailBefore": 1,
+    "gxMultisample": "4",
+    "ffxDeath": "1",
+    "particleDensity": "1",
+    "marker": "complete",
+    "specular": "1",
+    "componentTextureLevel": "9",
+    "textureFilteringMode": "5",
+    "groundEffectDensity": "64"
+  },
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+    "renderer_sha256": "c151f5412de5b70f26661a093c2315d553510250bc61895bd2486870255cfd11"
+  },
+  "pixel_proof": {
+    "renderer_tests_per_mode": 346,
+    "renderer_equal_rgba_fnv1a": "4ae699b3991d54be",
+    "renderer_focused_matched_primitive_flags_and_invalidation": true,
+    "native_5k_msaa_sliver": {
+      "viewport": [
+        5120,
+        2880
+      ],
+      "msaa": 4,
+      "triangles": 192,
+      "classified_zero": 81,
+      "complete_image_comparisons": 2,
+      "bytes_per_image": 58982400,
+      "invalid_classification_changed_image": true,
+      "coverage_guard": true,
+      "unguarded_mismatching_pixels": 120
+    }
+  },
+  "activation": {
+    "compiled_shaders": [
+      {
+        "serial": 38,
+        "layers": 1,
+        "buffer_slot": 2
+      },
+      {
+        "serial": 39,
+        "layers": 2,
+        "buffer_slot": 2
+      },
+      {
+        "serial": 40,
+        "layers": 3,
+        "buffer_slot": 2
+      }
+    ],
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "cast_rows": 26,
+    "window": {
+      "stream": 1,
+      "pid": 14816,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 4627,
+      "first_sequence": 3876,
+      "last_sequence": 8502,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 44995837541,
+      "measurement_duration_ns": 45000000000,
+      "average_completed_fps": 102.8,
+      "p99_gpu_completion_gap_ns": 13137709,
+      "min_draws": 849,
+      "max_draws": 1200
+    },
+    "world_readback_sha256": "6db8057d1850f531503724c617e5cab7fe112033d0b71ce1b298fd4ea4e0bcc1",
+    "rejected_draws_across_diagnostic_process": {},
+    "verified_gpu_outputs_with_active_masks": 4626,
+    "classified_draws": 606006,
+    "classified_triangles": 230633856,
+    "primitive_layer_omission_flags": 186793254,
+    "cache_hits": 606006,
+    "omission_flags_per_active_gpu_output": {
+      "mean": 40379,
+      "median": 40379.0,
+      "p99": 40379
+    }
+  }
+}
