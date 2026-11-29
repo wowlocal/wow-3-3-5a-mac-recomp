@@ -88,17 +88,23 @@ def command_groups(debugger, frames):
     for frame in frames:
         count = 0
         renders = []
+        counts_by_buffer = []
         while at < len(stream) and count < frame["draws"]:
+            counts = []
             for path, num in stream[at]:
                 count += num
                 if num:
                     renders.append((path, num))
+                    counts.append(num)
+            if counts:
+                counts_by_buffer.append(counts)
             at += 1
         if count != frame["draws"] or not renders or renders[0][1] < PREFIX_DRAWS:
             raise ValueError("The original command buffers did not end at the captured output")
         frame["first_pass"] = renders[0][0]
         frame["prefix"] = f"{frame['first_pass']}/draw{PREFIX_DRAWS - 1}"
         frame["final"] = renders[-1][0]
+        frame["draw_counts_by_buffer_and_encoder"] = counts_by_buffer
     if any(num for commands in stream[at:] for _, num in commands):
         raise ValueError("The archive contained unaccounted render commands")
 

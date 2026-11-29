@@ -4213,3 +4213,21 @@ xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -frame
 TERRAIN_PROBE REPLAY_PACKAGE/replay-cache.json PRIVATE_IMAGES --producer-cost > PRODUCER_COST_JSON
 python3 benchmarks/analyze-native-5k-terrain-producer.py GUEST_PROFILE_CASE ORIGINAL_I386_IMAGE --native-cost PRODUCER_COST_JSON
 ```
+
+### Replay the complete four-output native 5K raid archive
+
+Use the verified archive for outputs **6809–6812** from the opaque terrain input audit. Its **22** command buffers contain **28** encoders and **3,854** draw calls. The live capture has the original 24 casters and boss, 26 cast timing rows, the full 5120 × 2880 render target, maximum supported settings, 4× MSAA and VSync off. Open the archive in a new debugger session on the M4 Pro. Suspend the earlier test client only during replay and check its completion counter before restoring it. [Apple GPU trace replay](https://developer.apple.com/documentation/xcode/replaying-a-gpu-trace-file)
+
+Record three separate 13-second Metal System Traces attached to the replay service. For each of four requests per recording, rewind by fetching `color0` at `/commands/cb1/re0/draw0`. Use the existing Metal marker helper to bracket the request for `color0` at `/commands/cb21/re0`. Keep the begin and end marker output, fetch wall time, PNG hash and process IDs in a `witness.json`. Export `metal-gpu-intervals`, `metal-application-command-buffer-submissions` and `metal-application-encoders-list` to `gpu.xml`, `commits.xml` and `encoders.xml`. The analysis checks the complete draw buffer order against the archive, the first and final draw buffer of each output against application events and the marker clocks against GPU events. It measures the union of the vertex and fragment intervals and records the WindowServer overlap separately.
+
+All **12** final packed 4× sample exports matched the original debugger image. The analyzer retained **10** complete repeats and **40** frame executions. One repeat lacked its first hardware marker and one lacked the complete draw-buffer trace. The measured marker offsets varied by at most **43 ns** per recording. Application submission and encoder records matched **169 of 180** hardware draw buffers, including the first and final buffers of every measured output.
+
+The raster activity union per output had a median **26.00 ms** across complete bursts. Median request wall time was **999.49 ms**, including replay setup and PNG readback. The first draw-bearing buffer of each output, with **863–868** draws, accounted for **76.92%** of fragment activity. Every measured frame overlapped WindowServer GPU activity, with a median overlap of **12.51 ms**. The briefest observed raster activity was **9.56 ms**. The traced debugger path is slower than the live client and establishes where the archived draw work occurs. Use the live reference for throughput and the target p99.
+
+Fetch `color10` at each final render encoder to inspect the single-sample resolve attachment. Its 5120 × 2880 RGBA8 image covers the full output. The four resolved images were distinct and a repeated final resolve matched every byte. Compare adjacent decoded images with `benchmarks/compare-native-5k-burst-rgba.cpp`. **16,003 of 28,800** 32 × 16 tiles had the same final RGBA bytes in all four images. Adjacent pairs differed in **2.85–3.83 million** pixels. Image equality measures the screen area for a possible retained rendering experiment. A candidate needs its own checks for draw input stability, MSAA sample coverage and depth/stencil, followed by a timing comparison. [Verified archive order, activity and resolved image statistics](results/raid-native-5k-full-replay.json)
+
+```sh
+xcrun swiftc -O benchmarks/metal-replay-contention.swift -o METAL_MARKER
+xcrun clang++ -arch arm64 -std=c++17 -O2 benchmarks/compare-native-5k-burst-rgba.cpp -o ATTACHMENT_COMPARE
+python3 benchmarks/analyze-native-5k-full-replay.py BURST_CASE DEBUGGER_SESSION ORIGINAL_PACKED_FINAL_PNG RESOLVED_REPORT TRACE_1 TRACE_2 TRACE_3
+```

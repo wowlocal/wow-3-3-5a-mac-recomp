@@ -1,0 +1,909 @@
+{
+  "verified_fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "multisample_count": 4,
+    "world_readback_sha256": "6f098cadae6518ce2cc265c904f36a831b46880d07c15e04f3758f188f33bd51",
+    "graphics": {
+      "captured": true,
+      "actual": {
+        "weatherDensity": "3",
+        "ffxGlow": "1",
+        "projectedTextures": "1",
+        "groundEffectDist": "140",
+        "extShadowQuality": "0",
+        "gxVSync": "0",
+        "baseMip": "0",
+        "shadowLevel": "0",
+        "maxFPSBk": "0",
+        "shadowLimit": 0,
+        "format": 3,
+        "farclip": "1277",
+        "caps": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          16,
+          1
+        ],
+        "gxDepthBits": "24",
+        "gxColorBits": "24",
+        "maxFPS": "0",
+        "formats": [
+          24,
+          24,
+          1,
+          24,
+          24,
+          2,
+          24,
+          24,
+          4
+        ],
+        "gxResolution": "5120x2880",
+        "environmentDetail": "1.5",
+        "terrainDetail": 1,
+        "terrainDetailBefore": 1,
+        "gxMultisample": "4",
+        "ffxDeath": "1",
+        "particleDensity": "1",
+        "marker": "complete",
+        "specular": "1",
+        "componentTextureLevel": "9",
+        "textureFilteringMode": "5",
+        "groundEffectDensity": "64"
+      },
+      "expected": {
+        "farclip": 1277,
+        "terrainDetail": 1,
+        "shadowLevel": 0,
+        "particleDensity": 1,
+        "environmentDetail": 1.5,
+        "groundEffectDensity": 64,
+        "groundEffectDist": 140,
+        "baseMip": 0,
+        "extShadowQuality": 0.0,
+        "textureFilteringMode": 5,
+        "weatherDensity": 3,
+        "componentTextureLevel": 9,
+        "specular": 1,
+        "ffxGlow": 1,
+        "ffxDeath": 1,
+        "projectedTextures": 1,
+        "gxResolution": "5120x2880",
+        "gxVSync": 0,
+        "gxMultisample": 4,
+        "maxFPS": 0,
+        "maxFPSBk": 0
+      },
+      "client_limits": {
+        "extShadowQuality": 0.0
+      },
+      "issues": []
+    },
+    "verified_cast_rows": 26,
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 72230,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2508,
+      "first_sequence": 3882,
+      "last_sequence": 6389,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24989430291,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 100.28,
+      "p99_gpu_completion_gap_ns": 13277041,
+      "min_draws": 895,
+      "max_draws": 1179
+    },
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "b4894561a31fb176dc47a6c77c7e7c302784f5b82ae37e7c14af7d9bf791f4ef"
+    }
+  },
+  "archive_command_stream_sha256": "75e96da01399b3f662b0de3204f727b76a00cd00cc82f6cea778e7608bd8e54e",
+  "replayed_frames": [
+    {
+      "sequence": 6809,
+      "draws": 962,
+      "draw_counts_by_buffer_and_encoder": [
+        [
+          863
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          1,
+          96
+        ]
+      ]
+    },
+    {
+      "sequence": 6810,
+      "draws": 962,
+      "draw_counts_by_buffer_and_encoder": [
+        [
+          863
+        ],
+        [
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          96
+        ]
+      ]
+    },
+    {
+      "sequence": 6811,
+      "draws": 967,
+      "draw_counts_by_buffer_and_encoder": [
+        [
+          868
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          96
+        ]
+      ]
+    },
+    {
+      "sequence": 6812,
+      "draws": 963,
+      "draw_counts_by_buffer_and_encoder": [
+        [
+          864
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          96
+        ]
+      ]
+    }
+  ],
+  "reference_multisample_export_sha256": "5b1aaa51f0f6d8c6e8153bcbd8b0fcb8a0ddd86fc421202a7a03199113fbd028",
+  "resolved_native_images": {
+    "outputs": [
+      {
+        "sequence": 6809,
+        "path": "/commands/cb4/re1",
+        "msaa": 4,
+        "resolved_sample_count": 1,
+        "dimensions": [
+          5120,
+          2880
+        ],
+        "rgba_sha256": "fc21b516b509758ba7729665dbc0c916e41ffcae9ac8922b626af0f8bbc5a342"
+      },
+      {
+        "sequence": 6810,
+        "path": "/commands/cb9/re0",
+        "msaa": 4,
+        "resolved_sample_count": 1,
+        "dimensions": [
+          5120,
+          2880
+        ],
+        "rgba_sha256": "2b30a6f89d38b05d7824f35d091b833500c8ec6430552ee49a213af6ee827d7f"
+      },
+      {
+        "sequence": 6811,
+        "path": "/commands/cb15/re0",
+        "msaa": 4,
+        "resolved_sample_count": 1,
+        "dimensions": [
+          5120,
+          2880
+        ],
+        "rgba_sha256": "c3b757e01492d1ec14e82c1f29db41907268cbf1a707bda447e0bfbaaa20cffa"
+      },
+      {
+        "sequence": 6812,
+        "path": "/commands/cb21/re0",
+        "msaa": 4,
+        "resolved_sample_count": 1,
+        "dimensions": [
+          5120,
+          2880
+        ],
+        "rgba_sha256": "be66d215c64784f42e0798bb1632a267d08d1616e38d3169458dd59a9a91570b"
+      }
+    ],
+    "identical_repeat": true,
+    "tile_comparison": {
+      "pairs": [
+        {
+          "pixels": 2853479,
+          "tiles": 11170,
+          "max_channel_delta": 254,
+          "pixels_above_one_step": 1522300
+        },
+        {
+          "pixels": 2921037,
+          "tiles": 11138,
+          "max_channel_delta": 254,
+          "pixels_above_one_step": 1623050
+        },
+        {
+          "pixels": 3834148,
+          "tiles": 12139,
+          "max_channel_delta": 254,
+          "pixels_above_one_step": 2562455
+        }
+      ],
+      "tile_size": [
+        32,
+        16
+      ],
+      "stable_tiles_in_all_four_frames": 16003,
+      "tiles": 28800
+    }
+  },
+  "trace_repeats": [
+    {
+      "attempts": 4,
+      "excluded_samples": {
+        "missing_hardware_marker": [
+          0
+        ],
+        "incomplete_draw_buffer_trace": []
+      },
+      "matched_markers": 7,
+      "marker_clock_offset_range_ns": 43,
+      "runs": [
+        {
+          "sample": 1,
+          "draw_buffers_with_observed_commit": 16,
+          "draw_buffers_with_observed_encoder": 16,
+          "debugger_fetch_wall_ns": 1055872208,
+          "draw_raster_active_union_ns": 105708002,
+          "draw_raster_first_to_last_ns": 137579334,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 5149675541,
+              "hardware_raster_end_ns": 5198790083,
+              "draw_buffer_gpu_span_ns": 49114542,
+              "raster_gpu_active_ns": 47859000,
+              "vertex_active_ns": 2250708,
+              "fragment_active_ns": 45608292,
+              "first_draw_buffer_fragment_active_ns": 35498292,
+              "raster_overlap_windowserver_ns": 43765163
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 5201077500,
+              "hardware_raster_end_ns": 5223008416,
+              "draw_buffer_gpu_span_ns": 21930916,
+              "raster_gpu_active_ns": 19999957,
+              "vertex_active_ns": 1015207,
+              "fragment_active_ns": 18992333,
+              "first_draw_buffer_fragment_active_ns": 16901333,
+              "raster_overlap_windowserver_ns": 10506041
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 5232169541,
+              "hardware_raster_end_ns": 5254191208,
+              "draw_buffer_gpu_span_ns": 22021667,
+              "raster_gpu_active_ns": 19110126,
+              "vertex_active_ns": 1084084,
+              "fragment_active_ns": 18026042,
+              "first_draw_buffer_fragment_active_ns": 8224458,
+              "raster_overlap_windowserver_ns": 8424167
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 5266815666,
+              "hardware_raster_end_ns": 5287254875,
+              "draw_buffer_gpu_span_ns": 20439209,
+              "raster_gpu_active_ns": 18738919,
+              "vertex_active_ns": 2968085,
+              "fragment_active_ns": 15770834,
+              "first_draw_buffer_fragment_active_ns": 14057834,
+              "raster_overlap_windowserver_ns": 12091212
+            }
+          ]
+        },
+        {
+          "sample": 2,
+          "draw_buffers_with_observed_commit": 16,
+          "draw_buffers_with_observed_encoder": 16,
+          "debugger_fetch_wall_ns": 991935000,
+          "draw_raster_active_union_ns": 91821710,
+          "draw_raster_first_to_last_ns": 147830458,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 6992160500,
+              "hardware_raster_end_ns": 7056313416,
+              "draw_buffer_gpu_span_ns": 64152916,
+              "raster_gpu_active_ns": 27568251,
+              "vertex_active_ns": 5688792,
+              "fragment_active_ns": 21879459,
+              "first_draw_buffer_fragment_active_ns": 19401250,
+              "raster_overlap_windowserver_ns": 18192332
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 7057928041,
+              "hardware_raster_end_ns": 7089454416,
+              "draw_buffer_gpu_span_ns": 31526375,
+              "raster_gpu_active_ns": 30121417,
+              "vertex_active_ns": 1946876,
+              "fragment_active_ns": 28182166,
+              "first_draw_buffer_fragment_active_ns": 26168583,
+              "raster_overlap_windowserver_ns": 23293713
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 7096008708,
+              "hardware_raster_end_ns": 7115065333,
+              "draw_buffer_gpu_span_ns": 19056625,
+              "raster_gpu_active_ns": 16541418,
+              "vertex_active_ns": 2783501,
+              "fragment_active_ns": 13757917,
+              "first_draw_buffer_fragment_active_ns": 8520167,
+              "raster_overlap_windowserver_ns": 6333415
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 7121031083,
+              "hardware_raster_end_ns": 7139990958,
+              "draw_buffer_gpu_span_ns": 18959875,
+              "raster_gpu_active_ns": 17590624,
+              "vertex_active_ns": 1115874,
+              "fragment_active_ns": 16474750,
+              "first_draw_buffer_fragment_active_ns": 14464792,
+              "raster_overlap_windowserver_ns": 9877166
+            }
+          ]
+        },
+        {
+          "sample": 3,
+          "draw_buffers_with_observed_commit": 18,
+          "draw_buffers_with_observed_encoder": 18,
+          "debugger_fetch_wall_ns": 973388417,
+          "draw_raster_active_union_ns": 84141250,
+          "draw_raster_first_to_last_ns": 118926542,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 8871317583,
+              "hardware_raster_end_ns": 8904532625,
+              "draw_buffer_gpu_span_ns": 33215042,
+              "raster_gpu_active_ns": 21957458,
+              "vertex_active_ns": 1344874,
+              "fragment_active_ns": 20653001,
+              "first_draw_buffer_fragment_active_ns": 18178625,
+              "raster_overlap_windowserver_ns": 12151416
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 8906159208,
+              "hardware_raster_end_ns": 8937962458,
+              "draw_buffer_gpu_span_ns": 31803250,
+              "raster_gpu_active_ns": 29568708,
+              "vertex_active_ns": 3286708,
+              "fragment_active_ns": 26414333,
+              "first_draw_buffer_fragment_active_ns": 16045916,
+              "raster_overlap_windowserver_ns": 22216373
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 8943278708,
+              "hardware_raster_end_ns": 8969068500,
+              "draw_buffer_gpu_span_ns": 25789792,
+              "raster_gpu_active_ns": 23052375,
+              "vertex_active_ns": 6954334,
+              "fragment_active_ns": 16098041,
+              "first_draw_buffer_fragment_active_ns": 14540083,
+              "raster_overlap_windowserver_ns": 17784583
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 8978697291,
+              "hardware_raster_end_ns": 8990244125,
+              "draw_buffer_gpu_span_ns": 11546834,
+              "raster_gpu_active_ns": 9562709,
+              "vertex_active_ns": 885458,
+              "fragment_active_ns": 8677251,
+              "first_draw_buffer_fragment_active_ns": 7127334,
+              "raster_overlap_windowserver_ns": 659835
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "attempts": 4,
+      "excluded_samples": {
+        "missing_hardware_marker": [],
+        "incomplete_draw_buffer_trace": [
+          2
+        ]
+      },
+      "matched_markers": 8,
+      "marker_clock_offset_range_ns": 42,
+      "runs": [
+        {
+          "sample": 0,
+          "draw_buffers_with_observed_commit": 17,
+          "draw_buffers_with_observed_encoder": 17,
+          "debugger_fetch_wall_ns": 1140998458,
+          "draw_raster_active_union_ns": 106360294,
+          "draw_raster_first_to_last_ns": 150575791,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 3155985625,
+              "hardware_raster_end_ns": 3192949583,
+              "draw_buffer_gpu_span_ns": 36963958,
+              "raster_gpu_active_ns": 34409669,
+              "vertex_active_ns": 7450583,
+              "fragment_active_ns": 28349544,
+              "first_draw_buffer_fragment_active_ns": 20400959,
+              "raster_overlap_windowserver_ns": 26705046
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 3197022375,
+              "hardware_raster_end_ns": 3229140208,
+              "draw_buffer_gpu_span_ns": 32117833,
+              "raster_gpu_active_ns": 29301501,
+              "vertex_active_ns": 1201126,
+              "fragment_active_ns": 28108333,
+              "first_draw_buffer_fragment_active_ns": 26095333,
+              "raster_overlap_windowserver_ns": 22355084
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 3243348166,
+              "hardware_raster_end_ns": 3279310625,
+              "draw_buffer_gpu_span_ns": 35962459,
+              "raster_gpu_active_ns": 28802126,
+              "vertex_active_ns": 1201417,
+              "fragment_active_ns": 27600709,
+              "first_draw_buffer_fragment_active_ns": 16419209,
+              "raster_overlap_windowserver_ns": 19366674
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 3290954083,
+              "hardware_raster_end_ns": 3306561416,
+              "draw_buffer_gpu_span_ns": 15607333,
+              "raster_gpu_active_ns": 13846998,
+              "vertex_active_ns": 1034083,
+              "fragment_active_ns": 12812915,
+              "first_draw_buffer_fragment_active_ns": 7165666,
+              "raster_overlap_windowserver_ns": 4691958
+            }
+          ]
+        },
+        {
+          "sample": 1,
+          "draw_buffers_with_observed_commit": 17,
+          "draw_buffers_with_observed_encoder": 17,
+          "debugger_fetch_wall_ns": 1041188916,
+          "draw_raster_active_union_ns": 109760500,
+          "draw_raster_first_to_last_ns": 177191167,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 5098529166,
+              "hardware_raster_end_ns": 5190871708,
+              "draw_buffer_gpu_span_ns": 92342542,
+              "raster_gpu_active_ns": 51503124,
+              "vertex_active_ns": 2066500,
+              "fragment_active_ns": 49436624,
+              "first_draw_buffer_fragment_active_ns": 41316333,
+              "raster_overlap_windowserver_ns": 47017208
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 5192313750,
+              "hardware_raster_end_ns": 5215634958,
+              "draw_buffer_gpu_span_ns": 23321208,
+              "raster_gpu_active_ns": 22290375,
+              "vertex_active_ns": 1489167,
+              "fragment_active_ns": 21173333,
+              "first_draw_buffer_fragment_active_ns": 8309125,
+              "raster_overlap_windowserver_ns": 11952461
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 5224980166,
+              "hardware_raster_end_ns": 5241268916,
+              "draw_buffer_gpu_span_ns": 16288750,
+              "raster_gpu_active_ns": 12530625,
+              "vertex_active_ns": 2033000,
+              "fragment_active_ns": 10497625,
+              "first_draw_buffer_fragment_active_ns": 7082625,
+              "raster_overlap_windowserver_ns": 3236457
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 5250547291,
+              "hardware_raster_end_ns": 5275720333,
+              "draw_buffer_gpu_span_ns": 25173042,
+              "raster_gpu_active_ns": 23436376,
+              "vertex_active_ns": 1096209,
+              "fragment_active_ns": 22340167,
+              "first_draw_buffer_fragment_active_ns": 14170958,
+              "raster_overlap_windowserver_ns": 17201249
+            }
+          ]
+        },
+        {
+          "sample": 3,
+          "draw_buffers_with_observed_commit": 16,
+          "draw_buffers_with_observed_encoder": 16,
+          "debugger_fetch_wall_ns": 963373917,
+          "draw_raster_active_union_ns": 103136334,
+          "draw_raster_first_to_last_ns": 129614167,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 8827865916,
+              "hardware_raster_end_ns": 8875773166,
+              "draw_buffer_gpu_span_ns": 47907250,
+              "raster_gpu_active_ns": 45763875,
+              "vertex_active_ns": 4716168,
+              "fragment_active_ns": 42421332,
+              "first_draw_buffer_fragment_active_ns": 34786000,
+              "raster_overlap_windowserver_ns": 37708455
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 8877699166,
+              "hardware_raster_end_ns": 8905869291,
+              "draw_buffer_gpu_span_ns": 28170125,
+              "raster_gpu_active_ns": 24099083,
+              "vertex_active_ns": 979084,
+              "fragment_active_ns": 23127749,
+              "first_draw_buffer_fragment_active_ns": 17023833,
+              "raster_overlap_windowserver_ns": 14837708
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 8912791666,
+              "hardware_raster_end_ns": 8930330750,
+              "draw_buffer_gpu_span_ns": 17539084,
+              "raster_gpu_active_ns": 15235126,
+              "vertex_active_ns": 863042,
+              "fragment_active_ns": 14372084,
+              "first_draw_buffer_fragment_active_ns": 12674584,
+              "raster_overlap_windowserver_ns": 7469167
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 8935757791,
+              "hardware_raster_end_ns": 8957480083,
+              "draw_buffer_gpu_span_ns": 21722292,
+              "raster_gpu_active_ns": 18038250,
+              "vertex_active_ns": 1347083,
+              "fragment_active_ns": 16691167,
+              "first_draw_buffer_fragment_active_ns": 13822250,
+              "raster_overlap_windowserver_ns": 12860000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "attempts": 4,
+      "excluded_samples": {
+        "missing_hardware_marker": [],
+        "incomplete_draw_buffer_trace": []
+      },
+      "matched_markers": 8,
+      "marker_clock_offset_range_ns": 42,
+      "runs": [
+        {
+          "sample": 0,
+          "draw_buffers_with_observed_commit": 16,
+          "draw_buffers_with_observed_encoder": 16,
+          "debugger_fetch_wall_ns": 1124697708,
+          "draw_raster_active_union_ns": 104866292,
+          "draw_raster_first_to_last_ns": 154504000,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 2908445041,
+              "hardware_raster_end_ns": 2956977208,
+              "draw_buffer_gpu_span_ns": 48532167,
+              "raster_gpu_active_ns": 46096794,
+              "vertex_active_ns": 5065793,
+              "fragment_active_ns": 41076751,
+              "first_draw_buffer_fragment_active_ns": 31341625,
+              "raster_overlap_windowserver_ns": 40583375
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 2958925416,
+              "hardware_raster_end_ns": 2979996333,
+              "draw_buffer_gpu_span_ns": 21070917,
+              "raster_gpu_active_ns": 19637708,
+              "vertex_active_ns": 854167,
+              "fragment_active_ns": 18790041,
+              "first_draw_buffer_fragment_active_ns": 7060208,
+              "raster_overlap_windowserver_ns": 10785126
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 2998680250,
+              "hardware_raster_end_ns": 3027340791,
+              "draw_buffer_gpu_span_ns": 28660541,
+              "raster_gpu_active_ns": 24327917,
+              "vertex_active_ns": 899500,
+              "fragment_active_ns": 23428417,
+              "first_draw_buffer_fragment_active_ns": 15729209,
+              "raster_overlap_windowserver_ns": 18640002
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 3044997750,
+              "hardware_raster_end_ns": 3062949041,
+              "draw_buffer_gpu_span_ns": 17951291,
+              "raster_gpu_active_ns": 14803873,
+              "vertex_active_ns": 1021249,
+              "fragment_active_ns": 13782624,
+              "first_draw_buffer_fragment_active_ns": 6676208,
+              "raster_overlap_windowserver_ns": 6575875
+            }
+          ]
+        },
+        {
+          "sample": 1,
+          "draw_buffers_with_observed_commit": 18,
+          "draw_buffers_with_observed_encoder": 18,
+          "debugger_fetch_wall_ns": 959277250,
+          "draw_raster_active_union_ns": 77756627,
+          "draw_raster_first_to_last_ns": 136187791,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 4846595000,
+              "hardware_raster_end_ns": 4903401708,
+              "draw_buffer_gpu_span_ns": 56806708,
+              "raster_gpu_active_ns": 18013834,
+              "vertex_active_ns": 927251,
+              "fragment_active_ns": 17086583,
+              "first_draw_buffer_fragment_active_ns": 13685333,
+              "raster_overlap_windowserver_ns": 9702376
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 4907795583,
+              "hardware_raster_end_ns": 4924781250,
+              "draw_buffer_gpu_span_ns": 16985667,
+              "raster_gpu_active_ns": 15967166,
+              "vertex_active_ns": 943166,
+              "fragment_active_ns": 15031667,
+              "first_draw_buffer_fragment_active_ns": 7709333,
+              "raster_overlap_windowserver_ns": 6629166
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 4929701083,
+              "hardware_raster_end_ns": 4949291583,
+              "draw_buffer_gpu_span_ns": 19590500,
+              "raster_gpu_active_ns": 18021627,
+              "vertex_active_ns": 925959,
+              "fragment_active_ns": 17095668,
+              "first_draw_buffer_fragment_active_ns": 14182209,
+              "raster_overlap_windowserver_ns": 8550747
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 4955252958,
+              "hardware_raster_end_ns": 4982782791,
+              "draw_buffer_gpu_span_ns": 27529833,
+              "raster_gpu_active_ns": 25754000,
+              "vertex_active_ns": 6331000,
+              "fragment_active_ns": 19423000,
+              "first_draw_buffer_fragment_active_ns": 17850834,
+              "raster_overlap_windowserver_ns": 20421334
+            }
+          ]
+        },
+        {
+          "sample": 2,
+          "draw_buffers_with_observed_commit": 18,
+          "draw_buffers_with_observed_encoder": 18,
+          "debugger_fetch_wall_ns": 1007037250,
+          "draw_raster_active_union_ns": 111663418,
+          "draw_raster_first_to_last_ns": 137627958,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 6741627625,
+              "hardware_raster_end_ns": 6781924250,
+              "draw_buffer_gpu_span_ns": 40296625,
+              "raster_gpu_active_ns": 39178709,
+              "vertex_active_ns": 5732209,
+              "fragment_active_ns": 33446500,
+              "first_draw_buffer_fragment_active_ns": 29968375,
+              "raster_overlap_windowserver_ns": 33867161
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 6783279041,
+              "hardware_raster_end_ns": 6815908250,
+              "draw_buffer_gpu_span_ns": 32629209,
+              "raster_gpu_active_ns": 29969750,
+              "vertex_active_ns": 993708,
+              "fragment_active_ns": 28983000,
+              "first_draw_buffer_fragment_active_ns": 26315625,
+              "raster_overlap_windowserver_ns": 24106584
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 6827665375,
+              "hardware_raster_end_ns": 6847553333,
+              "draw_buffer_gpu_span_ns": 19887958,
+              "raster_gpu_active_ns": 18405251,
+              "vertex_active_ns": 2613293,
+              "fragment_active_ns": 15791958,
+              "first_draw_buffer_fragment_active_ns": 13144125,
+              "raster_overlap_windowserver_ns": 11028253
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 6852744208,
+              "hardware_raster_end_ns": 6879255583,
+              "draw_buffer_gpu_span_ns": 26511375,
+              "raster_gpu_active_ns": 24109708,
+              "vertex_active_ns": 1347833,
+              "fragment_active_ns": 22761875,
+              "first_draw_buffer_fragment_active_ns": 20315875,
+              "raster_overlap_windowserver_ns": 19139460
+            }
+          ]
+        },
+        {
+          "sample": 3,
+          "draw_buffers_with_observed_commit": 17,
+          "draw_buffers_with_observed_encoder": 17,
+          "debugger_fetch_wall_ns": 936203250,
+          "draw_raster_active_union_ns": 79253419,
+          "draw_raster_first_to_last_ns": 107289417,
+          "outputs": [
+            {
+              "sequence": 6809,
+              "hardware_raster_begin_ns": 8529375333,
+              "hardware_raster_end_ns": 8563083083,
+              "draw_buffer_gpu_span_ns": 33707750,
+              "raster_gpu_active_ns": 26467250,
+              "vertex_active_ns": 2182041,
+              "fragment_active_ns": 24285209,
+              "first_draw_buffer_fragment_active_ns": 22270208,
+              "raster_overlap_windowserver_ns": 19697791
+            },
+            {
+              "sequence": 6810,
+              "hardware_raster_begin_ns": 8564436000,
+              "hardware_raster_end_ns": 8584136500,
+              "draw_buffer_gpu_span_ns": 19700500,
+              "raster_gpu_active_ns": 18251960,
+              "vertex_active_ns": 1192083,
+              "fragment_active_ns": 17067377,
+              "first_draw_buffer_fragment_active_ns": 15052875,
+              "raster_overlap_windowserver_ns": 9696332
+            },
+            {
+              "sequence": 6811,
+              "hardware_raster_begin_ns": 8591260958,
+              "hardware_raster_end_ns": 8611849916,
+              "draw_buffer_gpu_span_ns": 20588958,
+              "raster_gpu_active_ns": 18280584,
+              "vertex_active_ns": 3137792,
+              "fragment_active_ns": 15142792,
+              "first_draw_buffer_fragment_active_ns": 8212084,
+              "raster_overlap_windowserver_ns": 8553415
+            },
+            {
+              "sequence": 6812,
+              "hardware_raster_begin_ns": 8618739750,
+              "hardware_raster_end_ns": 8636664750,
+              "draw_buffer_gpu_span_ns": 17925000,
+              "raster_gpu_active_ns": 16253625,
+              "vertex_active_ns": 967292,
+              "fragment_active_ns": 15286333,
+              "first_draw_buffer_fragment_active_ns": 13535333,
+              "raster_overlap_windowserver_ns": 9513873
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "complete_four_frame_replays": 10,
+    "measured_archive_frame_executions": 40,
+    "minimum_raster_active_ns": 9562709,
+    "outputs_without_windowserver_overlap": 0,
+    "draw_raster_active_per_output_with_overlap_ns": {
+      "mean": 24361696.15,
+      "median": 26000328.25,
+      "p99": 27915854.5
+    },
+    "draw_raster_first_to_last_per_burst_ns": {
+      "mean": 139732662.5,
+      "median": 137603646.0,
+      "p99": 177191167
+    },
+    "debugger_fetch_wall_ns": {
+      "mean": 1019397237.4,
+      "median": 999486125.0,
+      "p99": 1140998458
+    },
+    "first_draw_buffer_fragment_fraction": 0.769172339974623,
+    "output_durations_ns": {
+      "draw_buffer_gpu_span_ns": {
+        "mean": 29776197.95,
+        "median": 25481417.0,
+        "p99": 92342542
+      },
+      "raster_gpu_active_ns": {
+        "mean": 24361696.15,
+        "median": 22123916.5,
+        "p99": 51503124
+      },
+      "vertex_active_ns": {
+        "mean": 2298407.475,
+        "median": 1345978.5,
+        "p99": 7450583
+      },
+      "fragment_active_ns": {
+        "mean": 22148644.9,
+        "median": 19207666.5,
+        "p99": 49436624
+      },
+      "first_draw_buffer_fragment_active_ns": {
+        "mean": 17036125.025,
+        "median": 14796479.0,
+        "p99": 41316333
+      },
+      "raster_overlap_windowserver_ns": {
+        "mean": 16704693.825,
+        "median": 12505708.0,
+        "p99": 47017208
+      }
+    }
+  }
+}
