@@ -4465,7 +4465,7 @@ This round tests GPU service hypotheses without the live raid. A parallel CPU AO
 
 The live reference frame is CPU-limited. The latest aligned trace averaged **9.77 ms** of game-thread CPU against **7.71 ms** of client GPU activity per output, including **7.18 ms** of fragment work. Removing all GPU work gives a fixed-workload ceiling of about **102 FPS**, and removing all game-thread work gives about **130 FPS**. The live 1440p diagnostic rendered one quarter of the pixels and gained just **4.9%**. Faster fragment service therefore raises frame throughput only where it shortens the GPU tail after the last submission, or after the CPU work shrinks. Removing the **0.32 ms** scene copy at the frame tail gave **+0.8** and **+1.7 FPS** in its live pairs. [Earlier CPU/GPU overlap](results/raid-native-5k-scene-prefetch.json) · [Quarter-pixel diagnostic](results/raid-native-resolution-diagnostic.json)
 
-The **~11×** figure is the serial profiler's **164.6 million** fragment invocations in the busiest encoder divided by **14.7 million** output pixels. It counts shader invocations, including alpha-rejected and helper lanes, not visible layers. Most of it comes from blended effects that hidden-surface removal cannot discard. The **36%** and **58%** alpha rejection rates come from sampled audit counters in the two late effect shaders.
+The **~11×** figure is the serial profiler's **164.6 million** fragment invocations in the busiest encoder divided by **14.7 million** output pixels. It counts shader invocations, including alpha-rejected fragments, not visible layers. Most of it comes from blended effects that hidden-surface removal cannot discard. The **36%** and **58%** alpha rejection rates come from sampled audit counters in the two late effect shaders.
 
 #### Replays and controls
 
@@ -4505,7 +4505,7 @@ The candidate changes only the 16× anisotropic material sampler. The weight mas
 
 The median control spread was **0.004–0.017 ms**. The quieter repeat, with the other game clients stopped, reproduced **−0.363 ms** at 8× and **−0.832 ms** at 4×. In the most changed 512 × 288 block, grazing cobblestone terrain at 8× looked identical to 16×, while 4× lost some fine detail. The GPU debugger's serial profile of the terrain pass reports **91.4%** texture filtering and **93.0%** texture read limiters, which agrees with the anisotropy sensitivity.
 
-The late effect draws behave differently. Anisotropy caps from 8× to 2× changed their fragment time by **−0.001 to +0.000 ms** with a **0.003 ms** control spread, and a +0.5 LOD bias changed **zero** pixels. The effect sprites are magnified and sample mip 0, so their cost is coverage and per-pixel blending rather than filtering. Texture filtering is a terrain and opaque-world cost, not a particle cost.
+The late effect draws behave differently. Anisotropy caps from 8× to 2× changed their fragment time by **−0.001 to +0.000 ms** with a **0.003 ms** control spread, and a +0.5 LOD bias changed **zero** pixels. That indicates magnified sprites sampling mip 0, so their cost is coverage and per-pixel blending rather than filtering. Texture filtering is a terrain and opaque-world cost, not a particle cost.
 
 These caps change the image, so they are quality tradeoffs. The game's highest filtering setting requests 16×. The 8× cap is the strongest candidate for a live A/B, with output labeled separately from the native maximum-quality reference. `patches/winemetalgl-anisotropy-cap-trial.patch` adds `WINEMETALGL_MAX_ANISOTROPY` (1–16) to the copy-free handoff renderer and leaves the default unchanged. The renderer logs the active cap with the device capabilities. Build it with the handoff renderer's configuration and LLVM profile:
 
@@ -4515,7 +4515,7 @@ cmake -S RENDERER_SOURCE -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DWMGL_HOS
 ninja -C BUILD libwinemetalgl.dylib wmgl_gpu_tests
 ```
 
-With the handoff enabled, the trial library passed all **346** GPU tests with the cap unset and with `WINEMETALGL_MAX_ANISOTROPY=8`. With `WINEMETALGL_LOG=info` the test process loaded the trial library (SHA-256 prefix `490c4b0faaf27441`) and logged `maxAnisotropy=8`. The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness. `benchmarks/native-5k-anisotropy-ab` holds a private copy of the scene-prefetch launcher chain that forwards `WINEMETALGL_MAX_ANISOTROPY` and witnesses it. Both arms use handoff 1, scene prefetch 0, budget 2048, the deferred queue and color-only MSAA, as the last timed reference did. The control arm also removes any inherited cap before `open`. `run-ab.py` records the earlier FPS client's state around each window and never suspends or signals it. Treat the result as a quality-tradeoff measurement.
+With the handoff enabled, the trial library passed all **346** GPU tests with the cap unset and with `WINEMETALGL_MAX_ANISOTROPY=8`. With `WINEMETALGL_LOG=info` the test process loaded the trial library (SHA-256 prefix `490c4b0faaf27441`) and logged `maxAnisotropy=8`. The live A/B has not run. It needs a coordinated window with no other client on the shared realm. Use `WINEMETALGL_SCENE_RESOLVE_HANDOFF=1` in both arms and record four warmed 60-second windows in modes 0, 8, 8, 0. The established case launcher clears the environment and checks every renderer variable in the process witness. `benchmarks/native-5k-anisotropy-ab` holds a copy of the scene-prefetch launcher chain that takes the private native 5K raid root from `OCERZ_NATIVE_5K_ROOT`. It forwards `WINEMETALGL_MAX_ANISOTROPY` and witnesses it. Both arms use handoff 1, scene prefetch 0, budget 2048, the deferred queue and color-only MSAA, as the last timed reference did. The control arm also removes any inherited cap before `open`. `run-ab.py` records the earlier FPS client's state around each window and never suspends or signals it. Treat the result as a quality-tradeoff measurement.
 
 The dry run replaces `open` and the client with `stub-client.py`. The stub receives exactly the `--env` list that `open` would pass, holds the trial library open for the renderer mapping check, and writes the GPU log row that the case runner uses to find the PID. It never reads credentials, starts the client or contacts the realm. The run produced every original process witness file for all four arms, in order unset, 8, 8, unset, with handoff 1.
 
@@ -4527,8 +4527,8 @@ The dry test also covered these cases:
 - No stub process remained afterward.
 
 ```sh
-zsh benchmarks/native-5k-anisotropy-ab/dry-test.zsh EMPTY_PRIVATE_DIR TRIAL_LIBRARY
-python3 benchmarks/native-5k-anisotropy-ab/run-ab.py PRIVATE_CAPTURE_ROOT TRIAL_LIBRARY   # live, coordinated window only
+OCERZ_NATIVE_5K_ROOT=PRIVATE_5K_ROOT zsh benchmarks/native-5k-anisotropy-ab/dry-test.zsh EMPTY_PRIVATE_DIR TRIAL_LIBRARY
+OCERZ_NATIVE_5K_ROOT=PRIVATE_5K_ROOT python3 benchmarks/native-5k-anisotropy-ab/run-ab.py PRIVATE_CAPTURE_ROOT TRIAL_LIBRARY   # live, coordinated window only
 ```
 
 #### Half precision in generated shaders

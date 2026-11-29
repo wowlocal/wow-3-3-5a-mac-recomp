@@ -1,9 +1,11 @@
 #!/bin/zsh
 set -eu
 umask 077
-trial='/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV'
-app="/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth/raid-native-5k.kCKPrU/Client/Wrath Native 5K Prefetch.app"
-game="/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth/raid-native-5k.kCKPrU/Client"
+# OCERZ_NATIVE_5K_ROOT is the private native 5K raid root holding Client and TrialHome.
+root=${OCERZ_NATIVE_5K_ROOT:?}
+trial=${root:h:h}
+app="$root/Client/Wrath Native 5K Prefetch.app"
+game="$root/Client"
 runtime="$HOME/Library/Application Support/Wrath Trial/Runtime/runtime"
 logs=$1
 # Dry runs launch stub-client.py with the same --env list instead of the client and never read credentials.
@@ -25,7 +27,7 @@ LC_ALL=C awk 'tolower($1)=="set" && tolower($2) ~ /^(realmlist|patchlist)$/ {
 } END { exit !(seen["realmlist"] && seen["patchlist"] && !bad) }' "$game/Data/ruRU/realmlist.wtf"
 fi
 
-sidecar=${OCERZ_HEADLESS_WMGL_LIBRARY:-'/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/wmgl-uniform-tail.UNDGSY/reused/libwinemetalgl.dylib'}
+sidecar=${OCERZ_HEADLESS_WMGL_LIBRARY:?}
 [[ "$sidecar" == /* && -f "$sidecar" ]]
 [[ $dry == 1 ]] || codesign --verify "$app"
 # The renderer reads WINEMETALGL_MAX_ANISOTROPY only when it is set; the control arm leaves it unset.
@@ -123,7 +125,7 @@ fi
 if [[ ${OCERZ_RUNTIME_PGO_KIND:?} == training ]]; then
     pgo_options+=(--env "LLVM_PROFILE_FILE=$logs/wmgl-%p%c.profraw")
 fi
-pgo_options+=(--env OCERZ_HEADLESS_NATIVE_SIZE=5120x2880 --env OCERZ_HEADLESS_LOAD_TEST_ADDON=1 --env OCERZ_HEADLESS_MAX_MSAA=1 --env "HOME=/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth/raid-native-5k.kCKPrU/TrialHome" --env "CFFIXED_USER_HOME=/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth/raid-native-5k.kCKPrU/TrialHome")
+pgo_options+=(--env OCERZ_HEADLESS_NATIVE_SIZE=5120x2880 --env OCERZ_HEADLESS_LOAD_TEST_ADDON=1 --env OCERZ_HEADLESS_MAX_MSAA=1 --env "HOME=$root/TrialHome" --env "CFFIXED_USER_HOME=$root/TrialHome")
 submission_options=(--env "WINEMETALGL_SCENE_RESOLVE_HANDOFF=${OCERZ_SCENE_HANDOFF_MODE:?}")
 submission_options+=(--env "OCERZ_M32_SCENE_PREFETCH=${OCERZ_PREFETCH_MODE:?}" --env OCERZ_M32_BOUNDS_INLINE=0)
 if [[ ${OCERZ_PREFETCH_LOG:?} == 1 ]]; then

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the native 5K anisotropy-cap A/B: four warmed windows with the cap unset, 8, 8, unset.
 
-usage: run-ab.py CAPTURE_ROOT LIBRARY [--dry-run]
+usage: OCERZ_NATIVE_5K_ROOT=PRIVATE_5K_ROOT run-ab.py CAPTURE_ROOT LIBRARY [--dry-run]
 
 Both arms use the same trial renderer (patches/winemetalgl-anisotropy-cap-trial.patch) with the copy-free
 scene-resolve handoff. The live mode needs a coordinated window with no other client on the shared realm and uses
@@ -11,13 +11,13 @@ it never reads credentials, opens the game or contacts the realm, and checks eve
 """
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 from runpy import run_path
 
-SHARED = Path("/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/"
-              "realm-auth/raid-native-5k.kCKPrU")
+SHARED = Path(os.environ["OCERZ_NATIVE_5K_ROOT"]).resolve(strict=True)  # private native 5K raid root
 APP = SHARED / "Client/Wrath Native 5K Prefetch.app"
 FORBIDDEN = (Path.home() / ".codex", SHARED)
 ORDER = ("unset", "8", "8", "unset")
@@ -68,7 +68,7 @@ def main():
         before = legacy_state()
         command = ["zsh", str(work / "launch-case.zsh"), str(case), str(seconds), str(78 + seconds), cap]
         env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin", "HOME": str(Path.home()),
-               "USER": Path.home().name, "TMPDIR": "/tmp", "OCERZ_ANISOTROPY_LIBRARY": str(library),
+               "USER": Path.home().name, "TMPDIR": "/tmp", "OCERZ_ANISOTROPY_LIBRARY": str(library), "OCERZ_NATIVE_5K_ROOT": str(SHARED),
                "OCERZ_AB_DRY_RUN": "1" if dry else "0"}
         with (case / "run.log").open("wb") as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60 if dry else 240,

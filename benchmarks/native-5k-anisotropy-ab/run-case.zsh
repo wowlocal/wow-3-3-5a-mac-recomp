@@ -9,15 +9,15 @@ dry=${OCERZ_AB_DRY_RUN:-0}
 [[ $dry == 0 || $dry == 1 ]]
 repo=${0:A:h:h:h}
 stub_command="${0:A:h}/stub-client.py serve"
-shared='/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth/raid-native-5k.kCKPrU'
+shared=${OCERZ_NATIVE_5K_ROOT:?}
 printf '%s\n' "$out"
-trial='/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth'
+trial=${shared:h}
 pid=''
 watch=''
 authwatch=''
 cleanup() {
     if [[ -n "$pid" ]]; then
-        local exe="/private/var/folders/5q/vc1kqfq132l48w03831tcfz00000gp/T/wrath-sweep.RYdvkV/hidden-raid-launch.noeTiV/realm-auth/raid-native-5k.kCKPrU/Client/Wrath Native 5K Prefetch.app/Contents/MacOS/ocerz"
+        local exe="$shared/Client/Wrath Native 5K Prefetch.app/Contents/MacOS/ocerz"
         local image=$(ps -p "$pid" -o comm= || true)
         if [[ "$image" == "$exe" || "$image" == /private"$exe" ]]; then kill -TERM "$pid" 2>/dev/null || true; fi
         if [[ $dry == 1 ]] && ps -p "$pid" -o command= | rg -qF -- "$stub_command"; then kill -TERM "$pid" 2>/dev/null || true; fi

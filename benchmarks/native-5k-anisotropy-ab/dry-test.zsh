@@ -1,10 +1,11 @@
 #!/bin/zsh
-# usage: dry-test.zsh EMPTY_PRIVATE_DIR LIBRARY
+# usage: OCERZ_NATIVE_5K_ROOT=PRIVATE_5K_ROOT dry-test.zsh EMPTY_PRIVATE_DIR LIBRARY
 # Offline checks of the anisotropy A/B launcher. Nothing here reads credentials, starts the client or uses the realm.
 set -eu
 work=${0:A:h}
 root=${1:?}
 library=${2:?}
+: ${OCERZ_NATIVE_5K_ROOT:?}
 [[ ! -e "$root" ]] || [[ -z "$(ls -A "$root")" ]]
 mkdir -p "$root"
 pass() { printf 'PASS %s\n' "$1"; }
