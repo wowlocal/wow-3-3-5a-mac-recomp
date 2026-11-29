@@ -12,7 +12,7 @@
     std::exit(1);
 }
 
-static std::string appendProbe(const std::string& original, bool lookupAlpha, bool materialAlpha) {
+static std::string appendProbe(const std::string& original, bool lookupAlpha, bool materialAlpha, bool terrainLighting) {
     const std::string entry = "\nvertex main0_out main0(";
     const size_t position = original.find(entry);
     if (position == std::string::npos || original.find(entry, position + entry.size()) != std::string::npos)
@@ -26,6 +26,7 @@ static std::string appendProbe(const std::string& original, bool lookupAlpha, bo
         fail("Unmodeled terrain vertex arguments");
     return std::string(lookupAlpha ? "#define WMGL_LOOKUP_ALPHA 1\n" : "") +
            (materialAlpha ? "#define WMGL_MATERIAL_ALPHA 1\n" : "") +
+           (terrainLighting ? "#define WMGL_TERRAIN_LIGHTING 1\n" : "") +
            original.substr(0, position) + "\nstatic inline main0_out originalTerrainVertex(" + signature +
            original.substr(implementation) + R"(
 struct TerrainProbeInput {
@@ -43,6 +44,13 @@ struct TerrainProbeOutput {
 #ifdef WMGL_MATERIAL_ALPHA
     float4 material;
     float4 color;
+#endif
+#ifdef WMGL_TERRAIN_LIGHTING
+    float4 coordinate01;
+    float4 coordinate23;
+    float4 coordinate4AndFog;
+    float4 primary;
+    float4 secondary;
 #endif
 };
 vertex void terrain_probe(uint index [[vertex_id]],
@@ -67,7 +75,15 @@ vertex void terrain_probe(uint index [[vertex_id]],
     const auto projected = originalTerrainVertex(driver, in, env);
     const float2 uv = layerCount == 1 ? projected.ff_tc2.xy :
                      layerCount == 2 ? projected.ff_tc3.xy : projected.ff_tc4.xy;
+#ifdef WMGL_TERRAIN_LIGHTING
+    output[index] = {projected.gl_Position, uv, float2(0.0),
+                     float4(projected.ff_tc0.xy, projected.ff_tc1.xy),
+                     float4(projected.ff_tc2.xy, projected.ff_tc3.xy),
+                     float4(projected.ff_tc4.xy, projected.ff_fogCoord, 0.0),
+                     projected.ff_front, projected.ff_frontSecondary};
+#else
     output[index] = {projected.gl_Position, uv, float2(0.0)};
+#endif
 #endif
 }
 )";
@@ -96,8 +112,9 @@ int main(int argc, char** argv) {
     @autoreleasepool {
         const bool materialAlpha = argc == 4 && std::string(argv[3]) == "--material-alpha";
         const bool lookupAlpha = materialAlpha || (argc == 4 && std::string(argv[3]) == "--lookup-alpha");
-        if (argc != (lookupAlpha ? 4 : 3))
-            fail("usage: terrain-vertex-probe INPUTS OUTPUT [--lookup-alpha|--material-alpha]");
+        const bool terrainLighting = argc == 4 && std::string(argv[3]) == "--terrain-lighting";
+        if (argc != (lookupAlpha || terrainLighting ? 4 : 3))
+            fail("usage: terrain-vertex-probe INPUTS OUTPUT [--lookup-alpha|--material-alpha|--terrain-lighting]");
         NSString* input = [NSString stringWithUTF8String:argv[1]];
         NSString* output = [NSString stringWithUTF8String:argv[2]];
         NSError* error = nil;
@@ -128,7 +145,7 @@ int main(int argc, char** argv) {
                 NSData* nativeMSL = readFile(input, [key stringByAppendingString:@".metal"]);
                 std::string transformed =
                     appendProbe(std::string(static_cast<const char*>(nativeMSL.bytes), nativeMSL.length),
-                                lookupAlpha, materialAlpha);
+                                lookupAlpha, materialAlpha, terrainLighting);
                 auto options = [MTLCompileOptions new];
                 options.languageVersion = MTLLanguageVersion3_1;
                 options.mathMode = MTLMathModeRelaxed;
@@ -151,7 +168,8 @@ int main(int argc, char** argv) {
             if (!count || count > 1048576 || positions.length != count * (lookupAlpha ? 16 : 24) ||
                 driver.length != 16 || layers < 1 || layers > 3)
                 fail("Unexpected native input layout");
-            auto captured = [device newBufferWithLength:count * (materialAlpha ? 64 : 32)
+            const size_t resultStride = terrainLighting ? 112 : materialAlpha ? 64 : 32;
+            auto captured = [device newBufferWithLength:count * resultStride
                                                options:MTLResourceStorageModeShared];
             if (!captured) fail("Unable to allocate the vertex replay result");
             [results addObject:captured];

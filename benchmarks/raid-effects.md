@@ -4093,3 +4093,19 @@ python3 benchmarks/analyze-raid-native-5k-effect-material.py prepare DEBUGGER_SE
 MATERIAL_PROBE PACKAGE/manifest.json PACKAGE > REPLAY_JSON
 python3 benchmarks/analyze-raid-native-5k-effect-material.py report MATERIAL_CASE PACKAGE REPLAY_JSON ISOLATION_JSON
 ```
+
+### Compare opaque terrain inputs across four successive native 5K outputs
+
+Build the original color-only MSAA renderer with the frame capture, ARB capture audit and offscreen burst patches. Keep the original runtime, budgets and maximum native 5K settings. Set `MTL_CAPTURE_ENABLED=1`, `OCERZ_WMGL_CAPTURE_FRAMES=4`, `OCERZ_WMGL_CAPTURE_ALPHA_STATS=1` and the capture request and output paths. Trigger the capture after the verified 25-second gameplay window. The baseline window verified **2,508** consecutive GPU completions. The four captured outputs then finished at sequences **6809–6812**. The captured draw counts were **962**, **962**, **967** and **963**, with the same first **131** opaque terrain draws in each output.
+
+Match encoded buffers to the original draw counts and extract the prefix inputs using the capture's actual per-draw offsets. Rewind and replay the first prefix twice to check deterministic debugger readbacks. Compare the native color view after 131 draws and the corresponding depth preview, then compare each complete output color image. The first prefix colors differ at **957**, **667** and **1,683** pixels in successive pairs. Every changed channel differs by one 8-bit code value. **27,978 of 28,800** aligned 32 × 16 tiles retained identical decoded prefix color bytes across the four frames. The depth previews matched completely. The four final color readbacks were distinct.
+
+The native vertex replay checked **28,243** captured vertices per output, or **84,729** adjacent comparisons. Geometry and index bytes, driver constants, assigned samplers and texture view bindings matched in every adjacent pair. Only words of ARB vertex environment vectors **24–26** changed in the captured default uniform block. Clip-space positions, all five texture coordinates and the fog coordinate matched bit for bit in the native vertex output. Primary or secondary lighting colors changed across the same inputs. Texture view identities and depth previews provide separate evidence from a complete material-content or per-sample depth comparison. The next terrain experiment can compare sampling the material once with calculating lighting from the current inputs on each new output. [Live capture, attachments and input comparisons](results/raid-native-5k-terrain-lighting.json)
+
+```sh
+xcrun clang++ -arch arm64 -std=c++17 -O2 benchmarks/compare-native-5k-burst-rgba.cpp -o ATTACHMENT_COMPARE
+xcrun clang++ -arch arm64 -std=c++17 -O2 -fobjc-arc -framework Foundation -framework Metal benchmarks/metal-terrain-vertex-probe.mm -o VERTEX_PROBE
+python3 benchmarks/analyze-raid-native-5k-terrain-lighting.py extract BURST_CASE DEBUGGER_SESSION PRIVATE_INPUTS ATTACHMENT_COMPARE
+VERTEX_PROBE PRIVATE_INPUTS/output-SEQUENCE PRIVATE_INPUTS/lighting-SEQUENCE --terrain-lighting
+python3 benchmarks/analyze-raid-native-5k-terrain-lighting.py report PRIVATE_INPUTS
+```

@@ -29,11 +29,11 @@ def sha(path):
 
 
 class Debugger:
-    def __init__(self, case, session):
+    def __init__(self, case, session, archive="raid-frame.gputrace"):
         self.case = case
         self.session = session
         status, = self.run("status")
-        if (Path(status["trace"]).resolve() != (case / "raid-frame.gputrace").resolve() or
+        if (Path(status["trace"]).resolve() != (case / archive).resolve() or
                 status["replayer"]["state"] != "ready"):
             raise ValueError("The GPU debugger did not open the verified native archive")
 
@@ -48,12 +48,12 @@ class Debugger:
         return list(REPLAY["json_records"](run.stdout))
 
 
-def read_draws(debugger, terrain, layout_pattern=LAYOUT):
+def read_draws(debugger, terrain, layout_pattern=LAYOUT, surface_path=ROOT):
     draws = []
     for at in range(0, len(terrain), 12):
         batch = terrain[at:at + 12]
         result = debugger.run(*(cmd for row in batch for cmd in (
-            f"go {ROOT}/draw{row['draw']}", "info", "info pipeline", "go vertex",
+            f"go {surface_path}/draw{row['draw']}", "info", "info pipeline", "go vertex",
         )))
         if len(result) != len(batch) * 4:
             raise ValueError("The terrain archive skipped a draw or executable stage")
@@ -128,14 +128,14 @@ def resource(debugger, command, path):
     return path.read_bytes()
 
 
-def fetch_inputs(debugger, draws, output, vertex_stride=24):
+def fetch_inputs(debugger, draws, output, vertex_stride=24, surface_path=ROOT):
     output.mkdir(exist_ok=True)
     programs = {}
     with tempfile.TemporaryDirectory(prefix="terrain-native-input.") as temporary:
         staged = Path(temporary)
         for row in draws:
             stem = f"draw-{row['draw']:03d}"
-            site = f"{ROOT}/draw{row['draw']}"
+            site = f"{surface_path}/draw{row['draw']}"
             program = row["vertex_program"]
             if program not in programs:
                 source = output / f"{program}.metal"

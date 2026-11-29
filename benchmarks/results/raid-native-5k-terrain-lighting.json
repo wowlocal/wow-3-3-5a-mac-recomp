@@ -1,0 +1,348 @@
+{
+  "fixture": {
+    "viewport": [
+      0,
+      0,
+      5120,
+      2880
+    ],
+    "multisample_count": 4,
+    "world_readback_sha256": "6f098cadae6518ce2cc265c904f36a831b46880d07c15e04f3758f188f33bd51",
+    "graphics": {
+      "captured": true,
+      "actual": {
+        "weatherDensity": "3",
+        "ffxGlow": "1",
+        "projectedTextures": "1",
+        "groundEffectDist": "140",
+        "extShadowQuality": "0",
+        "gxVSync": "0",
+        "baseMip": "0",
+        "shadowLevel": "0",
+        "maxFPSBk": "0",
+        "shadowLimit": 0,
+        "format": 3,
+        "farclip": "1277",
+        "caps": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          16,
+          1
+        ],
+        "gxDepthBits": "24",
+        "gxColorBits": "24",
+        "maxFPS": "0",
+        "formats": [
+          24,
+          24,
+          1,
+          24,
+          24,
+          2,
+          24,
+          24,
+          4
+        ],
+        "gxResolution": "5120x2880",
+        "environmentDetail": "1.5",
+        "terrainDetail": 1,
+        "terrainDetailBefore": 1,
+        "gxMultisample": "4",
+        "ffxDeath": "1",
+        "particleDensity": "1",
+        "marker": "complete",
+        "specular": "1",
+        "componentTextureLevel": "9",
+        "textureFilteringMode": "5",
+        "groundEffectDensity": "64"
+      },
+      "expected": {
+        "farclip": 1277,
+        "terrainDetail": 1,
+        "shadowLevel": 0,
+        "particleDensity": 1,
+        "environmentDetail": 1.5,
+        "groundEffectDensity": 64,
+        "groundEffectDist": 140,
+        "baseMip": 0,
+        "extShadowQuality": 0.0,
+        "textureFilteringMode": 5,
+        "weatherDensity": 3,
+        "componentTextureLevel": 9,
+        "specular": 1,
+        "ffxGlow": 1,
+        "ffxDeath": 1,
+        "projectedTextures": 1,
+        "gxResolution": "5120x2880",
+        "gxVSync": 0,
+        "gxMultisample": 4,
+        "maxFPS": 0,
+        "maxFPSBk": 0
+      },
+      "client_limits": {
+        "extShadowQuality": 0.0
+      },
+      "issues": []
+    },
+    "verified_cast_rows": 26,
+    "verified_gpu_window": {
+      "stream": 1,
+      "pid": 72230,
+      "window_size": [
+        5120,
+        2880
+      ],
+      "verified_completed_renders": 2508,
+      "first_sequence": 3882,
+      "last_sequence": 6389,
+      "missing_sequences": 0,
+      "gpu_completion_interval_ns": 24989430291,
+      "measurement_duration_ns": 25000000000,
+      "average_completed_fps": 100.28,
+      "p99_gpu_completion_gap_ns": 13277041,
+      "min_draws": 895,
+      "max_draws": 1179
+    },
+    "artifact_sha256": {
+      "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+      "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b",
+      "renderer_sha256": "b4894561a31fb176dc47a6c77c7e7c302784f5b82ae37e7c14af7d9bf791f4ef"
+    }
+  },
+  "frames": [
+    {
+      "sequence": 6809,
+      "draws": 962,
+      "first_pass": "/commands/cb1/re0",
+      "prefix": "/commands/cb1/re0/draw130",
+      "final": "/commands/cb4/re1"
+    },
+    {
+      "sequence": 6810,
+      "draws": 962,
+      "first_pass": "/commands/cb6/re0",
+      "prefix": "/commands/cb6/re0/draw130",
+      "final": "/commands/cb9/re0"
+    },
+    {
+      "sequence": 6811,
+      "draws": 967,
+      "first_pass": "/commands/cb11/re0",
+      "prefix": "/commands/cb11/re0/draw130",
+      "final": "/commands/cb15/re0"
+    },
+    {
+      "sequence": 6812,
+      "draws": 963,
+      "first_pass": "/commands/cb17/re0",
+      "prefix": "/commands/cb17/re0/draw130",
+      "final": "/commands/cb21/re0"
+    }
+  ],
+  "attachment_comparisons": {
+    "opaque_color": {
+      "pairs": [
+        {
+          "pixels": 957,
+          "tiles": 248,
+          "max_channel_delta": 1,
+          "pixels_above_one_step": 0
+        },
+        {
+          "pixels": 667,
+          "tiles": 176,
+          "max_channel_delta": 1,
+          "pixels_above_one_step": 0
+        },
+        {
+          "pixels": 1683,
+          "tiles": 429,
+          "max_channel_delta": 1,
+          "pixels_above_one_step": 0
+        }
+      ],
+      "tile_size": [
+        32,
+        16
+      ],
+      "stable_tiles_in_all_four_frames": 27978,
+      "tiles": 28800,
+      "decoded_rgba_sha256": [
+        "85d6b32a3d06faa50fa3304d25528d7567e1e533b5696980396b62f273727c95",
+        "26cdee58bca0f5df4f037d8224e2c87a7c143826464915f308675def319bc034",
+        "5e29264627dd6447d18edf4304f35ff068f98fd6d1fcdbad4ce74f8c083501a6",
+        "7e3071d35b0272d50a77d61e3af56344f8381c9f8877a39b8721ee12f3d63e16"
+      ]
+    },
+    "opaque_depth": {
+      "pairs": [
+        {
+          "pixels": 0,
+          "tiles": 0,
+          "max_channel_delta": 0,
+          "pixels_above_one_step": 0
+        },
+        {
+          "pixels": 0,
+          "tiles": 0,
+          "max_channel_delta": 0,
+          "pixels_above_one_step": 0
+        },
+        {
+          "pixels": 0,
+          "tiles": 0,
+          "max_channel_delta": 0,
+          "pixels_above_one_step": 0
+        }
+      ],
+      "tile_size": [
+        32,
+        16
+      ],
+      "stable_tiles_in_all_four_frames": 28800,
+      "tiles": 28800,
+      "decoded_rgba_sha256": [
+        "f54f8cc8b3174abfd829da684418f8eb3d9740c55412bc5316740f5385474497",
+        "f54f8cc8b3174abfd829da684418f8eb3d9740c55412bc5316740f5385474497",
+        "f54f8cc8b3174abfd829da684418f8eb3d9740c55412bc5316740f5385474497",
+        "f54f8cc8b3174abfd829da684418f8eb3d9740c55412bc5316740f5385474497"
+      ]
+    },
+    "final_color": {
+      "pairs": [
+        {
+          "pixels": 1399451,
+          "tiles": 5034,
+          "max_channel_delta": 251,
+          "pixels_above_one_step": 988967
+        },
+        {
+          "pixels": 1645747,
+          "tiles": 5155,
+          "max_channel_delta": 253,
+          "pixels_above_one_step": 1292447
+        },
+        {
+          "pixels": 2605733,
+          "tiles": 6643,
+          "max_channel_delta": 252,
+          "pixels_above_one_step": 2283315
+        }
+      ],
+      "tile_size": [
+        32,
+        16
+      ],
+      "stable_tiles_in_all_four_frames": 21864,
+      "tiles": 28800,
+      "decoded_rgba_sha256": [
+        "333e7485f2041badf5876f04098ec31315ac6760dc72a5f5c21389fc81843ee3",
+        "19417c65ef915ce836544065cd6841291e20a942b7d77e56295ab16f7665e05b",
+        "b0622bbb86fb091256256eb9514ac70577733d6929a69adc823a51f4c15d5e86",
+        "dd1f9c6c0e611b1a456225f2b4e2c42534abc6d1c46fb77170fa3152c2bc24c1"
+      ]
+    }
+  },
+  "input_comparisons": [
+    {
+      "sequences": [
+        6809,
+        6810
+      ],
+      "changed_draw_inputs": {
+        "vertices": 0,
+        "triangles": 0,
+        "driver": 0,
+        "uniforms": 131,
+        "fragment_uniforms": 131,
+        "tex": 0,
+        "sam": 0,
+        "cull_mode": 0,
+        "winding": 0,
+        "vertex_program": 0
+      },
+      "changed_uniform_words": {
+        "24.0": 131,
+        "24.1": 131,
+        "24.2": 131,
+        "25.1": 131,
+        "25.2": 131,
+        "26.1": 131,
+        "26.2": 131
+      },
+      "changed_vertex_outputs": {
+        "clip_position": 0,
+        "texture_coordinates_and_fog": 0,
+        "primary_color": 28239,
+        "secondary_color": 22817
+      },
+      "vertex_programs_match": true
+    },
+    {
+      "sequences": [
+        6810,
+        6811
+      ],
+      "changed_draw_inputs": {
+        "vertices": 0,
+        "triangles": 0,
+        "driver": 0,
+        "uniforms": 131,
+        "fragment_uniforms": 131,
+        "tex": 0,
+        "sam": 0,
+        "cull_mode": 0,
+        "winding": 0,
+        "vertex_program": 0
+      },
+      "changed_uniform_words": {
+        "24.0": 131,
+        "24.1": 131,
+        "24.2": 131,
+        "25.0": 131,
+        "26.0": 131
+      },
+      "changed_vertex_outputs": {
+        "clip_position": 0,
+        "texture_coordinates_and_fog": 0,
+        "primary_color": 28137,
+        "secondary_color": 22739
+      },
+      "vertex_programs_match": true
+    },
+    {
+      "sequences": [
+        6811,
+        6812
+      ],
+      "changed_draw_inputs": {
+        "vertices": 0,
+        "triangles": 0,
+        "driver": 0,
+        "uniforms": 131,
+        "fragment_uniforms": 131,
+        "tex": 0,
+        "sam": 0,
+        "cull_mode": 0,
+        "winding": 0,
+        "vertex_program": 0
+      },
+      "changed_uniform_words": {
+        "24.0": 131,
+        "24.1": 131,
+        "24.2": 131,
+        "25.0": 131
+      },
+      "changed_vertex_outputs": {
+        "clip_position": 0,
+        "texture_coordinates_and_fog": 0,
+        "primary_color": 28070,
+        "secondary_color": 23048
+      },
+      "vertex_programs_match": true
+    }
+  ]
+}
