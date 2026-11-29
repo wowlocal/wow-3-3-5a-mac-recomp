@@ -1,0 +1,203 @@
+{
+  "captures": [
+    {
+      "case": "native-5k-emitter-replay-3",
+      "counts": {
+        "captured_calls": 185,
+        "calls_without_verified_mapping": 56,
+        "verified_call_snapshots": 126,
+        "initial_input_bytes": 128232,
+        "initial_input_spans": 8670,
+        "classified_external_written_bytes": 460140,
+        "vertex_bytes": 452784,
+        "classified_accesses": 1485312,
+        "calls_requiring_original_path": 3
+      },
+      "rejected": [
+        {
+          "reason": "write_outside_modeled_output_with_emitter_flags",
+          "emitter_flags": "0x10000a7",
+          "events": 3
+        },
+        {
+          "reason": "excluded_by_original_memory_model",
+          "emitter_flags": null,
+          "events": 3
+        }
+      ],
+      "sources": {
+        "snapshot_bytes_median": 488.0,
+        "snapshot_bytes_maximum": 4208,
+        "snapshot_spans_median": 42.0,
+        "snapshot_spans_maximum": 228
+      },
+      "vertex_formats": {
+        "24": {
+          "calls": 109,
+          "particles": 1556
+        },
+        "36": {
+          "calls": 17,
+          "particles": 2107
+        }
+      },
+      "emitter_flags": {
+        "0x1050087": 3,
+        "0x1000287": 45,
+        "0x1000284": 22,
+        "0x100028b": 6,
+        "0x1020687": 5,
+        "0x1010484": 16,
+        "0x1000288": 4,
+        "0x1000487": 3,
+        "0x1000687": 2,
+        "0x1000087": 3,
+        "0x100028a": 1,
+        "0x1000c88": 1,
+        "0x1000484": 2,
+        "0x1010487": 9,
+        "0x102008a": 1,
+        "0x1050084": 1,
+        "0x102068b": 2
+      },
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 15824,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 1383,
+        "first_sequence": 2532,
+        "last_sequence": 3914,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44977741166,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 30.711111111111112,
+        "p99_gpu_completion_gap_ns": 53880291,
+        "min_draws": 901,
+        "max_draws": 1188
+      },
+      "cast_rows": 26
+    },
+    {
+      "case": "native-5k-emitter-replay-4",
+      "counts": {
+        "captured_calls": 165,
+        "calls_without_verified_mapping": 54,
+        "verified_call_snapshots": 111,
+        "initial_input_bytes": 158704,
+        "initial_input_spans": 9666,
+        "classified_external_written_bytes": 609264,
+        "vertex_bytes": 602784,
+        "classified_accesses": 2100522
+      },
+      "rejected": [],
+      "sources": {
+        "snapshot_bytes_median": 632,
+        "snapshot_bytes_maximum": 4952,
+        "snapshot_spans_median": 50,
+        "snapshot_spans_maximum": 264
+      },
+      "vertex_formats": {
+        "24": {
+          "calls": 96,
+          "particles": 2994
+        },
+        "36": {
+          "calls": 15,
+          "particles": 2190
+        }
+      },
+      "emitter_flags": {
+        "0x100028a": 9,
+        "0x1001684": 1,
+        "0x1001688": 4,
+        "0x1000c88": 4,
+        "0x1000284": 13,
+        "0x1000287": 36,
+        "0x1010484": 12,
+        "0x1010487": 15,
+        "0x1020687": 1,
+        "0x1020488": 2,
+        "0x1000488": 1,
+        "0x1000487": 2,
+        "0x1050087": 3,
+        "0x100028b": 1,
+        "0x1000c8b": 1,
+        "0x1000687": 1,
+        "0x1020684": 2,
+        "0x1000484": 2,
+        "0x1000087": 1
+      },
+      "verified_gpu_window": {
+        "stream": 1,
+        "pid": 74957,
+        "window_size": [
+          5120,
+          2880
+        ],
+        "verified_completed_renders": 1399,
+        "first_sequence": 2442,
+        "last_sequence": 3840,
+        "missing_sequences": 0,
+        "gpu_completion_interval_ns": 44973601250,
+        "measurement_duration_ns": 45000000000,
+        "average_completed_fps": 31.066666666666666,
+        "p99_gpu_completion_gap_ns": 52377875,
+        "min_draws": 891,
+        "max_draws": 1193
+      },
+      "cast_rows": 26
+    }
+  ],
+  "guest_image_sha256": "1063f877ec7f758ab25003e49d49a1257a8e12f9e1d38832ee6a46199c8155c8",
+  "emitter_scope": {
+    "mapped_quad_generator": {
+      "entry": "0x882c80",
+      "direct_call_depth": 6,
+      "decoded_pcs": 5515,
+      "potential_escape_sites": 154
+    }
+  },
+  "artifact_sha256": {
+    "runtime_unsigned_sha256": "0bcba11d67568d7d873e0f240475c3efcfb6db43952126e37fe2df60ab664552",
+    "runtime_signed_sha256": "2aa7efa46bee0a231e77c5464b5099700b6817bff9e6537aec2229989d52482b",
+    "renderer_sha256": "a9cb2a6512777b98a8552b33733bea3ec12c608381ac903d03fb91b232655f05"
+  },
+  "restored_reference_runtime": {
+    "runtime_unsigned_sha256": "62f5cc6eacbadfc97488e1e85b1b5c4647ed4d9accd005ab42e1140fd3dd9532",
+    "runtime_signed_sha256": "f6fcaff1f596437127eff3344eacf035662132f2357eac5fa4392378a640088b"
+  },
+  "replay_file_sha256": "ae4bfaacbcfa8862bc0173b19c5367b688aed024067bae2095b66f821d422649",
+  "exported_complete_emitters": 237,
+  "general_i386_checks_passed": 812,
+  "observed_source_layout_model": {
+    "calls_with_all_observed_source_bytes_in_model": 237,
+    "observed_source_bytes": 286936,
+    "source_bytes_accounted_for": 286936,
+    "distinct_observed_image_source_bytes": 708,
+    "planned_non_image_bytes_median": 1036,
+    "planned_non_image_bytes_maximum": 8908
+  },
+  "isolated_worker": {
+    "emitter_calls": 237,
+    "particles": 8847,
+    "vertex_bytes": 1055568,
+    "output_mismatches": 0,
+    "cpu_state_mismatches": 0,
+    "state_fields": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "negative_comparison": {
+    "sample": 1,
+    "changed_output_bytes": 1,
+    "detected_output_mismatches": 1
+  }
+}

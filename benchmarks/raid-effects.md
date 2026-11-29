@@ -3844,3 +3844,26 @@ Both launches showed the fixed view with overlapping effects and verified all 26
 python3 benchmarks/summarize-raid-native-5k-particle-metadata.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE --prepare-scope
 python3 benchmarks/summarize-raid-native-5k-particle-metadata.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE
 ```
+
+### Replay complete particle emitters on an isolated worker
+
+Apply `patches/aarchx-m32-raid-emitter-replay-capture.patch` to the small-vertex-storage runtime source and build the ARM64 runtime. Use the selected color-only MSAA renderer and the same 5120 × 2880 target, maximum quality, 4× MSAA, VSync off, 24 casters and all 26 cast timings. Keep the translation cache disabled.
+
+Use the original particle-plan and memory log paths. Derive the same direct-call instruction scope from `0x882c80` at depth six and save its sorted little-endian PCs as `emitter-replay-5k/emit-pcs.bin`. Point `OCERZ_M32_PARTICLE_MEMORY_PCS` to that table and `OCERZ_M32_PARTICLE_REPLAY_LOG` to a new `whole-emitter.bin` for each launch. The recorder samples positive original counts up to 256 for 24-byte vertices or 36-byte vertices with normals. It samples larger emitters more often.
+
+Record two verified 45-second launches as `native-5k-emitter-replay-3` and `native-5k-emitter-replay-4`. Arm the plan and memory rings together for 160 ms at 3, 16 and 29 seconds after readiness. Save the recorded index ranges and original gates in `particle-memory-gates.json`. Keep the GPU window, cast, artifact and isolation witnesses, and the diagnostic `i386.log`. Restore the signed reference runtime after both launches.
+
+The diagnostic samples original calls from `0x8831a9` through `0x8831ae`. It records actual input bytes as the original instructions read them and copies the original results at the return. The exporter requires a complete matched mapping and excludes calls with unmodeled effects. It reconstructs the input state before the first write to each source byte and exports the inputs, expected outputs and original text to a local replay file.
+
+Build `benchmarks/raid-emitter-replay.c` as `tests/unit/test_emitter_replay.c` in the patched runtime. Pass `PGO_LINK_FLAGS=-Isrc` so the tool uses the same capture record definition. The runner starts one host thread with a private AArchX VM. It restores the original logical addresses and CPU state, executes the whole emitter call and compares the vertices, layout, bounds, count, scratch normal words and architectural i386 state.
+
+```sh
+make WMGL_INCLUDE=RENDERER_SOURCE/include PGO_LINK_FLAGS=-Isrc tests/unit/bin/test_emitter_replay
+python3 REPOSITORY/benchmarks/export-raid-native-5k-emitter-replay.py CAPTURE_ROOT LOCAL_I386_EXECUTABLE LOCAL_CASE_FILE --runner AARCHX_SOURCE/tests/unit/bin/test_emitter_replay
+```
+
+The worker matched **237** complete original calls covering **8,847** particles and **1,055,568** bytes of vertex output. This includes **32** calls with normals, which contributed **4,297** particles. All compared memory and CPU state matched. Deliberately changing one expected vertex byte caused exactly one output comparison to fail. The exporter declined three calls with emitter flags `0x10000a7` that wrote outside the modeled destinations.
+
+The observed inputs fit ranges for the emitter, caller arguments, layout, matrix, color keys, particle order and records, renderer mode word and the game image. The model accounted for **286,936** source bytes across the 237 calls, including **708** distinct input byte addresses in the image. Modeled non-image ranges had a median size of **1,036 bytes** and a maximum of **8,908 bytes** per call. The model uses read records from the original execution. Validation still needs to collect these inputs before the game runs the emitter and verify that the worker meets the original Metal submission deadline.
+
+The captures verified **2,782** consecutive GPU completions across their separate windows, the fixed camera and all 26 casts. The diagnostic runtime passed **812** i386 checks. The game used the original emitter during capture. The isolated replay measures result equivalence. Live FPS requires a separate measurement. [Whole-emitter replay and source coverage](results/raid-native-5k-emitter-replay.json)

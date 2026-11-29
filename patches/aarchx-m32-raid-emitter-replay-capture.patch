@@ -1,0 +1,274 @@
+diff --git a/src/jit.c b/src/jit.c
+--- a/src/jit.c
++++ b/src/jit.c
+@@ -2323,6 +2323,7 @@
+
+ __thread int ocerz_jit_exec_state;
+ extern void *m32_particle_memory_ring(void);
++extern int m32_particle_replay_values(void);
+ extern int m32_particle_plan_site(uint64_t pc);
+ extern int m32_particle_plan_instruction(const X86Insn *insn);
+ extern void m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn);
+@@ -19855,6 +19856,9 @@
+     if (!mem && !escape && !string_access) return;
+     const int flat = mem && !string_access && !mem->riprel && insn->seg == OCERZ_SEG_NONE &&
+                      insn->addrsize == 4 && mem->size && mem->size <= 16;
++    const unsigned effect = flat ? particle_memory_effect(insn->op, operand) : 0;
++    const int save_values = flat && !escape && (effect == 1 || effect == 3) &&
++                            ocerz_guest_base && !ocerz_low_base && m32_particle_replay_values();
+     void *mapping = m32_particle_memory_ring();
+     if (!mapping) return;
+     a64_mov_imm64(b, JT0, (uint64_t)(uintptr_t)mapping);
+@@ -19886,16 +19890,25 @@
+         a64_str(b, 4, JTA, JT0, 28);
+         a64_movz(b, JT1, mem->size, 0);
+         a64_str(b, 4, JT1, JT0, 32);
+-        a64_movz(b, JT1, particle_memory_effect(insn->op, operand), 0);
++        a64_movz(b, JT1, effect, 0);
+         a64_str(b, 4, JT1, JT0, 36);
+     }
+     emit_gpr_rd(b, 0, JT1, OCERZ_RSP);
+     a64_str(b, 4, JT1, JT0, 40);
+-    if (escape && direct)
+-        a64_mov_imm64(b, JT1, insn->ops[0].imm);
+-    else
+-        a64_movz(b, JT1, 0, 0);
+-    a64_str(b, 4, JT1, JT0, 44);
++    if (save_values) {
++        a64_mov_imm64(b, JTU, ocerz_guest_base);
++        a64_add_reg(b, 1, JTA, JTA, JTU, 0);
++        for (unsigned at = 0; at < mem->size;) {
++            unsigned left = mem->size - at;
++            int bytes = left >= 4 ? 4 : left >= 2 ? 2 : 1;
++            a64_ldr(b, bytes, JT1, JTA, at);
++            a64_str(b, bytes, JT1, JT0, 44 + at);
++            at += bytes;
++        }
++    } else {
++        a64_mov_imm64(b, JT1, escape && direct ? insn->ops[0].imm : 0);
++        a64_str(b, 4, JT1, JT0, 44);
++    }
+     a64_movz(b, JT1, escape ? (flat ? 5 : 2) : (flat ? 1 : 3), 0);
+     a64_str(b, 4, JT1, JT0, 60);
+     a64_add_imm(b, 1, JT2, JT2, 1);
+diff --git a/src/m32_particle_plan.c b/src/m32_particle_plan.c
+--- a/src/m32_particle_plan.c
++++ b/src/m32_particle_plan.c
+@@ -1,5 +1,6 @@
+ /* Read-only diagnostic at the original mapped particle group boundaries. */
+ #include "ocerz/interp.h"
++#include "m32_particle_replay_capture.h"
+
+ #include "ocerz/m32.h"
+ #include "ocerz/mem.h"
+@@ -9,6 +10,7 @@
+ #include <pthread.h>
+ #include <stdatomic.h>
+ #include <stdint.h>
++#include <string.h>
+ #include <stdlib.h>
+ #include <sys/mman.h>
+ #include <time.h>
+@@ -41,6 +43,128 @@
+ static pthread_once_t memory_once = PTHREAD_ONCE_INIT;
+ static _Atomic uint64_t *memory_header;
+
++static pthread_once_t replay_once = PTHREAD_ONCE_INIT;
++static EmitterReplayRow *replay_rows;
++static _Atomic uint64_t *replay_count;
++static _Atomic uintptr_t replay_producer;
++static _Thread_local EmitterReplayRow *active_replay;
++static _Thread_local unsigned eligible_replays;
++
++static void start_replay_log(void)
++{
++    const char *path = getenv("OCERZ_M32_PARTICLE_REPLAY_LOG");
++    if (!path || !*path) return;
++    int fd = open(path, O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC, 0600);
++    if (fd < 0) return;
++    const size_t length = sizeof(EmitterReplayRow) * (EMITTER_REPLAY_CAPACITY + 1ull);
++    if (!ftruncate(fd, (off_t)length)) {
++        void *mapped = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        if (mapped != MAP_FAILED) {
++            replay_count = mapped;
++            replay_rows = mapped;
++        }
++    }
++    close(fd);
++}
++
++int m32_particle_replay_values(void)
++{
++    pthread_once(&replay_once, start_replay_log);
++    return replay_rows != NULL;
++}
++
++static void save_replay_cpu(EmitterCPUState *out, const OcerzCPU *cpu)
++{
++    memcpy(out->gpr, cpu->gpr, sizeof out->gpr);
++    out->rflags = cpu->rflags;
++    out->cc_src = cpu->cc_src;
++    out->cc_dst = cpu->cc_dst;
++    out->cc_op = cpu->cc_op;
++    out->mxcsr = cpu->mxcsr;
++    out->fcw = cpu->fcw;
++    out->fsw = cpu->fsw;
++    out->ftw = cpu->ftw;
++    out->ftop = cpu->ftop;
++    out->fpr_x_ok = cpu->fpr_x_ok;
++    memcpy(out->xmm, cpu->xmm, sizeof out->xmm);
++    memcpy(out->fpr, cpu->fpr, sizeof out->fpr);
++    memcpy(out->fpr_xm, cpu->fpr_xm, sizeof out->fpr_xm);
++    memcpy(out->fpr_xe, cpu->fpr_xe, sizeof out->fpr_xe);
++}
++
++static int copy_replay_result(void *opaque)
++{
++    EmitterReplayRow *row = opaque;
++    if (!ocerz_addr_readable(row->emitter + 0x1c) ||
++        !ocerz_addr_readable(row->emitter + 0x218) ||
++        !ocerz_addr_readable(row->emitter + 0x22f)) return 0;
++    memcpy(row->bounds, m32_h(row->emitter + 0x218), sizeof row->bounds);
++    row->count = m32_rd(row->emitter + 0x1c);
++    if (row->count > row->selected || row->bytes != row->count * 4 * row->stride)
++        return 0;
++    if (row->bytes) {
++        for (uint64_t page = row->destination & ~4095ull;
++             page < (uint64_t)row->destination + row->bytes; page += 4096) {
++            if (!ocerz_addr_readable(page)) return 0;
++        }
++        memcpy(row->payload, m32_h(row->destination), row->bytes);
++    }
++    return 1;
++}
++
++static void replay_boundary(OcerzCPU *cpu, const Row *row, _Atomic uint64_t *memory)
++{
++    const uint32_t *w = row->word;
++    if (row->site == QUAD_CALL) {
++        if (!row->ready || !replay_rows || !atomic_load_explicit(&memory[1], memory_order_relaxed) ||
++            !w[1] || w[1] > EMITTER_REPLAY_LIMIT || w[14] || w[0] > UINT32_MAX - 0x230 ||
++            w[6] < 4096 || w[6] > UINT32_MAX - EMITTER_REPLAY_PAYLOAD)
++            return;
++        unsigned stride = w[10];
++        if (w[12] != stride || w[13] != stride || w[9] != w[8] + 4) return;
++        const int compact = stride == 24 && !w[11] && w[8] == w[6] + 12;
++        const int with_normals = stride == 36 && w[11] == stride &&
++                                 w[7] == w[6] + 12 && w[8] == w[6] + 24;
++        if ((!compact && !with_normals) || ++eligible_replays % (w[1] >= 32 ? 4u : 32u))
++            return;
++        uintptr_t nobody = 0;
++        atomic_compare_exchange_strong(&replay_producer, &nobody, (uintptr_t)cpu);
++        if (atomic_load(&replay_producer) != (uintptr_t)cpu || active_replay) return;
++        uint64_t index = atomic_load_explicit(replay_count, memory_order_relaxed);
++        if (index >= EMITTER_REPLAY_CAPACITY) return;
++        active_replay = &replay_rows[index + 1];
++        *active_replay = (EmitterReplayRow){
++            .start = row->tick, .cpu = (uintptr_t)cpu, .emitter = w[0], .layout = w[2],
++            .normal = w[7], .destination = w[6], .selected = w[1], .stride = stride, .flags = w[18],
++            .memory_first = atomic_load_explicit(&memory[0], memory_order_relaxed),
++        };
++        save_replay_cpu(&active_replay->before, cpu);
++        atomic_store_explicit(&memory[2], (uintptr_t)cpu, memory_order_release);
++        return;
++    }
++
++    if (!active_replay) return;
++    atomic_store_explicit(&memory[2], 0, memory_order_release);
++    EmitterReplayRow *sample = active_replay;
++    active_replay = NULL;
++    if (!row->ready || w[0] != sample->emitter || w[2] != sample->layout || w[10] != sample->stride || w[18] != sample->flags ||
++        w[7] != sample->normal + w[14] * w[11] ||
++        w[14] > sample->selected * 4 || w[6] != sample->destination + w[14] * sample->stride ||
++        !atomic_load_explicit(&memory[1], memory_order_relaxed))
++        return;
++    sample->stop = row->tick;
++    sample->memory_end = atomic_load_explicit(&memory[0], memory_order_relaxed);
++    if (sample->memory_end <= sample->memory_first) return;
++    sample->bytes = w[14] * sample->stride;
++    memcpy(sample->cursor, w + 6, sizeof sample->cursor);
++    memcpy(sample->normal_words, w + 15, sizeof sample->normal_words);
++    save_replay_cpu(&sample->after, cpu);
++    if (ocerz_mem_try_snapshot(copy_replay_result, sample) != 1) return;
++    uint64_t sequence = atomic_load_explicit(replay_count, memory_order_relaxed) + 1;
++    sample->sequence = sequence;
++    atomic_store_explicit(replay_count, sequence, memory_order_release);
++}
++
+ static void start_memory_log(void)
+ {
+     const char *path = getenv("OCERZ_M32_PARTICLE_MEMORY_LOG");
+@@ -336,15 +460,23 @@
+
+ void m32_particle_plan_hook(OcerzCPU *cpu, const X86Insn *insn)
+ {
++    _Atomic uint64_t *memory = NULL;
++    int replay_enabled = 0;
+     if (insn->rip == QUAD_CALL || insn->rip == QUAD_RETURN) {
+-        _Atomic uint64_t *memory = m32_particle_memory_ring();
+-        if (memory)
++        memory = m32_particle_memory_ring();
++        replay_enabled = memory && m32_particle_replay_values();
++        if (memory && !replay_enabled)
+             atomic_store_explicit(&memory[2], insn->rip == QUAD_CALL ? (uintptr_t)cpu : 0,
+                                   memory_order_release);
+     }
+     pthread_once(&init_once, start_log);
+-    if (!header || !atomic_load_explicit(&header->state.armed, memory_order_relaxed))
++    if (!header || !atomic_load_explicit(&header->state.armed, memory_order_relaxed)) {
++        if (memory && active_replay && insn->rip == QUAD_RETURN) {
++            active_replay = NULL;
++            atomic_store_explicit(&memory[2], 0, memory_order_release);
++        }
+         return;
++    }
+     Capture capture;
+     capture.boundary = (Row){
+         .cpu = (uintptr_t)cpu, .site = insn->rip, .frame = cpu->gpr[OCERZ_RBP],
+@@ -362,6 +494,7 @@
+     capture.boundary.ready = result == 1;
+     if (result < 0)
+         atomic_fetch_add_explicit(&header->state.busy, 1, memory_order_relaxed);
++    if (replay_enabled) replay_boundary(cpu, &capture.boundary, memory);
+     append(capture.boundary);
+     for (uint32_t i = 0; i < capture.records; i++)
+         append(capture.plans[i]);
+diff --git a/src/m32_particle_replay_capture.h b/src/m32_particle_replay_capture.h
+new file mode 100644
+--- /dev/null
++++ b/src/m32_particle_replay_capture.h
+@@ -0,0 +1,34 @@
++#ifndef OCERZ_M32_PARTICLE_REPLAY_CAPTURE_H
++#define OCERZ_M32_PARTICLE_REPLAY_CAPTURE_H
++
++#include <stdint.h>
++
++enum {
++    EMITTER_REPLAY_CAPACITY = 4096,
++    EMITTER_REPLAY_LIMIT = 256,
++    EMITTER_REPLAY_PAYLOAD = EMITTER_REPLAY_LIMIT * 4 * 36,
++};
++
++typedef struct {
++    uint64_t gpr[8], rflags, cc_src, cc_dst;
++    uint32_t cc_op, mxcsr;
++    uint16_t fcw, fsw;
++    uint8_t ftw, ftop, fpr_x_ok, reserved;
++    uint64_t xmm[16];
++    double fpr[8];
++    uint64_t fpr_xm[8];
++    uint16_t fpr_xe[8];
++} EmitterCPUState;
++
++typedef struct {
++    uint64_t sequence, start, stop, cpu, memory_first, memory_end;
++    uint32_t emitter, layout, normal, destination, bytes, selected;
++    EmitterCPUState before, after;
++    uint32_t cursor[9], normal_words[3], bounds[6], count, stride, flags;
++    unsigned char payload[EMITTER_REPLAY_PAYLOAD];
++} EmitterReplayRow;
++
++_Static_assert(sizeof(EmitterCPUState) == 376, "emitter replay state layout");
++_Static_assert(sizeof(EmitterReplayRow) == 37776, "emitter replay row layout");
++
++#endif
